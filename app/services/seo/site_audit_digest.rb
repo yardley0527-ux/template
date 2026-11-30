@@ -47,7 +47,13 @@ module Seo
         types = SiteAudit::TYPES.select { |type, meta| meta[:level] == level && counts[type].to_i.positive? }
         next if types.empty?
 
-        out << ([("━━ #{heading} ━━")] + types.keys.map { |type| type_block(type, counts[type]) }).join("\n\n")
+        # 跟上週頁數、網址都一樣的類別只留一行，例子只給有變化的類別
+        unchanged, changed = types.keys.partition { |type| unchanged?(type) }
+        blocks = changed.map { |type| type_block(type, counts[type]) }
+        if unchanged.any?
+          blocks << "🔁 跟上週一樣、還沒修：\n" + unchanged.map { |type| "・#{SiteAudit::TYPES[type][:label]}：#{counts[type]} 頁#{critical_example(type, level)}" }.join("\n")
+        end
+        out << ([("━━ #{heading} ━━")] + blocks).join("\n\n")
       end
       out << changes_section if @previous
       out << "📋 完整報告（每一頁的網址）：\n#{REPORT_URL}"
@@ -78,19 +84,48 @@ module Seo
     def insight_sections
       out = []
       out << results_section
+      # 近 28 天的數據每週變化不大，上週列過的只在「上週也列過」一行帶過，完整列的是這週新出現的
       if insights["low_ctr"].present?
+        fresh, repeated = split_repeated(insights["low_ctr"], "low_ctr") { |r| r["page"] }
         out << (["━━ ✏️ 先改這幾頁的標題和描述 ━━", "曝光高、點擊率不到 1%（近 28 天）"] +
-                insights["low_ctr"].map { |r| "・#{page_name(r['page'])}\n　曝光 #{num(r['impressions'])}・點擊率 #{pct(r['ctr'])}・排名 #{r['position']}" }).join("\n")
+                fresh.map { |r| "・#{page_name(r['page'])}\n　曝光 #{num(r['impressions'])}・點擊率 #{pct(r['ctr'])}・排名 #{r['position']}" } +
+                repeated_lines(fresh, repeated.map { |r| short_name(r["page"]) })).join("\n")
       end
       if insights["striking"].present?
+        fresh, repeated = split_repeated(insights["striking"], "striking") { |r| r["query"] }
         out << (["━━ 🎯 差一點進前幾名的關鍵字 ━━", "排名 5–15（近 28 天），補強對應的文章"] +
-                insights["striking"].map { |r| "・「#{r['query']}」排名 #{r['position']}・曝光 #{num(r['impressions'])}\n　→ #{page_name(r['page'])}" }).join("\n")
+                fresh.map { |r| "・「#{r['query']}」排名 #{r['position']}・曝光 #{num(r['impressions'])}\n　→ #{page_name(r['page'])}" } +
+                repeated_lines(fresh, repeated.map { |r| "「#{r['query']}」" })).join("\n")
       end
       if insights["drops"].present?
         out << (["━━ 📉 點擊掉最多的頁面 ━━", "近 7 天 vs 前 7 天"] +
                 insights["drops"].map { |r| "・#{page_name(r['key'])}\n　點擊 #{r['previous_clicks']} → #{r['clicks']}（#{r['change']}）#{rank_change(r)}" }).join("\n")
       end
       out.compact
+    end
+
+    def split_repeated(rows, kind)
+      return [rows, []] unless @previous
+
+      before = Array(@previous.insights&.dig(kind)).map { |r| yield(r) }
+      rows.partition { |r| !before.include?(yield(r)) }
+    end
+
+    def repeated_lines(fresh, names)
+      return [] if names.empty?
+
+      lines = []
+      lines << "・這週沒有新出現的" if fresh.empty?
+      lines << "🔁 上週也列過、還沒改善：#{names.join('、')}"
+      lines
+    end
+
+    # 「上週也列過」一行用的短名稱：標題取問號前（或前 14 字）
+    def short_name(url)
+      name = page_name(url)
+      name = CGI.unescape(name.to_s).sub(%r{\A/blog/posts/}, "")
+      head = name[/\A[^？?｜|]+[？?]?/] || name
+      head.length > 16 ? "#{head[0, 14]}…" : head
     end
 
     def results_section
@@ -134,9 +169,13 @@ module Seo
 
     def type_block(type, count)
       lines = ["#{SiteAudit::TYPES[type][:label]}：#{count} 頁#{compare(type, count)}"]
-      @audit.issues.select { |i| i["type"] == type }.first(EXAMPLES).each do |i|
+      before = @previous ? @previous.issue_urls(type).to_set : Set.new
+      # 這週新出現的頁面排前面當例子
+      rows = @audit.issues.select { |i| i["type"] == type }.sort_by { |i| before.include?(i["url"]) ? 1 : 0 }
+      rows.first(EXAMPLES).each do |i|
         name = i["title"].presence || path(i["url"])
-        lines << "・#{name}#{"（#{i['detail']}）" if i['detail'].present? && type != 'duplicate_title'}"
+        mark = @previous && !before.include?(i["url"]) ? "🆕 " : ""
+        lines << "・#{mark}#{name}#{"（#{i['detail']}）" if i['detail'].present? && type != 'duplicate_title'}"
       end
       lines << "・…另外 #{count - EXAMPLES} 頁" if count > EXAMPLES
       lines.join("\n")
@@ -147,6 +186,18 @@ module Seo
 
       diff = count - @previous.counts[type].to_i
       diff.zero? ? "（跟上週一樣）" : "（上週 #{@previous.counts[type].to_i}，#{diff.positive? ? '+' : ''}#{diff}）"
+    end
+
+    # 要馬上處理的類別頁數少，還沒修也點名是哪一頁
+    def critical_example(type, level)
+      return "" unless level == "critical"
+
+      i = @audit.issues.find { |x| x["type"] == type }
+      i ? "（#{i['title'].presence || path(i['url'])}）" : ""
+    end
+
+    def unchanged?(type)
+      @previous && @audit.issue_urls(type).to_set == @previous.issue_urls(type).to_set
     end
 
     # 這週新出現／修好的頁面（同一類問題比網址）
