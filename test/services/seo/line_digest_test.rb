@@ -84,6 +84,24 @@ module Seo
       assert_equal 2, line.sent.size
     end
 
+    test "前 7 天列過的選題只在「持續中」帶過，完整列的是新出現的" do
+      SeoReport.create!(report_date: Date.new(2026, 10, 15), status: "success", data: {
+        "sites" => { "yardley" => { "topics" => {
+          "aio" => [{ "query" => "碳水化合物是什麼", "impressions" => 3000, "position" => 1.0, "ctr" => 0.0005 }]
+        } } }
+      })
+      SeoReport.create!(report_date: Date.new(2026, 10, 1), status: "success", data: {
+        "sites" => { "yardley" => { "topics" => {
+          "rising" => [{ "query" => "膝蓋痛吃什麼", "impressions" => 200, "previous_impressions" => 0 }]
+        } } }
+      })
+
+      text = LineDigest.new(@report).message(ai: false)
+      assert_includes text, "膝蓋痛吃什麼：曝光 0→214", "超過 7 天前列過的算新的"
+      refute_includes text, "碳水化合物是什麼：排名"
+      assert_includes text, "【🤖 疑似被 AI 摘要搶走點擊】排名前 5、點擊率不到 1%\n・今天沒有新出現的\n持續中（前 7 天列過）：碳水化合物是什麼"
+    end
+
     test "沒設定 LINE token 就不發" do
       ENV.delete("LINE_REPORT_CHANNEL_ACCESS_TOKEN")
       assert_equal 0, LineDigest.new(@report, line: FakeLine.new).call

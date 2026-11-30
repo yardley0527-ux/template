@@ -84,30 +84,59 @@ module Seo
     private
 
     TOPICS_PER_SECTION = 4
+    # 選題參考是近 28 天 vs 前 28 天，每天只換 1 天，同一批字會連續好幾週上榜。
+    # 過去 REPEAT_WINDOW 天報告列過的字只在「持續中」一行帶過，完整列出的都是新出現的。
+    REPEAT_WINDOW = 7
+    CONTINUING_LIMIT = 6
 
-    def topic_rows(kind)
+    def topic_rows(kind, report = @report)
       Sites::ALL.keys.flat_map do |site|
-        Array(@report.site_data(site).dig("topics", kind)).map { |t| t.merge("site" => site) }
+        Array(report.site_data(site).dig("topics", kind)).map { |t| t.merge("site" => site) }
       end
     end
 
-    def topic_lines
-      lines = []
-      aio = topic_rows("aio").sort_by { |t| -t["impressions"] }.first(TOPICS_PER_SECTION)
-      # 同一個關鍵字只出現一次：被 AI 摘要搶走的那段比較需要動作，熱門話題就不重複列
-      aio_queries = aio.map { |t| t["query"] }
-      rising = topic_rows("rising").reject { |t| aio_queries.include?(t["query"]) }
-                                   .sort_by { |t| -(t["impressions"] - t["previous_impressions"].to_i) }.first(TOPICS_PER_SECTION)
-      if rising.any?
-        lines += ["", "【🔥 熱門話題】曝光翻倍的關鍵字（近 28 天）"]
-        rising.each { |t| lines << "・#{t['query']}：曝光 #{fmt(t['previous_impressions'])}→#{fmt(t['impressions'])}（#{Sites.label(t['site'])}）" }
-      end
+    def recently_listed(kind)
+      @recently_listed ||= {}
+      @recently_listed[kind] ||= SeoReport.where(report_date: (@report.report_date - REPEAT_WINDOW)...@report.report_date)
+                                          .flat_map { |r| topic_rows(kind, r) }
+                                          .map { |t| [t["site"], t["query"]] }.to_set
+    end
 
-      if aio.any?
-        lines += ["", "【🤖 疑似被 AI 摘要搶走點擊】排名前 5、點擊率不到 1%"]
-        aio.each do |t|
-          lines << "・#{t['query']}：排名 #{t['position']}、點擊率 #{(t['ctr'] * 100).round(2)}%（#{Sites.label(t['site'])}）"
-        end
+    def split_new(rows, kind)
+      rows.partition { |t| !recently_listed(kind).include?([t["site"], t["query"]]) }
+    end
+
+    def topic_lines
+      aio_all = topic_rows("aio").sort_by { |t| -t["impressions"] }
+      # 同一個關鍵字只出現一次：被 AI 摘要搶走的那段比較需要動作，熱門話題就不重複列
+      aio_queries = aio_all.map { |t| t["query"] }
+      rising_all = topic_rows("rising").reject { |t| aio_queries.include?(t["query"]) }
+                                       .sort_by { |t| -(t["impressions"] - t["previous_impressions"].to_i) }
+
+      rising_new, rising_old = split_new(rising_all, "rising")
+      aio_new, aio_old = split_new(aio_all, "aio")
+
+      lines = []
+      lines += topic_section("【🔥 熱門話題】曝光翻倍的關鍵字（近 28 天）", rising_new, rising_old) do |t|
+        "・#{t['query']}：曝光 #{fmt(t['previous_impressions'])}→#{fmt(t['impressions'])}（#{Sites.label(t['site'])}）"
+      end
+      lines += topic_section("【🤖 疑似被 AI 摘要搶走點擊】排名前 5、點擊率不到 1%", aio_new, aio_old) do |t|
+        "・#{t['query']}：排名 #{t['position']}、點擊率 #{(t['ctr'] * 100).round(2)}%（#{Sites.label(t['site'])}）"
+      end
+      lines
+    end
+
+    def topic_section(title, fresh, continuing)
+      fresh = fresh.first(TOPICS_PER_SECTION)
+      return [] if fresh.empty? && continuing.empty?
+
+      lines = ["", title]
+      fresh.each { |t| lines << yield(t) }
+      lines << "・今天沒有新出現的" if fresh.empty?
+      if continuing.any?
+        names = continuing.map { |t| t["query"] }.uniq
+        more = names.size > CONTINUING_LIMIT ? " 等 #{names.size} 個" : ""
+        lines << "持續中（前 #{REPEAT_WINDOW} 天列過）：#{names.first(CONTINUING_LIMIT).join('、')}#{more}"
       end
       lines
     end
