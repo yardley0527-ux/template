@@ -17,9 +17,23 @@ class MonthlyReportsController < ApplicationController
     @data_through = MonthlyReport.new(@years.last).data_through
     @ytd_month = ytd_month
     @ytd = @years.to_h { |y| [y, ytd(@by_year[y])] }
+    @pay_months = pay_months
+    @pay = PaymentMix.new(pay_month)
   end
 
   private
+
+  # 付款方式排行：可選 2024/1～本月，預設上個月（月初做月報的習慣）
+  def pay_month
+    picked = Date.strptime(params[:pay_month].to_s, "%Y-%m") rescue nil
+    @pay_months.include?(picked) ? picked : Date.current.prev_month.beginning_of_month
+  end
+
+  def pay_months
+    first = Date.new(MonthlyReport::FIRST_YEAR, 1, 1)
+    current = Date.current.beginning_of_month
+    (0..((current.year - first.year) * 12 + current.month - first.month)).map { |i| current.months_ago(i) }
+  end
 
   # 三年同期比較只比「已經過完的月份」：今天 12/1 → 1–11 月
   def ytd_month

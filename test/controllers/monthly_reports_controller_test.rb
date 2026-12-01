@@ -17,5 +17,6 @@ class MonthlyReportsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "5,000"
     assert_includes response.body, "三年同期比較"
     assert_includes response.body, "mr-best"
+    assert_includes response.body, "付款方式排行"
   end
 end

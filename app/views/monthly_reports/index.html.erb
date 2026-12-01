@@ -159,4 +159,72 @@
     </div>
   </div></div>
 </div>
+
+<%# ---- 付款方式排行 ---- %>
+<% pp = ->(v) { v.nil? ? "—" : format("%+.1f", v) } %>
+<% pcls = ->(v) { v.nil? || v.abs < 1 ? "" : (v.positive? ? "mr-up" : "mr-down") } %>
+<div class="panel" id="payment">
+  <div class="panel-hdr"><h2>付款方式排行｜<%= @pay.month.strftime("%Y 年 %-m 月") %></h2></div>
+  <div class="panel-container show"><div class="panel-content">
+    <%= form_with url: monthly_reports_path(anchor: "payment"), method: :get, local: true, class: "mb-3" do %>
+      <%= select_tag :pay_month, options_for_select(@pay_months.map { |d| [d.strftime("%Y 年 %-m 月"), d.strftime("%Y-%m")] }, @pay.month.strftime("%Y-%m")),
+            class: "custom-select custom-select-sm", style: "width:auto;", onchange: "this.form.submit()" %>
+    <% end %>
+
+    <% sp = @pay.split %>
+    <% if sp[:installment] %>
+      <div class="mb-3" style="font-size:15px;">
+        分期合計 <b><%= sp[:installment].round(1) %>%</b>（信用卡分期 <%= sp[:card_installment].round(1) %>%・中租 <%= sp[:zhongzu].round(1) %>%）｜一次付清 <b><%= (100 - sp[:installment]).round(1) %>%</b>
+      </div>
+    <% end %>
+    <% @pay.gaps.each do |g| %>
+      <div class="alert alert-warning py-2 mb-2">⚠️ <%= g[:name] %> 在 <%= g[:from].strftime("%-m/%-d") %>–<%= g[:to].strftime("%-m/%-d") %> 連續 <%= g[:days] %> 天 0 單，請確認金流是否正常。</div>
+    <% end %>
+
+    <div class="mr-wrap">
+      <table class="mr-table t3">
+        <thead><tr>
+          <th>No.</th><th style="text-align:left">付款方式</th><th>付款金額</th><th>佔比</th><th>付款次數</th><th>次數佔比</th><th>平均付款金額</th><th>佔比比上月</th><th>佔比比去年同月</th>
+        </tr></thead>
+        <tbody>
+          <tr style="font-weight:700;">
+            <td></td><td style="text-align:left">全部方式</td><td><%= money.(@pay.total_amount) %></td><td>100%</td>
+            <td><%= number_with_delimiter(@pay.total_orders) %></td><td>100%</td>
+            <td><%= @pay.total_orders.positive? ? money.(@pay.total_amount / @pay.total_orders) : "—" %></td><td></td><td></td>
+          </tr>
+          <% @pay.rows.each_with_index do |r, i| %>
+            <tr>
+              <td><%= i + 1 %></td>
+              <td style="text-align:left"><%= r.name %><% if PaymentMix.installment?(r.name) %> <span class="badge badge-light">分期</span><% end %></td>
+              <td><%= money.(r.amount) %></td>
+              <td><%= r.share.round(1) %>%</td>
+              <td><%= number_with_delimiter(r.orders) %></td>
+              <td><%= r.count_share.round(1) %>%</td>
+              <td><%= money.(r.avg) %></td>
+              <td class="<%= pcls.(r.vs_prev) %>"><%= pp.(r.vs_prev) %></td>
+              <td class="<%= pcls.(r.vs_last_year) %>"><%= pp.(r.vs_last_year) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+
+    <h5 class="mt-4 mb-2" style="font-weight:700;">近 12 個月分期佔營收比例</h5>
+    <div class="mr-wrap">
+      <table class="mr-table t3">
+        <thead><tr><th>月份</th><% @pay.trend.each do |m, _| %><th><%= m.strftime("%y/%-m") %></th><% end %></tr></thead>
+        <tbody>
+          <% [[:installment, "分期合計"], [:card_installment, "信用卡分期"], [:zhongzu, "中租"]].each do |key, label| %>
+            <tr><td><%= label %></td><% @pay.trend.each do |_, s| %><td><%= s[key] ? "#{s[key].round}%" : "—" %></td><% end %></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <div class="mr-note">
+      ・已付款訂單、一張單算一次，金額含稅；「佔比比上月／去年同月」是金額佔比差幾個百分點（綠＝變多、紅＝變少，差不到 1 點不上色）。<br>
+      ・「銀行轉帳」2026/7/17 起改名「銀行轉帳／ATM」已合併；中租 2025/10 前後台沒標期數，列「未標期數」。<br>
+      ・退款 CRM 沒有完整資料，退款金額／次數請看 Shopline 後台。
+    </div>
+  </div></div>
+</div>
 <% end %>
