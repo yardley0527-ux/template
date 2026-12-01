@@ -13,7 +13,7 @@ class MonthlyReportsControllerTest < ActionDispatch::IntegrationTest
     get monthly_reports_path
     assert_response :success
     assert_includes response.body, "SL 總表｜歷史紀錄"
-    assert_includes response.body, "新客與舊客"
+    assert_includes response.body, "SL 總表｜新舊客"
     assert_includes response.body, "5,000"
     assert_includes response.body, "三年同期比較"
     assert_includes response.body, "mr-best"
