@@ -43,6 +43,7 @@ class SidebarEntry
           group_icon: "fa-gem",
           children: [
             { href: daily_dashboard_path,             title: "每日營收儀表板", icon: "fa-tachometer-alt" },
+            { href: monthly_reports_path,             title: "每月營運報表",   icon: "fa-calendar-check" },
             { href: daily_orders_path,               title: "每日訂單明細",   icon: "fa-list-alt", children: [
               { href: message_templates_path, title: "訊息公版", icon: "fa-copy" },
             ]},

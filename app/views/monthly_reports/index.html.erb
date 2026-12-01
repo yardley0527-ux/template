@@ -1,0 +1,118 @@
+<% content_for :page_title, "每月營運報表" %>
+<% money = ->(v) { number_with_delimiter(v.to_f.round) } %>
+
+<div class="subheader">
+  <h1 class="subheader-title">
+    <i class="subheader-icon fal fa-calendar-check"></i>
+    每月營運報表
+    <small>每月月初的營運表，CRM 自動算（已付款訂單，資料到 <%= @data_through&.strftime("%-m/%-d") || "—" %>）</small>
+  </h1>
+</div>
+
+<div class="mb-3">
+  <% @years.each do |y| %>
+    <%= link_to "#{y} 年", monthly_reports_path(year: y),
+          class: "btn btn-sm #{y == @year ? 'btn-primary' : 'btn-outline-primary'} mr-1" %>
+  <% end %>
+</div>
+
+<style>
+  .mr-table { width:100%; border-collapse:collapse; font-size:14px; }
+  .mr-table th, .mr-table td { padding:8px 10px; border-bottom:1px solid #e9ecef; text-align:right; white-space:nowrap; }
+  .mr-table th:first-child, .mr-table td:first-child { text-align:left; }
+  .mr-table thead th { color:#fff; font-weight:600; }
+  .mr-table.t1 thead th { background:#4a55a2; }
+  .mr-table.t2 thead th { background:#2f6b4f; }
+  .mr-table tbody tr:nth-child(even) { background:#f8f9fb; }
+  .mr-table tfoot td { font-weight:700; border-top:2px solid #adb5bd; }
+  .mr-wrap { overflow-x:auto; }
+  .mr-note { font-size:13px; color:#6c757d; margin-top:8px; line-height:1.7; }
+</style>
+
+<% if @months.empty? %>
+  <div class="alert alert-secondary">這一年還沒有資料。</div>
+<% else %>
+  <% sum = ->(attr) { @months.sum(&attr) } %>
+  <div class="panel">
+    <div class="panel-hdr"><h2><%= @year %> 年｜營業額與客人</h2></div>
+    <div class="panel-container show"><div class="panel-content">
+      <div class="mr-wrap">
+        <table class="mr-table t1">
+          <thead><tr>
+            <th>月份</th><th>總營業額</th><th>總訂單量</th><th>總消費顧客數</th><th>平均訂單金額</th><th>回購率</th><th>新增會員數</th>
+          </tr></thead>
+          <tbody>
+            <% @months.each do |m| %>
+              <tr>
+                <td><%= m.month.month %> 月</td>
+                <td><%= money.(m.revenue) %></td>
+                <td><%= number_with_delimiter(m.orders) %></td>
+                <td><%= number_with_delimiter(m.customers) %></td>
+                <td><%= money.(m.avg_order) %></td>
+                <td><%= m.repeat_rate ? "#{m.repeat_rate}%" : "—" %></td>
+                <td><%= number_with_delimiter(m.new_members) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+          <tfoot><tr>
+            <td>合計</td>
+            <td><%= money.(sum.(:revenue)) %></td>
+            <td><%= number_with_delimiter(sum.(:orders)) %></td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td><%= number_with_delimiter(sum.(:new_members)) %></td>
+          </tr></tfoot>
+        </table>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-hdr"><h2><%= @year %> 年｜新客與舊客</h2></div>
+    <div class="panel-container show"><div class="panel-content">
+      <div class="mr-wrap">
+        <table class="mr-table t2">
+          <thead><tr>
+            <th>月份</th><th>總消費顧客數</th><th>新客人數</th><th>新客消費額</th><th>新客平均消費</th>
+            <th>舊客人數</th><th>舊客消費額</th><th>舊客平均消費</th><th>新舊比例</th><th>新客回購人數</th><th>新客回購</th>
+          </tr></thead>
+          <tbody>
+            <% @months.each do |m| %>
+              <tr>
+                <td><%= m.month.month %> 月</td>
+                <td><%= number_with_delimiter(m.customers) %></td>
+                <td><%= number_with_delimiter(m.new_customers) %></td>
+                <td><%= money.(m.new_amount) %></td>
+                <td><%= money.(m.new_avg) %></td>
+                <td><%= number_with_delimiter(m.old_customers) %></td>
+                <td><%= money.(m.old_amount) %></td>
+                <td><%= money.(m.old_avg) %></td>
+                <td><%= m.new_old_ratio ? format("%.2f", m.new_old_ratio) : "—" %></td>
+                <td><%= number_with_delimiter(m.new_repeat_customers) %></td>
+                <td><%= money.(m.new_repeat_amount) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+          <tfoot><tr>
+            <td>合計</td><td>—</td>
+            <td><%= number_with_delimiter(sum.(:new_customers)) %></td>
+            <td><%= money.(sum.(:new_amount)) %></td>
+            <td>—</td><td>—</td>
+            <td><%= money.(sum.(:old_amount)) %></td>
+            <td>—</td><td>—</td>
+            <td><%= number_with_delimiter(sum.(:new_repeat_customers)) %></td>
+            <td><%= money.(sum.(:new_repeat_amount)) %></td>
+          </tr></tfoot>
+        </table>
+      </div>
+      <div class="mr-note">
+        ・只算已付款訂單，金額含稅；同 IG 的不同 email 算同一個人，所以客人數會比 Shopline 後台少一點。<br>
+        ・新客＝這個月第一次付款（看全部歷史）；新客回購＝當月新客同一個月又下第二張單，金額是第二張起的合計。<br>
+        ・平均訂單金額＝總營業額 ÷ 總消費顧客數（照原本月初表格的算法）。回購率＝到月底近 365 天有買的人裡，買 2 張以上的比例。新增會員數＝這個月註冊的會員。<br>
+        ・新客／舊客消費額用已付款的總營業額算；原本表格用 Shopline 的成交總額，所以會比原表少。<br>
+        ・<%= Date.current.year == @year ? "本月還沒結束，數字會每天隨訂單匯入更新。" : "" %>
+      </div>
+    </div></div>
+  </div>
+<% end %>
