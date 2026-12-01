@@ -42,7 +42,7 @@ class MonthlyReport
 
   def months
     last = @year == @today.year ? @today.month : 12
-    (1..last).map { |m| build(Date.new(@year, m, 1)) }.reject { |m| m.orders.zero? && m.new_members.zero? }
+    (1..last).map { |m| build(Date.new(@year, m, 1)) }.reject { |m| m.orders.zero? }
   end
 
   private
