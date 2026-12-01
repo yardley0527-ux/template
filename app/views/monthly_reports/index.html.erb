@@ -24,7 +24,8 @@
   .mr-table td.mr-best { background:#fff3c4 !important; font-weight:700; }
   .mr-table td.mr-hi { background:#fff3c4; }
   .mr-table td.mr-lo { background:#e3f0e3; }
-  .mr-table tr.mr-year td { background:#eef0f7 !important; font-weight:700; text-align:left; }
+  .mr-table tr.mr-gap td { height:22px; border:none; background:#fff !important; padding:0; }
+  .mr-table tr.mr-year td { background:#2f3542 !important; color:#fff !important; font-size:16px; font-weight:700; text-align:left; padding:10px 12px; letter-spacing:.05em; border-left:6px solid #c9a227; }
   .mr-up { color:#1e7e34; } .mr-down { color:#c0392b; }
   .mr-wrap { overflow-x:auto; }
   .mr-note { font-size:13px; color:#6c757d; margin-top:8px; line-height:1.7; }
@@ -95,6 +96,7 @@
         </tr></thead>
         <tbody>
           <% @years.each do |y| %>
+            <% if y != @years.first %><tr class="mr-gap"><td colspan="7"></td></tr><% end %>
             <tr class="mr-year"><td colspan="7"><%= y %> 年</td></tr>
             <% @by_year[y].each do |m| %>
               <tr>
@@ -126,6 +128,7 @@
         </tr></thead>
         <tbody>
           <% @years.each do |y| %>
+            <% if y != @years.first %><tr class="mr-gap"><td colspan="11"></td></tr><% end %>
             <tr class="mr-year"><td colspan="11"><%= y %> 年</td></tr>
             <% @by_year[y].each do |m| %>
               <tr>
