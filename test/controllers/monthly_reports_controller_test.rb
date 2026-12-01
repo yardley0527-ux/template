@@ -12,7 +12,7 @@ class MonthlyReportsControllerTest < ActionDispatch::IntegrationTest
                           checkout_amount: 5000, payment_status: "已付款", order_date: Time.utc(Date.current.year, 1, 5, 12))
     get monthly_reports_path
     assert_response :success
-    assert_includes response.body, "營業額與客人"
+    assert_includes response.body, "SL 總表｜歷史紀錄"
     assert_includes response.body, "新客與舊客"
     assert_includes response.body, "5,000"
     assert_includes response.body, "三年同期比較"
