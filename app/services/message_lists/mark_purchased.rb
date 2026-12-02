@@ -7,8 +7,16 @@ module MessageLists
   # 只看傳送日在這天之後的名單——傳送日當天或之後買的，show 頁本來就會算成「已回購」。
   # 已經有日期的不覆蓋（保留最早買的那天）。
   class MarkPurchased
+    # 匯入訂單後自動跑（ImportPaidOrdersJob）：近 N 天每天各跑一次。
+    # 由舊到新跑，同一人同一份名單留最早買的那天；已標過的不會重標，重複匯入也安全。
+    RECENT_DAYS = 7
+
     def self.call(date)
       new(date).call
+    end
+
+    def self.recent(days: RECENT_DAYS, today: Date.current)
+      ((today - days)..(today - 1)).flat_map { |date| call(date).map { |r| r.merge(date: date) } }
     end
 
     def initialize(date)

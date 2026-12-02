@@ -41,6 +41,14 @@ class ImportPaidOrdersJob < ApplicationJob
     returns = MaliciousReturnSync.call
     Rails.logger.info "[ImportPaidOrdersJob] malicious returns: #{returns[:error] || "added #{returns[:added].size}"}"
 
+    # 傳訊名單自動標「已買」：近 7 天買了名單目標商品、但名單還沒傳的人（原本要手動跑 message_lists:mark_purchased）。失敗只記 log。
+    begin
+      marked = MessageLists::MarkPurchased.recent
+      Rails.logger.info "[ImportPaidOrdersJob] message lists marked purchased: #{marked.sum { |r| r[:recipients].size }} recipient(s) on #{marked.map { |r| r[:list].id }.uniq.size} list(s)"
+    rescue => e
+      Rails.logger.warn "[ImportPaidOrdersJob] mark purchased failed: #{e.class} - #{e.message}"
+    end
+
     # perform_now（非 perform_later）：匯入已完全成功並落地之後才呼叫，刷新
     # 失敗只記 log、不 raise，不影響已成功寫入的訂單匯入結果（同
     # lib/tasks/import_paid_orders.rake 與 ImportCustomersJob 的作法）。
