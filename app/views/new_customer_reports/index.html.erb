@@ -62,14 +62,15 @@
               <td><%= ly.to_i.positive? ? number_with_delimiter(ly) : "—" %></td>
               <td><% if (d = pct.(total, ly)) %><span class="<%= d >= 0 ? 'nc-up' : 'nc-down' %>"><%= d >= 0 ? "+" : "" %><%= d %>%</span><% else %>—<% end %></td>
               <td>
-                <% case @stock[p]
+                <% if (note = NewCustomerReportsController::STOCK_NOTES[p]) %><span class="badge badge-secondary"><%= note %></span>
+                <% else case @stock[p]
                    when "in_stock" %><span class="badge badge-success">有貨</span>
                 <% when "low_stock" %><span class="badge badge-warning">低庫存</span>
                 <% when "out_of_stock" %><span class="badge badge-danger">缺貨</span>
                 <% when "preorder" %><span class="badge badge-info">預購</span>
                 <% when "discontinued" %><span class="badge badge-secondary">停售</span>
                 <% else %><span class="text-muted small">未確認</span>
-                <% end %>
+                <% end; end %>
               </td>
             </tr>
           <% end %>
