@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Manychat
-  # ManyChat 新客追蹤（/manychat_leads）：期間內互動過的人，依「有沒有買、多久前互動」分群，
+  # ManyChat 新客追蹤（原 /manychat_leads 頁 12/2 已刪，常數仍給行銷機會用）：期間內互動過的人，依「有沒有買、多久前互動」分群，
   # 並依來源（automation 名稱）算漏斗：互動人數 → 對到顧客 → 互動後 7 天內下單 → 營收。
   #
   # 新舊客：第一次互動前就有付款訂單的是舊客；之後才第一次下單的是「互動後成為新客」。

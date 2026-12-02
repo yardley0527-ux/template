@@ -175,10 +175,8 @@ class SidebarEntry
           group_icon: "fa-life-ring",
           children: [
             { href: faqs_path, title: "常見問題", icon: "fa-question-circle" },
-            { href: manychat_leads_path, title: "ManyChat 新客追蹤", icon: "fa-tag" },
+            # ManyChat 三頁 12/2 從側邊欄拿掉：新客追蹤整頁刪除；身分比對、來源設定是行銷機會頁的子工具，從那頁的連結進
             { href: marketing_opportunities_path, title: "行銷機會", icon: "fa-bullseye" },
-            { href: manychat_matches_path, title: "ManyChat 身分比對", icon: "fa-id-card" },
-            { href: manychat_sources_path, title: "ManyChat 來源設定", icon: "fa-sitemap" },
           ]
         },
         {
