@@ -240,4 +240,22 @@ class OrderBriefsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "每位 $187"
     assert_includes response.body, "FB 版位花 33%"
   end
+
+  test "報告整合：分頁每日／每週／每月／檔期，每月跑營運報表、檔期列直播檢討報告" do
+    sign_in @admin
+    get order_briefs_path
+    assert_response :success
+    %w[每日 每週 每月 檔期 區間分析 沒回來名單].each { |tab| assert_includes response.body, ">#{tab}</a>" }
+    assert_includes response.body, LivestreamReportsController::REPORTS.values.flatten.first[:url]
+
+    get order_briefs_path, params: { report: "monthly" }
+    assert_response :success
+    assert_includes response.body, "SL 總表｜歷史紀錄"
+    assert_includes response.body, "付款方式排行"
+    assert_match(/<input[^>]*type="hidden"[^>]*name="report"[^>]*value="monthly"|<input[^>]*name="report"[^>]*type="hidden"[^>]*value="monthly"/, response.body) # 付款方式換月份後留在每月報告
+    assert_includes response.body, 'show active" id="report-tab-monthly"'
+
+    get order_briefs_path, params: { tab: "event" }
+    assert_includes response.body, 'show active" id="report-tab-event"'
+  end
 end

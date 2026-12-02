@@ -12,19 +12,21 @@
 
 <%
   # 切換分頁再跑別的報告時，其他分頁填過的條件不要被清掉
-  form_fields = { daily: %i[date_from date ai], range: %i[from to product], list: %i[product_list list_from list_to audience min_amount skip_days exclude_preorder] }
+  form_fields = { daily: %i[date_from date ai], weekly: %i[date], range: %i[from to product], list: %i[product_list list_from list_to audience min_amount skip_days exclude_preorder] }
   keep_fields = lambda do |tab|
-    safe_join(form_fields.except(tab).values.flatten.filter_map { |name| hidden_field_tag(name, params[name], id: nil) if params[name].present? })
+    safe_join((form_fields.except(tab).values.flatten.uniq - form_fields[tab]).filter_map { |name| hidden_field_tag(name, params[name], id: nil) if params[name].present? })
   end
-  tabs = { "daily" => "每日報告", "range" => "區間報告", "list" => "沒回來名單" }
+  tabs = { "daily" => "每日", "weekly" => "每週", "monthly" => "每月", "event" => "檔期", "range" => "區間分析", "list" => "沒回來名單" }
   daily_reports = [
     ["brief", "產生簡報", "新舊客、卡別、產品、回購明細，多天合併成一份；勾 AI 重點要多等約 1 分鐘"],
     ["sales", "產生銷售日報", "區間訂單（多天有每天明細）、月累計、卡別、年齡、熱銷商品"],
     ["seo", "產生 SEO 日報", "點擊、排名與文章健檢；抓結束日隔天以前最新一份"],
+    ["returns", "黑金卡回來了", "區間內下單、上次購買隔 180 天以上的黑金卡"]
+  ]
+  weekly_reports = [
     ["ads_weekly", "廣告週報", "結束日往前 7 天：營收新客、Chloe IG 追蹤、Meta 花費與單一廣告重點，跟上一週比"],
     ["seo_weekly", "Claude SEO 外掛每週報告", "官網全站健檢＋搜尋數據；每週五上午自動跑，這裡抓結束日隔天以前最新一份"],
-    ["birthdays", "生日名單（本週）", "黑金卡本週生日、3 週內生日的高消費客人；看結束日隔天那一週"],
-    ["returns", "黑金卡回來了", "區間內下單、上次購買隔 180 天以上的黑金卡"]
+    ["birthdays", "生日名單（本週）", "黑金卡本週生日、3 週內生日的高消費客人；看結束日隔天那一週"]
   ]
   range_reports = [
     ["hours", "業績時段＋新舊客", "每個時段的張數、營收、新舊客"],
@@ -77,6 +79,69 @@
                 </div>
               <% end %>
             </div>
+          <% end %>
+          <div class="border-top pt-2 small">
+            其他每日看的頁面：
+            <%= link_to daily_dashboard_path, class: "mr-3" do %><i class="fal fa-tachometer-alt mr-1"></i>每日營收儀表板<% end %>
+            <%= link_to seo_reports_path do %><i class="fal fa-search mr-1"></i>SEO 完整數據（排名、目標、健檢）<% end %>
+          </div>
+        </div>
+
+        <div class="tab-pane fade <%= 'show active' if @tab == 'weekly' %>" id="report-tab-weekly" role="tabpanel">
+          <%= form_with url: order_briefs_path, method: :get, local: true do %>
+            <%= keep_fields.call(:weekly) %>
+            <div class="form-inline mb-3">
+              <span class="mr-1">結束日</span>
+              <%= date_field_tag :date, @day, max: Date.current - 1, id: "weekly_date", class: "form-control form-control-sm", "aria-label": "結束日期" %>
+            </div>
+            <div class="row">
+              <% weekly_reports.each do |value, label, hint| %>
+                <div class="col-sm-6 col-xl mb-3">
+                  <button type="submit" name="report" value="<%= value %>" class="btn btn-sm btn-primary btn-block"><%= label %></button>
+                  <div class="small text-muted mt-1"><%= hint %></div>
+                </div>
+              <% end %>
+            </div>
+          <% end %>
+          <div class="border-top pt-2 small">
+            <%= link_to weekly_briefing_path(week_start: "current") do %><i class="fal fa-calendar-alt mr-1"></i>每週檢討報告（AI 週報，另開頁）<% end %>
+          </div>
+        </div>
+
+        <div class="tab-pane fade <%= 'show active' if @tab == 'monthly' %>" id="report-tab-monthly" role="tabpanel">
+          <%= form_with url: order_briefs_path, method: :get, local: true do %>
+            <div class="row">
+              <div class="col-sm-6 col-xl-3 mb-3">
+                <button type="submit" name="report" value="monthly" class="btn btn-sm btn-primary btn-block" data-disable-with="產生中，請稍等…">每月營運報表</button>
+                <div class="small text-muted mt-1">SL 總表（歷史紀錄、新舊客）三年放一起比、每欄最好的月份、三年同期比較、付款方式排行</div>
+              </div>
+            </div>
+          <% end %>
+          <div class="border-top pt-2 small">
+            <%= link_to new_customer_reports_path do %><i class="fal fa-user-plus mr-1"></i>新客月報（各產品每月新客、去年同期、庫存，另開頁）<% end %>
+          </div>
+        </div>
+
+        <div class="tab-pane fade <%= 'show active' if @tab == 'event' %>" id="report-tab-event" role="tabpanel">
+          <div class="small text-muted mb-2">
+            直播、檔期前後的檢討報告（Claude 報告連結），依產品分；新增場次要請 Claude 加進清單。
+            <%= link_to "直播成效總覽", livestream_overview_path, class: "ml-2" %>
+          </div>
+          <% LivestreamReportsController::REPORTS.each do |product, reports| %>
+            <details class="border-top py-2">
+              <summary class="font-weight-bold" style="cursor:pointer;"><%= product %>（<%= reports.size %> 份，最近 <%= reports.map { |r| r[:date] }.max.strftime("%Y/%-m/%-d") %>）</summary>
+              <table class="table table-sm mt-2 mb-0">
+                <tbody>
+                  <% reports.sort_by { |r| [r[:date], r[:type] == :pre ? 0 : 1] }.reverse_each do |r| %>
+                    <tr>
+                      <td class="text-nowrap" style="width:100px;"><%= r[:date].strftime("%Y/%-m/%-d") %></td>
+                      <td style="width:70px;"><span class="badge <%= r[:type] == :pre ? 'badge-info' : 'badge-secondary' %>"><%= r[:type] == :pre ? "檔期前" : "檔期後" %></span></td>
+                      <td><%= link_to r[:title], r[:url], target: "_blank", rel: "noopener" %><div class="small text-muted"><%= r[:desc] %></div></td>
+                    </tr>
+                  <% end %>
+                </tbody>
+              </table>
+            </details>
           <% end %>
         </div>
 
@@ -141,6 +206,10 @@
   <div class="alert alert-primary py-2 mb-3">
     目前報告：<strong><%= @result_title.first %></strong>｜<%= @result_title.last %>
   </div>
+<% end %>
+
+<% if @monthly %>
+  <%= render "monthly_reports/report", pay_url: order_briefs_path(anchor: "payment"), pay_hidden: { report: "monthly" } %>
 <% end %>
 
 <% if params[:report] == "ads_weekly" && params[:date].present? %>

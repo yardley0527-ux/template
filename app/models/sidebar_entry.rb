@@ -42,8 +42,6 @@ class SidebarEntry
           group_title: "高消費分析",
           group_icon: "fa-gem",
           children: [
-            { href: daily_dashboard_path,             title: "每日營收儀表板", icon: "fa-tachometer-alt" },
-            { href: monthly_reports_path,             title: "每月營運報表",   icon: "fa-calendar-check" },
             { href: daily_orders_path,               title: "每日訂單明細",   icon: "fa-list-alt", children: [
               { href: message_templates_path, title: "訊息公版", icon: "fa-copy" },
             ]},
@@ -71,7 +69,6 @@ class SidebarEntry
             { href: livestreams_path,                  title: "直播場次",     icon: "fa-film" },
             { href: livestream_product_analysis_path,  title: "產品直播分析", icon: "fa-video" },
             { href: livestream_strategy_path,          title: "直播策略",     icon: "fa-chart-line" },
-            { href: livestream_reports_path,           title: "分產品檢討報告", icon: "fa-file-alt" },
           ]
         },
         {
@@ -100,8 +97,10 @@ class SidebarEntry
           group_title: "報告",
           group_icon: "fa-file-alt",
           children: [
+            # 2026-12-02 報告整合：每月營運報表、分產品檢討報告併進報告中心分頁，原網址保留
+            { href: order_briefs_path,          title: "報告中心",       icon: "fa-file-alt" },
+            { href: daily_dashboard_path,       title: "每日營收儀表板", icon: "fa-tachometer-alt" },
             { href: weekly_briefing_path(week_start: "current"), title: "每週檢討報告", icon: "fa-calendar-alt" },
-            { href: livestream_reports_path,    title: "分產品檢討報告", icon: "fa-file-alt" },
             { href: product_reports_path,       title: "產品報告",       icon: "fa-file-alt" },
             { href: new_customer_reports_path,  title: "新客月報",       icon: "fa-user-plus" },
             { href: seo_reports_path,           title: "SEO 每日報告",   icon: "fa-search" },
@@ -191,7 +190,6 @@ class SidebarEntry
             { href: users_path,                           title: "使用者管理",       icon: "fa-users" },
             { href: imports_path,                         title: "資料匯入",         icon: "fa-upload" },
             { href: line_bot_groups_path,                 title: "LINE 小幫手群組",  icon: "fa-comments" },
-            { href: order_briefs_path,                    title: "報告中心",        icon: "fa-file-alt" },
           ]
         },
       ]
