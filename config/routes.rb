@@ -234,24 +234,18 @@ Rails.application.routes.draw do
   get 'customers/export_inactive',         to: 'customers#export_inactive',         as: :export_inactive_customers
   get 'customers/export_credits_expiring', to: 'customers#export_credits_expiring', as: :export_credits_expiring_customers
 
-  resources :expiring_members, only: [:index] do
-    post :confirm_renewal, on: :member
-  end  
   get '/loyal_customers',            to: 'loyal_customers#index',      as: :loyal_customers
   get '/product_high_value_customers', to: 'product_high_value_customers#index', as: :product_high_value_customers
   get '/spending_rankings', to: 'spending_rankings#index', as: :spending_rankings
   get '/monthly_spending_rankings', to: 'monthly_spending_rankings#index', as: :monthly_spending_rankings
   get '/metabolism_qingxian_customers',        to: 'metabolism_qingxian_customers#index',  as: :metabolism_qingxian_customers
   get '/metabolism_qingxian_customers/export', to: 'metabolism_qingxian_customers#export', as: :export_metabolism_qingxian_customers
-  get '/canceled_order_candidates',        to: 'canceled_order_candidates#index', as: :canceled_order_candidates
-  post '/canceled_order_candidates/purge', to: 'canceled_order_candidates#purge',  as: :purge_canceled_order_candidates
   get '/message_lists',            to: 'message_lists#index',  as: :message_lists
   get '/message_lists/daily',      to: 'message_lists#daily',  as: :daily_message_lists
   get '/message_lists/:id',        to: 'message_lists#show',   as: :message_list
   patch '/message_lists/:id',      to: 'message_lists#update'
   get '/message_lists/:id/export', to: 'message_lists#export', as: :export_message_list
   post '/message_list_recipients/update_field', to: 'message_lists#update_recipient_field', as: :update_message_list_recipient_field
-  get '/inactive_members',           to: 'inactive_members#index',     as: :inactive_members
   get '/upgraded_members',           to: 'upgraded_members#index',     as: :upgraded_members
   get  '/duplicate_customers',         to: 'duplicate_customers#index', as: :duplicate_customers
   post '/duplicate_customers/merge',   to: 'duplicate_customers#merge', as: :merge_duplicate_customers

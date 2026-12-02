@@ -33,8 +33,8 @@ class SidebarEntryLivestreamTest < ActiveSupport::TestCase
   end
 
   test "CRM group no longer has a broadcast/直播邀請管理 entry" do
-    crm_group = SidebarEntry.all.find { |g| g[:group_title] == "CRM" }
-    titles = crm_group[:children].map { |c| c[:title] }
+    # 12/4 起 CRM 群組整個拿掉（名單移到名單中心、CRM 效益分析刪除）
+    titles = SidebarEntry.all.flat_map { |g| g[:children] }.flat_map { |c| [c] + Array(c[:children]) }.map { |c| c[:title] }
     assert_not_includes titles, "直播邀請管理"
     assert_not_includes titles, "直播戰情室"
     assert_not_includes titles, "CRM 效益分析"

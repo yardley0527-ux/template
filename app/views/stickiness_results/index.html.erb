@@ -1,5 +1,6 @@
 <%# app/views/stickiness_results/index.html.erb %>
 <% content_for :page_title, "黏著度成效" %>
+<%= render "shared/list_center_nav" %>
 
 <% def ig_link_url(account)
   return nil if account.blank?

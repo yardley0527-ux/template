@@ -17,8 +17,21 @@ class SidebarEntry
             { href: notification_board_path, title: "營運提醒", icon: "fa-bell",
               subtitle: (unread_notifications.positive? ? unread_notifications.to_s : nil),
               subtitle_class: "badge badge-danger" },
-            { href: tracked_customers_path, title: "營運追蹤名單", icon: "fa-badge-check" },
+          ]
+        },
+        # 2026-12-02 名單中心：傳訊名單相關頁面集中成一組，各頁上方有同一排分頁（shared/_list_center_nav）
+        {
+          group_title: "名單中心",
+          group_icon: "fa-envelope-open",
+          children: [
+            { href: message_lists_path,       title: "已傳名單",         icon: "fa-envelope-open" },
             { href: daily_message_lists_path, title: "每日名單回購成效", icon: "fa-comments" },
+            { href: upgraded_members_path,    title: "升級名單",         icon: "fa-arrow-up" },
+            { href: stickiness_follow_ups_path,       title: "黏著度分析",     icon: "fa-magnet", children: [
+              { href: stickiness_results_path, title: "黏著度成效", icon: "fa-chart-line" },
+            ]},
+            { href: tracked_customers_path,   title: "營運追蹤名單",     icon: "fa-badge-check" },
+            { href: malicious_returns_path,   title: "惡意退貨黑名單",   icon: "fa-user-slash" },
           ]
         },
         {
@@ -27,10 +40,7 @@ class SidebarEntry
           children: [
             { href: customers_path,          title: "客人資料庫",     icon: "fa-address-book" },
             { href: product_strategy_path,   title: "首購產品分析",   icon: "fa-chart-line" },
-            { href: upgraded_members_path,   title: "升級名單",       icon: "fa-arrow-up" },
-            { href: inactive_members_path,   title: "近期未消費名單", icon: "fa-user-times" },
             { href: member_contacts_path,    title: "會員分群",       icon: "fa-address-card" },
-            { href: expiring_members_path,   title: "即將降級會員",   icon: "fa-bell" },
             { href: stats_customers_path,    title: "會員卡別統計",   icon: "fa-chart-bar" },
             { href: shopping_credits_path,   title: "購物金分析",     icon: "fa-credit-card" },
             { href: ig_email_lookup_path,    title: "IG 查 Email",    icon: "fa-at" },
@@ -55,9 +65,6 @@ class SidebarEntry
               { href: spending_rankings_path,         title: "全期排行", icon: "fa-trophy-alt" },
               { href: monthly_spending_rankings_path, title: "月排行",   icon: "fa-calendar-alt" },
             ]},
-            { href: stickiness_follow_ups_path,       title: "黏著度分析",     icon: "fa-magnet", children: [
-              { href: stickiness_results_path, title: "黏著度成效", icon: "fa-chart-line" },
-            ]},
             # 2026-12-04 整合：產品忠實客＋產品高破萬次數客人，上方共用分頁列（shared/_loyal_nav）
             { href: loyal_customers_path, title: "回購常客", icon: "fa-heart", children: [
               { href: loyal_customers_path,              title: "產品忠實客",         icon: "fa-heart" },
@@ -77,14 +84,6 @@ class SidebarEntry
               { href: livestream_product_analysis_path,  title: "產品直播分析", icon: "fa-video" },
               { href: livestream_strategy_path,          title: "直播策略",     icon: "fa-chart-line" },
             ]},
-          ]
-        },
-        {
-          group_title: "CRM",
-          group_icon: "fa-comments",
-          children: [
-            { href: message_lists_path, title: "訊息名單追蹤", icon: "fa-envelope-open" },
-            { href: malicious_returns_path, title: "惡意退貨黑名單", icon: "fa-user-slash" },
           ]
         },
         {
@@ -190,7 +189,6 @@ class SidebarEntry
           group_icon: "fa-cogs",
           children: [
             { href: monitoring_path,                     title: "功能使用監控",     icon: "fa-chart-line" },
-            { href: canceled_order_candidates_path,       title: "已取消訂單候選名單", icon: "fa-ban" },
             { href: users_path,                           title: "使用者管理",       icon: "fa-users" },
             { href: imports_path,                         title: "資料匯入",         icon: "fa-upload" },
             { href: line_bot_groups_path,                 title: "LINE 小幫手群組",  icon: "fa-comments" },

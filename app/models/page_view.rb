@@ -6,8 +6,8 @@ class PageView < ApplicationRecord
 
   # 5/29 那時手動列的；側邊欄的頁面不用再加到這裡，會自動算進來（見 .tracked_controllers）
   TRACKED_CONTROLLERS = %w[
-    welcome customers expiring_members first_purchase high_spender_first_purchase high_value_orders
-    inactive_members loyal_customers shopping_credits products product_strategy
+    welcome customers first_purchase high_spender_first_purchase high_value_orders
+    loyal_customers shopping_credits products product_strategy
     subscription_strategy livestream_analysis livestream_strategy livestreams
     member_contacts
     turmeric_analysis metabolism_analysis glutathione_analysis
@@ -23,9 +23,7 @@ class PageView < ApplicationRecord
     "customers#index"                       => "客人資料庫",
     "customers#show"                        => "客人詳細頁",
     "customers#export_inactive"             => "匯出未消費名單",
-    "expiring_members#index"                => "即將降級會員",
     "high_spender_first_purchase#index"     => "破萬新客分析",
-    "inactive_members#index"                => "近期未消費名單",
     "loyal_customers#index"                 => "產品忠實客",
     "metabolism_qingxian_customers#index"   => "代謝錠回購×清纖粉名單",
     "metabolism_qingxian_customers#export"  => "代謝錠回購×清纖粉名單匯出",

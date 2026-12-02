@@ -1,5 +1,6 @@
 <%# app/views/malicious_returns/index.html.erb %>
 <% content_for :page_title, "惡意退貨黑名單" %>
+<%= render "shared/list_center_nav" %>
 <% matched = @entries.count { |e| e["customer_ids"].any? } %>
 
 <div class="d-flex flex-wrap justify-content-between align-items-start mb-3">

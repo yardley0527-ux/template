@@ -1,0 +1,23 @@
+<%# 名單中心：傳訊名單相關頁面上方共用的分頁列（2026-12-02 整合）。只顯示這個人有權限看的頁面。 %>
+<%
+  list_center_tabs = [
+    ["message_lists#index",          "已傳名單",         message_lists_path],
+    ["message_lists#daily",          "每日名單回購成效", daily_message_lists_path],
+    ["upgraded_members#index",       "升級名單",         upgraded_members_path],
+    ["stickiness_follow_ups#index",  "黏著度分析",       stickiness_follow_ups_path],
+    ["stickiness_results#index",     "黏著度成效",       stickiness_results_path],
+    ["tracked_customers#index",      "營運追蹤名單",     tracked_customers_path],
+    ["malicious_returns#index",      "惡意退貨黑名單",   malicious_returns_path]
+  ]
+  allowed = current_user&.admin? ? nil : (current_user&.role&.page_permissions&.pluck(:controller_name) || [])
+  here = "#{controller_name}##{action_name}"
+%>
+<div class="mb-3">
+  <div class="small text-muted mb-1"><i class="fal fa-envelope-open mr-1"></i>名單中心</div>
+  <ul class="nav nav-pills list-center-nav border-bottom pb-2">
+    <% list_center_tabs.each do |key, title, path| %>
+      <% next if allowed && !allowed.include?(key.split("#").first) %>
+      <li class="nav-item"><%= link_to title, path, class: "nav-link py-1 px-3 #{'active' if key == here}" %></li>
+    <% end %>
+  </ul>
+</div>
