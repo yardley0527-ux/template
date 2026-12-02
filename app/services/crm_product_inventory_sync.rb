@@ -8,14 +8,14 @@
 # NOTE：CrmProduct 原本的設計理念是「庫存狀態變更必須由使用者明確操作」
 # （model 註解：actual_restock_date/expected_restock_date 都不會自動觸發變更）。
 # 這支 service 是使用者 2026-08-24 明確要求的例外——只信任下面
-# NAME_TO_KEY 裡「有把握」的品名對應，對不到的品名（例如「上錠下液」
+# NAME_TO_KEY 裡「有把握」的品名對應，對不到的品名（例如
 # 「美容儀」「外泌體面膜」）一律跳過不猜，避免自動化反而把庫存狀態改錯。
 # 每次變更都走 CrmProduct 既有的 PaperTrail（審計歷史一樣看得到是誰/什麼
 # 時候改的，只是這次的「使用者」是系統本身，inventory_status_updated_by_id
 # 留空跟人工操作區分開來）。
 class CrmProductInventorySync
   # DANDY 表品名 → crm_products.key。只放「名稱對應無歧義」的品項；
-  # 其餘（上錠下液/美容儀/外泌體面膜等）故意不放，交給人工在 /product_registry 確認。
+  # 其餘（美容儀/外泌體面膜等）故意不放，交給人工在 /product_registry 確認。
   NAME_TO_KEY = {
     "全能B群"   => "omnipotent",
     "冰晶番茄"   => "iced_tomato",
@@ -27,7 +27,10 @@ class CrmProductInventorySync
     "益生菌"     => "probiotic",
     "私密"       => "intimate_powder",
     "薑黃"       => "turmeric",
-    "魚油"       => "fish_oil"
+    "魚油"       => "fish_oil",
+    "上錠下液"   => "glutathione", # 2026-12-02 使用者確認：DANDY 表的「上錠下液」就是穀胱甘肽
+    "PDRN"       => "pdrn",
+    "肉鹼"       => "carnitine"
   }.freeze
 
   LOW_STOCK_THRESHOLD = 50 # 即時庫存 < 這個數字視為低庫存（非 0）；可再調整

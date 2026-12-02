@@ -44,12 +44,20 @@ class CrmProductInventorySyncTest < ActiveSupport::TestCase
   end
 
   test "an unmapped product name is skipped, not guessed at" do
-    CrmProduct.create!(key: "glutathione", label: "穀胱甘肽", status: "confirmed", availability_status: "unknown")
-    snapshot([row(name: "上錠下液", values: [247, nil, 200, 47, 247, nil, 247])])
+    CrmProduct.create!(key: "beauty_device", label: "美容儀", status: "confirmed", availability_status: "unknown")
+    snapshot([row(name: "美容儀", values: [247, nil, 200, 47, 247, nil, 247])])
 
     result = CrmProductInventorySync.call
-    assert_includes result[:unmapped_names], "上錠下液"
-    assert_equal "unknown", CrmProduct.find_by(key: "glutathione").availability_status, "must not guess at an ambiguous name mapping"
+    assert_includes result[:unmapped_names], "美容儀"
+    assert_equal "unknown", CrmProduct.find_by(key: "beauty_device").availability_status, "must not guess at an ambiguous name mapping"
+  end
+
+  test "上錠下液 is 穀胱甘肽 (confirmed by the user 2026-12-02)" do
+    CrmProduct.create!(key: "glutathione", label: "穀胱甘肽", status: "confirmed", availability_status: "unknown")
+    snapshot([row(name: "上錠下液", values: [392, nil, 31, 11, 350, 2080, 2430])])
+
+    CrmProductInventorySync.call
+    assert_equal "in_stock", CrmProduct.find_by(key: "glutathione").availability_status
   end
 
   test "a parseable arrival date sets expected_restock_date" do
