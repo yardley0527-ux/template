@@ -124,4 +124,7 @@ class MonthlyReport
       pairs.to_h { |email, ig| [email, by_ig[ig]] }
     end
   end
+
+  # 新客月報（NewCustomerProductReport）沿用同一套「一個人」與「第一次付款」口徑
+  public :first_paid, :person_of
 end

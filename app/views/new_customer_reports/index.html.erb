@@ -1,83 +1,86 @@
 <% content_for :page_title, "新客月報" %>
+<% r = @report %>
+<% pct = ->(a, b) { b.to_i.positive? ? ((a.to_f / b - 1) * 100).round : nil } %>
+<% current = @year == Date.current.year %>
 
 <div class="subheader">
   <h1 class="subheader-title">
-    <i class="fal fa-user-plus mr-2 text-success"></i> 新客月報
+    <i class="subheader-icon fal fa-user-plus"></i> 新客月報
+    <small>每個月的新客買了哪些產品，打開就算到最新（已付款訂單，資料到 <%= @data_through&.strftime("%Y/%-m/%-d") || "—" %>）</small>
   </h1>
   <div class="ml-auto">
-    <%= link_to product_inventory_path, class: "btn btn-outline-secondary btn-sm" do %>
-      <i class="fal fa-boxes mr-1"></i>產品庫存
+    <% @years.each do |y| %>
+      <%= link_to "#{y} 年", new_customer_reports_path(year: y), class: "btn btn-sm #{y == @year ? 'btn-primary' : 'btn-outline-secondary'}" %>
     <% end %>
   </div>
 </div>
 
-<p class="text-muted small mb-4">
-  各產品「新客」定義：該信箱在統計區間起始日（2026-01-01）前完全沒有任何已付款訂單，與每日訂單頁新舊客口徑一致。
-  數字為正式站資料庫直連查詢結果，寫死在這個頁面的快照（Claude Artifact 連結）——要更新數字或加新產品時請 Claude 重新產出並更新
-  <code>NewCustomerReportsController::REPORTS</code>。
-</p>
+<style>
+  .nc-table { width:100%; border-collapse:collapse; font-size:14px; }
+  .nc-table th, .nc-table td { padding:7px 9px; border-bottom:1px solid #e9ecef; text-align:right; white-space:nowrap; }
+  .nc-table th:first-child, .nc-table td:first-child { text-align:left; position:sticky; left:0; background:inherit; }
+  .nc-table thead th { background:#2f6b4f; color:#fff; font-weight:600; }
+  .nc-table tbody tr { background:#fff; }
+  .nc-table tbody tr:nth-child(even) { background:#f8f9fb; }
+  .nc-table tr.nc-all td { background:#f3ebe0; font-weight:700; }
+  .nc-table td.nc-peak { background:#fff3c4 !important; font-weight:700; }
+  .nc-table td.nc-zero { color:#c4c8cd; }
+  .nc-table td.nc-sum { font-weight:700; border-left:2px solid #dee2e6; }
+  .nc-up { color:#1e7e34; } .nc-down { color:#c0392b; }
+  .nc-wrap { overflow-x:auto; }
+  .nc-note { font-size:13px; color:#6c757d; margin-top:10px; line-height:1.8; }
+</style>
 
-<% if @reports.blank? %>
-  <div class="panel">
-    <div class="panel-content text-center py-5 text-muted">
-      <i class="fal fa-file-alt fa-3x mb-3 d-block opacity-25"></i>
-      尚無任何報告連結
-    </div>
-  </div>
-<% else %>
-  <div class="panel">
-    <div class="panel-hdr">
-      <h2>各產品新客月報</h2>
-      <span class="text-muted small ml-2"><%= @reports.size %> 份報告</span>
-    </div>
-    <div class="panel-container show">
-      <div class="panel-content p-0">
-        <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
-            <thead class="thead-light">
-              <tr>
-                <th>商品</th>
-                <th>統計區間</th>
-                <th class="text-right">新客合計</th>
-                <th>單月最高</th>
-                <th>現況</th>
-                <th>報告</th>
-                <th style="width:60px;"></th>
-              </tr>
-            </thead>
-            <tbody>
-              <% @reports.each do |report| %>
-                <tr>
-                  <td class="font-weight-bold"><%= report[:product] %></td>
-                  <td class="text-muted small"><%= report[:period] %></td>
-                  <td class="text-right font-weight-bold"><%= number_with_delimiter(report[:total]) %> 人</td>
-                  <td class="text-nowrap"><%= report[:peak_month] %>・<%= number_with_delimiter(report[:peak_value]) %>人</td>
-                  <td>
-                    <% case report[:status]
-                       when :in_stock %>
-                      <span class="badge badge-success">有貨・無缺貨</span>
-                    <% when :out_of_stock %>
-                      <span class="badge badge-danger">缺貨中</span>
-                    <% else %>
-                      <span class="badge badge-warning">留意</span>
-                    <% end %>
-                    <div class="text-muted small mt-1"><%= report[:status_note] %></div>
-                  </td>
-                  <td>
-                    <%= link_to "#{report[:product]}新客月報", report[:url], target: "_blank", rel: "noopener" %>
-                    <div class="text-muted small"><%= report[:generated_on].strftime("%Y/%m/%d") %> 產出</div>
-                  </td>
-                  <td class="text-center">
-                    <%= link_to report[:url], target: "_blank", rel: "noopener", class: "text-muted" do %>
-                      <i class="fal fa-external-link"></i>
-                    <% end %>
-                  </td>
-                </tr>
+<div class="panel">
+  <div class="panel-hdr"><h2><%= @year %> 年各產品新客人數</h2></div>
+  <div class="panel-container show"><div class="panel-content">
+    <div class="nc-wrap">
+      <table class="nc-table">
+        <thead><tr>
+          <th>產品</th>
+          <% r.months.each do |m| %><th><%= m.month %> 月<%= "*" if current && m.month == Date.current.month %></th><% end %>
+          <th>合計</th><th>去年同期</th><th>比去年</th><th>目前庫存</th>
+        </tr></thead>
+        <tbody>
+          <tr class="nc-all">
+            <td>全部新客</td>
+            <% r.months.each do |m| %><td><%= number_with_delimiter(r.totals[m] || 0) %></td><% end %>
+            <td class="nc-sum"><%= number_with_delimiter(r.new_total) %></td>
+            <td><%= number_with_delimiter(r.last_year[:new_total]) %></td>
+            <td><% if (d = pct.(r.new_total, r.last_year[:new_total])) %><span class="<%= d >= 0 ? 'nc-up' : 'nc-down' %>"><%= d >= 0 ? "+" : "" %><%= d %>%</span><% else %>—<% end %></td>
+            <td></td>
+          </tr>
+          <% @products.each do |p| %>
+            <% total = r.total_for(p); peak = r.peak_for(p); ly = r.last_year[p] %>
+            <tr>
+              <td><b><%= p %></b></td>
+              <% r.months.each do |m| %>
+                <% v = r.counts.dig(p, m) || 0 %>
+                <td class="<%= v.zero? ? 'nc-zero' : ('nc-peak' if m == peak) %>"><%= v %></td>
               <% end %>
-            </tbody>
-          </table>
-        </div>
-      </div>
+              <td class="nc-sum"><%= number_with_delimiter(total) %></td>
+              <td><%= ly.to_i.positive? ? number_with_delimiter(ly) : "—" %></td>
+              <td><% if (d = pct.(total, ly)) %><span class="<%= d >= 0 ? 'nc-up' : 'nc-down' %>"><%= d >= 0 ? "+" : "" %><%= d %>%</span><% else %>—<% end %></td>
+              <td>
+                <% case @stock[p]
+                   when "in_stock" %><span class="badge badge-success">有貨</span>
+                <% when "low_stock" %><span class="badge badge-warning">低庫存</span>
+                <% when "out_of_stock" %><span class="badge badge-danger">缺貨</span>
+                <% when "preorder" %><span class="badge badge-info">預購</span>
+                <% when "discontinued" %><span class="badge badge-secondary">停售</span>
+                <% else %><span class="text-muted small">未確認</span>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
     </div>
-  </div>
-<% end %>
+    <div class="nc-note">
+      黃底＝該產品今年新客最多的月份；灰色 0＝當月沒有新客買。<% if current %>* 本月還沒過完。<% end %><br>
+      <b>新客</b>＝這個月第一次付款的人（看全部歷史，同 IG 的分身 email 算同一人），跟每月營運報表、每日訂單簡報同一套口徑。<br>
+      <b>某產品的新客</b>＝這個月的新客裡，當月任一張單買了該產品（組合品項每個產品都算，所以各產品加起來會大於全部新客）。<br>
+      <b>去年同期</b>＝去年 1 月到同一個月<%= "（本月只算到去年同一天）" if current %>；去年還沒賣的產品顯示「—」。目前庫存讀產品庫存頁的狀態。
+    </div>
+  </div></div>
+</div>
