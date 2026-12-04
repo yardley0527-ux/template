@@ -11,7 +11,7 @@ class PageView < ApplicationRecord
     subscription_strategy livestream_analysis livestream_strategy livestreams
     member_contacts
     turmeric_analysis metabolism_analysis glutathione_analysis
-    omnipotent_analysis probiotic_analysis omnipotent_restock albums photos
+    omnipotent_analysis probiotic_analysis albums photos
     ads_dashboard duplicate_customers ig_dashboard line_broadcast
     metabolism_qingxian_customers
   ].freeze

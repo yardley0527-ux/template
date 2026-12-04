@@ -1,5 +1,6 @@
 <%# app/views/seo_reports/index.html.erb %>
 <% content_for :page_title, "SEO 每日報告" %>
+<%= render "shared/report_center_nav" %>
 <%
   level_badge = { "critical" => ["badge-danger", "嚴重"], "warning" => ["badge-warning", "注意"],
                   "info" => ["badge-info", "參考"], "ok" => ["badge-success", "正常"] }

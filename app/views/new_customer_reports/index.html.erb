@@ -1,4 +1,5 @@
 <% content_for :page_title, "新客月報" %>
+<%= render "shared/report_center_nav" %>
 <% r = @report %>
 <% pct = ->(a, b) { b.to_i.positive? ? ((a.to_f / b - 1) * 100).round : nil } %>
 <% current = @year == Date.current.year %>

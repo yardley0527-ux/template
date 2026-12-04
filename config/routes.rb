@@ -225,20 +225,12 @@ Rails.application.routes.draw do
   get '/omnipotent_analysis/export_missing',    to: 'omnipotent_analysis#export_missing',    as: :omnipotent_export_missing
   get '/omnipotent_analysis/export_event',     to: 'omnipotent_analysis#export_event',      as: :omnipotent_export_event
   get '/omnipotent_analysis/export_whitening', to: 'omnipotent_analysis#export_whitening',  as: :omnipotent_export_whitening
-  # ── CRM 功能模組（通用 URL，不綁定產品名稱）────────────────────────
-  get   '/crm/analytics/roi',          to: 'omnipotent_restock#roi_dashboard',         as: :crm_roi
-  get   '/crm/analytics/accuracy',     to: 'omnipotent_restock#journey_accuracy',      as: :crm_accuracy
-  get   '/crm/analytics/operations',   to: 'omnipotent_restock#crm_analysis',          as: :crm_operations
+  # CRM 效益分析三頁（ROI／Journey 預測驗證／客服操作分析）2026-12-04 刪除（10/23 起 0 次瀏覽）
   # 直播來源分析已併入直播策略報表的「來源分析」頁籤，舊網址保留轉跳
   get   '/crm/analytics/broadcasts',   to: redirect { |_params, req|
     ["/livestream_strategy/sources", req.query_string.presence].compact.join("?")
   }, as: :crm_broadcasts
 
-  # ── 舊路由保留（向後相容）────────────────────────────────────────────
-  get   '/omnipotent_restock/roi_dashboard',           to: 'omnipotent_restock#roi_dashboard',        as: :omnipotent_restock_roi_dashboard
-  get   '/omnipotent_restock/journey_accuracy',        to: 'omnipotent_restock#journey_accuracy',     as: :omnipotent_restock_journey_accuracy
-  get   '/omnipotent_restock/crm_analysis',            to: 'omnipotent_restock#crm_analysis',         as: :omnipotent_restock_crm_analysis
-  get   '/omnipotent_restock/broadcast_performance',   to: 'omnipotent_restock#broadcast_performance', as: :omnipotent_restock_broadcast_performance
   get 'customers/export_inactive',         to: 'customers#export_inactive',         as: :export_inactive_customers
   get 'customers/export_credits_expiring', to: 'customers#export_credits_expiring', as: :export_credits_expiring_customers
 

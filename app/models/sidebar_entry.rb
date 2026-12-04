@@ -8,7 +8,6 @@ class SidebarEntry
     include Rails.application.routes.url_helpers
 
     def all(product_key: nil)
-      effective_key = product_key || JourneyProducts::DEFAULT_PRODUCT_KEY
       unread_notifications = Notification.unread.count
       [
         {
@@ -65,10 +64,13 @@ class SidebarEntry
           group_title: "直播管理",
           group_icon: "fa-video",
           children: [
-            { href: livestream_overview_path,          title: "直播成效總覽", icon: "fa-signal" },
-            { href: livestreams_path,                  title: "直播場次",     icon: "fa-film" },
-            { href: livestream_product_analysis_path,  title: "產品直播分析", icon: "fa-video" },
-            { href: livestream_strategy_path,          title: "直播策略",     icon: "fa-chart-line" },
+            # 2026-12-04 整合：直播場次為主頁，其他三頁收在底下，各頁上方共用分頁列（shared/_livestream_nav）
+            { href: livestreams_path, title: "直播管理", icon: "fa-video", children: [
+              { href: livestreams_path,                  title: "直播場次",     icon: "fa-film" },
+              { href: livestream_overview_path,          title: "直播成效總覽", icon: "fa-signal" },
+              { href: livestream_product_analysis_path,  title: "產品直播分析", icon: "fa-video" },
+              { href: livestream_strategy_path,          title: "直播策略",     icon: "fa-chart-line" },
+            ]},
           ]
         },
         {
@@ -77,11 +79,6 @@ class SidebarEntry
           children: [
             { href: message_lists_path, title: "訊息名單追蹤", icon: "fa-envelope-open" },
             { href: malicious_returns_path, title: "惡意退貨黑名單", icon: "fa-user-slash" },
-            { href: "#", title: "CRM 效益分析", icon: "fa-chart-bar", children: [
-              { href: crm_roi_path(product: effective_key),        title: "ROI Dashboard",  icon: "fa-dollar-sign" },
-              { href: crm_accuracy_path(product: effective_key),   title: "Journey 預測驗證", icon: "fa-crosshairs" },
-              { href: crm_operations_path(product: effective_key), title: "客服操作分析",     icon: "fa-phone-volume" },
-            ]},
           ]
         },
         {
@@ -98,12 +95,15 @@ class SidebarEntry
           group_icon: "fa-file-alt",
           children: [
             # 2026-12-02 報告整合：每月營運報表、分產品檢討報告併進報告中心分頁，原網址保留
-            { href: order_briefs_path,          title: "報告中心",       icon: "fa-file-alt" },
-            { href: daily_dashboard_path,       title: "每日營收儀表板", icon: "fa-tachometer-alt" },
-            { href: weekly_briefing_path(week_start: "current"), title: "每週檢討報告", icon: "fa-calendar-alt" },
-            { href: product_reports_path,       title: "產品報告",       icon: "fa-file-alt" },
-            { href: new_customer_reports_path,  title: "新客月報",       icon: "fa-user-plus" },
-            { href: seo_reports_path,           title: "SEO 每日報告",   icon: "fa-search" },
+            # 2026-12-04 再整合：其他報告頁收在報告中心底下，各頁上方共用分頁列（shared/_report_center_nav）
+            { href: order_briefs_path, title: "報告中心", icon: "fa-file-alt", children: [
+              { href: order_briefs_path,          title: "報告中心",       icon: "fa-file-alt" },
+              { href: daily_dashboard_path,       title: "每日營收儀表板", icon: "fa-tachometer-alt" },
+              { href: weekly_briefing_path(week_start: "current"), title: "每週檢討報告", icon: "fa-calendar-alt" },
+              { href: product_reports_path,       title: "產品報告",       icon: "fa-file-alt" },
+              { href: new_customer_reports_path,  title: "新客月報",       icon: "fa-user-plus" },
+              { href: seo_reports_path,           title: "SEO 每日報告",   icon: "fa-search" },
+            ]},
           ]
         },
         {

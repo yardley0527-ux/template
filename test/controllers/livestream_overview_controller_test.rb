@@ -18,6 +18,25 @@ class LivestreamOverviewControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, (Date.current + 5).strftime("%Y/%m/%d")
   end
 
+  test "top tab bar links the 4 livestream pages with this one active (2026-12-04 整合)" do
+    get livestream_overview_path
+    assert_response :success
+    assert_select "ul.nav-pills a.nav-link", text: "直播場次"
+    assert_select "ul.nav-pills a.nav-link", text: "產品直播分析"
+    assert_select "ul.nav-pills a.nav-link", text: "直播策略"
+    assert_select "ul.nav-pills a.nav-link.active", text: "直播成效總覽"
+  end
+
+  test "role with only this page sees no tab bar" do
+    role = Role.create!(key: "ov-only-#{SecureRandom.hex(4)}", name: "OvOnly")
+    PagePermission.create!(role: role, controller_name: "livestream_overview")
+    sign_out @admin
+    sign_in User.create!(email: "ov-only@test.com", username: "ov_only", password: "password123", role: role)
+    get livestream_overview_path
+    assert_response :success
+    assert_select "ul.nav-pills a.nav-link", text: "直播場次", count: 0
+  end
+
   test "clear empty state when there is no future scheduled livestream" do
     get livestream_overview_path
     assert_response :success

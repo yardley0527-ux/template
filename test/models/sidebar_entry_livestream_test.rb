@@ -7,12 +7,18 @@ class SidebarEntryLivestreamTest < ActiveSupport::TestCase
     SidebarEntry.all.find { |g| g[:group_title] == "直播管理" }
   end
 
-  test "livestream management group has exactly 4 entries（分產品檢討報告 12/2 併進報告中心「檔期」）" do
-    assert_equal 4, livestream_group[:children].size
+  # 2026-12-04 整合：群組只剩一個「直播管理」，4 頁收在它底下
+  def livestream_pages(group = livestream_group)
+    group[:children].flat_map { |c| c[:children] || [c] }
+  end
+
+  test "livestream management group collapses into one entry with 4 pages under it" do
+    assert_equal 1, livestream_group[:children].size
+    assert_equal 4, livestream_pages.size
   end
 
   test "new titles and hrefs are present" do
-    titles_and_hrefs = livestream_group[:children].map { |c| [c[:title], c[:href]] }
+    titles_and_hrefs = livestream_pages.map { |c| [c[:title], c[:href]] }
     assert_includes titles_and_hrefs, ["直播成效總覽", Rails.application.routes.url_helpers.livestream_overview_path]
     assert_includes titles_and_hrefs, ["直播場次", Rails.application.routes.url_helpers.livestreams_path]
     assert_includes titles_and_hrefs, ["產品直播分析", Rails.application.routes.url_helpers.livestream_product_analysis_path]
@@ -20,7 +26,7 @@ class SidebarEntryLivestreamTest < ActiveSupport::TestCase
   end
 
   test "old per-product analysis entries are removed from sidebar" do
-    titles = livestream_group[:children].map { |c| c[:title] }
+    titles = livestream_pages.map { |c| c[:title] }
     %w[直播歷史 直播分析\ -\ 全能 直播分析\ -\ 益生菌 直播分析\ -\ 品牌之夜總覽 直播分析\ -\ 薑黃 直播分析\ -\ 代謝錠 直播分析\ -\ 穀胱甘肽 直播策略報表].each do |old_title|
       assert_not_includes titles, old_title
     end
@@ -31,6 +37,14 @@ class SidebarEntryLivestreamTest < ActiveSupport::TestCase
     titles = crm_group[:children].map { |c| c[:title] }
     assert_not_includes titles, "直播邀請管理"
     assert_not_includes titles, "直播戰情室"
+    assert_not_includes titles, "CRM 效益分析"
+  end
+
+  test "report group collapses into 報告中心 with 6 report pages under it" do
+    group = SidebarEntry.all.find { |g| g[:group_title] == "報告" }
+    assert_equal 1, group[:children].size
+    titles = group[:children].first[:children].map { |c| c[:title] }
+    assert_equal %w[報告中心 每日營收儀表板 每週檢討報告 產品報告 新客月報 SEO\ 每日報告], titles
   end
 
   # ── visible_for：sidebar 過濾邏輯（權限資料本身怎麼來的，由遷移測試專門覆蓋）──
@@ -40,7 +54,7 @@ class SidebarEntryLivestreamTest < ActiveSupport::TestCase
     admin = User.create!(email: "sidebar-admin@test.com", username: "sidebar_admin", password: "password123", role: admin_role)
 
     group = SidebarEntry.visible_for(admin).find { |g| g[:group_title] == "直播管理" }
-    assert_equal 4, group[:children].size
+    assert_equal 4, livestream_pages(group).size
   end
 
   test "role with only livestream_product_analysis permission sees only that one entry" do
@@ -50,7 +64,7 @@ class SidebarEntryLivestreamTest < ActiveSupport::TestCase
 
     group = SidebarEntry.visible_for(user).find { |g| g[:group_title] == "直播管理" }
     assert group, "應該看得到直播管理群組"
-    titles = group[:children].map { |c| c[:title] }
+    titles = livestream_pages(group).map { |c| c[:title] }
     assert_includes titles, "產品直播分析"
     assert_not_includes titles, "直播成效總覽"
     assert_not_includes titles, "直播場次"

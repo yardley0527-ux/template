@@ -1,0 +1,8 @@
+<%= render "shared/section_nav", title: "報告中心", icon: "fa-file-alt", tabs: [
+      ["order_briefs",         "報告中心",       order_briefs_path],
+      ["daily_dashboard",      "每日營收儀表板", daily_dashboard_path],
+      ["weekly_briefings",     "每週檢討報告",   weekly_briefing_path(week_start: "current")],
+      ["product_reports",      "產品報告",       product_reports_path],
+      ["new_customer_reports", "新客月報",       new_customer_reports_path],
+      ["seo_reports",          "SEO 每日報告",   seo_reports_path]
+    ] %>
