@@ -50,13 +50,19 @@ class SidebarEntry
               { href: high_value_follow_ups_path,            title: "待追蹤名單", icon: "fa-clock" },
               { href: high_value_follow_up_results_path,     title: "追蹤成效",   icon: "fa-clipboard-check" },
             ]},
-            { href: product_high_value_customers_path,       title: "產品高破萬次數客人", icon: "fa-badge" },
-            { href: spending_rankings_path,                  title: "消費排行榜",         icon: "fa-trophy-alt" },
-            { href: monthly_spending_rankings_path,          title: "月消費排行榜",       icon: "fa-calendar-alt" },
+            # 2026-12-04 整合：全期／月排行同一組，上方共用分頁列（shared/_rankings_nav）
+            { href: spending_rankings_path, title: "消費排行榜", icon: "fa-trophy-alt", children: [
+              { href: spending_rankings_path,         title: "全期排行", icon: "fa-trophy-alt" },
+              { href: monthly_spending_rankings_path, title: "月排行",   icon: "fa-calendar-alt" },
+            ]},
             { href: stickiness_follow_ups_path,       title: "黏著度分析",     icon: "fa-magnet", children: [
               { href: stickiness_results_path, title: "黏著度成效", icon: "fa-chart-line" },
             ]},
-            { href: loyal_customers_path,             title: "產品忠實客",     icon: "fa-heart" },
+            # 2026-12-04 整合：產品忠實客＋產品高破萬次數客人，上方共用分頁列（shared/_loyal_nav）
+            { href: loyal_customers_path, title: "回購常客", icon: "fa-heart", children: [
+              { href: loyal_customers_path,              title: "產品忠實客",         icon: "fa-heart" },
+              { href: product_high_value_customers_path, title: "產品高破萬次數客人", icon: "fa-badge" },
+            ]},
             { href: black_gold_customers_path,        title: "黑金卡消費備註", icon: "fa-sticky-note" },
           ]
         },

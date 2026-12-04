@@ -78,4 +78,15 @@ class SidebarEntryLivestreamTest < ActiveSupport::TestCase
     group = SidebarEntry.visible_for(user).find { |g| g[:group_title] == "直播管理" }
     assert_nil group
   end
+
+  test "rankings and loyal pages are grouped under one entry each (2026-12-04)" do
+    group = SidebarEntry.all.find { |g| g[:group_title] == "高消費分析" }
+    rankings = group[:children].find { |c| c[:title] == "消費排行榜" }
+    assert_equal %w[全期排行 月排行], rankings[:children].map { |c| c[:title] }
+    loyal = group[:children].find { |c| c[:title] == "回購常客" }
+    assert_equal %w[產品忠實客 產品高破萬次數客人], loyal[:children].map { |c| c[:title] }
+    top = group[:children].map { |c| c[:title] }
+    assert_not_includes top, "月消費排行榜"
+    assert_not_includes top, "產品高破萬次數客人"
+  end
 end

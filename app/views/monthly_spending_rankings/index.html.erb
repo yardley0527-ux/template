@@ -1,5 +1,6 @@
 <%# app/views/monthly_spending_rankings/index.html.erb %>
 <% content_for :page_title, "月消費排行榜" %>
+<%= render "shared/rankings_nav" %>
 
 <div class="row g-3 mb-3">
   <div class="col-12">
@@ -7,7 +8,6 @@
     <p class="text-muted small mb-0">
       只計「已付款」訂單，依會員（email）彙總單月消費金額，取前 <%= MonthlySpendingRankingsController::LIMIT %> 名。
       新客＝第一筆已付款訂單落在該月；舊客＝該月以前就買過。
-      <%= link_to "年度消費排行榜 →", spending_rankings_path, class: "ms-2" %>
     </p>
   </div>
 </div>

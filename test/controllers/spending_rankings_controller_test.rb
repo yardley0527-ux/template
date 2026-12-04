@@ -36,6 +36,22 @@ class SpendingRankingsControllerTest < ActionDispatch::IntegrationTest
     )
   end
 
+  # ── 2026-12-04 整合：全期／月排行共用分頁列 ─────────────
+  test "tab bar links to monthly ranking with this page active" do
+    sign_in @admin
+    get spending_rankings_path
+    assert_response :success
+    assert_select "ul.nav-pills a.nav-link.active", text: "全期排行（2025／2026）"
+    assert_select "ul.nav-pills a.nav-link[href=?]", monthly_spending_rankings_path, text: "月排行"
+  end
+
+  test "monthly ranking page shows the same tab bar" do
+    sign_in @admin
+    get monthly_spending_rankings_path
+    assert_response :success
+    assert_select "ul.nav-pills a.nav-link.active", text: "月排行"
+  end
+
   # ── 權限 ─────────────────────────────────────────────
 
   test "admin 可存取" do
