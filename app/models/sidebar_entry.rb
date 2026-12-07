@@ -134,6 +134,8 @@ class SidebarEntry
               ]
             },
             { href: replied_contacts_path, title: "已回覆待追蹤", icon: "fa-reply" },
+            # ManyChat 身分比對、來源設定是行銷機會頁的子工具，從那頁的連結進（12/2 起不放側邊欄）
+            { href: marketing_opportunities_path, title: "行銷機會", icon: "fa-bullseye" },
           ]
         },
         {
@@ -145,20 +147,18 @@ class SidebarEntry
           ]
         },
         {
-          group_title: "客服話術",
-          group_icon: "fa-comments-alt",
+          group_title: "Chloe 客服",
+          group_icon: "fa-comment",
           children: [
-            { href: chloe_playbook_path, title: "Chloe 話術卡", icon: "fa-comments-alt" },
-          ]
-        },
-        {
-          group_title: "Chloe 回覆助手",
-          group_icon: "fa-comment-dots",
-          children: [
-            { href: chloe_replies_path, title: "回覆助手", icon: "fa-comment-dots" },
-            { href: chloe_reply_logs_path, title: "詢問紀錄", icon: "fa-history" },
-            { href: reply_assistant_index_path, title: "知識庫", icon: "fa-books" },
-            { href: ig_reviews_path, title: "IG 私訊整理", icon: "fa-clipboard-list-check" },
+            # 2026-12-07 整合：話術卡、回覆助手、常見問題原本分在三個群組，收成一組，各頁上方共用分頁列（shared/_chloe_nav）
+            { href: chloe_replies_path, title: "Chloe 客服", icon: "fa-comment", children: [
+              { href: chloe_replies_path,         title: "回覆助手",     icon: "fa-comment" },
+              { href: chloe_playbook_path,        title: "Chloe 話術卡", icon: "fa-comments" },
+              { href: reply_assistant_index_path, title: "知識庫",       icon: "fa-book" },
+              { href: faqs_path,                  title: "常見問題",     icon: "fa-question-circle" },
+              { href: ig_reviews_path,            title: "IG 私訊整理",  icon: "fa-clipboard-list" },
+              { href: chloe_reply_logs_path,      title: "詢問紀錄",     icon: "fa-history" },
+            ]},
           ]
         },
         {
@@ -173,15 +173,6 @@ class SidebarEntry
           group_icon: "fa-file-alt",
           children: [
             { href: koc_contracts_path, title: "合約狀態", icon: "fa-file-alt" },
-          ]
-        },
-        {
-          group_title: "客服支援",
-          group_icon: "fa-life-ring",
-          children: [
-            { href: faqs_path, title: "常見問題", icon: "fa-question-circle" },
-            # ManyChat 三頁 12/2 從側邊欄拿掉：新客追蹤整頁刪除；身分比對、來源設定是行銷機會頁的子工具，從那頁的連結進
-            { href: marketing_opportunities_path, title: "行銷機會", icon: "fa-bullseye" },
           ]
         },
         {

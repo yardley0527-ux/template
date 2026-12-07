@@ -52,10 +52,37 @@ class ChloePlaybookControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, "如果你忘記了 已經吃東西了 就不要補吃"
   end
 
-  test "sidebar has its own 客服話術 group" do
-    group = SidebarEntry.all.find { |g| g[:group_title] == "客服話術" }
-    assert group
-    assert_includes group[:children].map { |c| [c[:title], c[:href]] }, ["Chloe 話術卡", chloe_playbook_path]
+  test "Chloe 客服 collects the six pages in one sidebar entry" do
+    groups = SidebarEntry.all
+    item = groups.find { |g| g[:group_title] == "Chloe 客服" }[:children].sole
+    assert_equal [chloe_replies_path, chloe_playbook_path, reply_assistant_index_path, faqs_path, ig_reviews_path, chloe_reply_logs_path],
+                 item[:children].map { |c| c[:href] }
+    assert_empty groups.map { |g| g[:group_title] } & ["客服話術", "Chloe 回覆助手", "客服支援"]
+    ads = groups.find { |g| g[:group_title] == "社群 & 廣告" }
+    assert_includes ads[:children].map { |c| c[:href] }, marketing_opportunities_path
+  end
+
+  test "all six pages share the tab bar and mark the current one" do
+    sign_in @admin
+    paths = [chloe_replies_path, chloe_playbook_path, reply_assistant_index_path, faqs_path, ig_reviews_path, chloe_reply_logs_path]
+    paths.each do |path|
+      get path
+      assert_response :success
+      paths.each { |tab| assert_select "ul.nav-pills a.nav-link[href=?]", tab }
+      assert_select "ul.nav-pills.border-bottom a.nav-link.active[href=?]", path
+    end
+  end
+
+  test "a role with only 話術卡 still finds it in the sidebar and sees no other tabs" do
+    role = Role.create!(key: "social-pb", name: "社群")
+    role.page_permissions.create!(controller_name: "chloe_playbook")
+    user = User.create!(email: "social-pb@test.com", username: "social_pb", password: "password123", role: role)
+    item = SidebarEntry.visible_for(user).find { |g| g[:group_title] == "Chloe 客服" }[:children].sole
+    assert_equal [chloe_playbook_path], item[:children].map { |c| c[:href] }
+    sign_in user
+    get chloe_playbook_path
+    assert_response :success
+    assert_select "ul.nav-pills a[href=?]", chloe_replies_path, 0
   end
 
   test "roles without the page permission cannot open it" do

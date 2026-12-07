@@ -1,11 +1,10 @@
 <% content_for :page_title, "Chloe 回覆助手" %>
 <% if @refreshing %><% content_for(:head_block) { tag.meta("http-equiv": "refresh", content: "5") } %><% end %>
+<%= render "shared/chloe_nav" %>
 <div class="subheader">
-  <h1 class="subheader-title"><i class="fal fa-comment-dots mr-2 text-primary"></i> Chloe 回覆助手
+  <h1 class="subheader-title"><i class="fal fa-comment mr-2 text-primary"></i> Chloe 回覆助手
     <small>貼上客人問題，用 Chloe 回答過的內容組成回覆，附上原文依據。不會發訊息給客人</small></h1>
 </div>
-
-<%= render "reply_assistant/nav", active: :ask %>
 
 <% [:notice, :alert].each do |k| %>
   <% if flash[k] %><div class="alert alert-<%= k == :notice ? 'success' : 'danger' %>"><%= flash[k] %></div><% end %>

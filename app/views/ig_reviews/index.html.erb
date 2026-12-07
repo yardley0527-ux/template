@@ -1,10 +1,9 @@
 <% content_for :page_title, "IG 私訊整理" %>
+<%= render "shared/chloe_nav" %>
 <div class="subheader">
-  <h1 class="subheader-title"><i class="fal fa-clipboard-list-check mr-2 text-primary"></i> IG 私訊整理
+  <h1 class="subheader-title"><i class="fal fa-clipboard-list mr-2 text-primary"></i> IG 私訊整理
     <small>Chloe 帳號歷史私訊的整理結果。私訊都已回覆過，這裡只供查詢，不需逐筆處理；內容未經專業審閱，不可直接對外使用</small></h1>
 </div>
-<%= render "reply_assistant/nav", active: :reviews %>
-
 <ul class="nav nav-tabs mb-3">
   <% IgReviewItem::KINDS.each do |k, label| %>
     <li class="nav-item">

@@ -1,10 +1,9 @@
 <% content_for :page_title, "Chloe 知識庫" %>
+<%= render "shared/chloe_nav" %>
 <div class="subheader">
-  <h1 class="subheader-title"><i class="fal fa-books mr-2 text-primary"></i> Chloe 知識庫
+  <h1 class="subheader-title"><i class="fal fa-book mr-2 text-primary"></i> Chloe 知識庫
     <small>回覆助手會從這裡找 Chloe 回答過的內容。過期或不適用的可以移除</small></h1>
 </div>
-
-<%= render "reply_assistant/nav", active: :knowledge %>
 
 <% [:notice, :alert].each do |k| %>
   <% if flash[k] %><div class="alert alert-<%= k == :notice ? 'success' : 'danger' %>"><%= flash[k] %></div><% end %>
