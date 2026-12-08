@@ -2,7 +2,7 @@
 
 # 報告中心：所有報告集中在這一頁，分「每日／每週／每月／檔期／區間分析／沒回來名單」分頁（2026-12-02 整合）。
 # 每月＝每月營運報表（同 /monthly_reports），新客月報另開頁；檔期＝直播檢討報告（同 /livestream_reports）。
-# 選日期按一下就跑常用報告。訂單簡報／銷售日報／SEO 日報／黑金卡回來了／生日名單跟 LINE 發的是同一份，
+# 選日期按一下就跑常用報告。訂單簡報／銷售日報／SEO 日報／生日名單跟 LINE 發的是同一份，
 # 另外有區間報告（時段、客群、付款、產品）和沒回來名單。文字自己複製、表格截圖或複製貼到群組。
 # 不經過 LINE，不用推播額度（小幫手免費方案額度用完時也能用）。
 # 沒加進任何角色的 page_permissions，限 admin（同 line_bot_groups）。
@@ -38,7 +38,6 @@ class OrderBriefsController < ApplicationController
     when "seo" then seo_report
     when "seo_weekly" then seo_weekly_report
     when "ads_weekly" then ads_weekly_report
-    when "returns" then returns_report if valid_range?(@day_from, @day, max: MAX_DAILY_RANGE_DAYS)
     when "birthdays" then birthdays_report
     when "unrepurchased" then unrepurchased_report
     when *RANGE_REPORTS.keys then range_report
@@ -107,21 +106,6 @@ class OrderBriefsController < ApplicationController
     @ads_weekly_text = digest.message
     @ads_weekly_label = digest.label
     @result_title = ["廣告週報", digest.label]
-  end
-
-  def returns_report
-    days = returns_days
-    @result_title = ["久未消費黑金卡回來了", range_label(days.first, days.last)]
-    @sales = CrmReturns::LineDigest.new(days).sections
-    @sales_title = "#{range_label(days.first, days.last)} 久未消費黑金卡回來了"
-  end
-
-  # 表單選的區間為準；網址只帶 date 時跟 LINE 一樣：星期一選昨天就看五到日（週末不匯入），其他日期看當天
-  def returns_days
-    return @day_from..@day if params[:date_from].present?
-
-    default = LineReportResendJob.default_days
-    @day == default.last ? default : @day..@day
   end
 
   # 生日名單以週為單位：選「昨天」要拿到今天這週（星期一的昨天是上一週）
