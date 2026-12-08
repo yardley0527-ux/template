@@ -12,7 +12,7 @@ class PageView < ApplicationRecord
     member_contacts
     turmeric_analysis metabolism_analysis glutathione_analysis
     omnipotent_analysis probiotic_analysis albums photos
-    duplicate_customers ig_dashboard line_broadcast
+    duplicate_customers ig_dashboard
     metabolism_qingxian_customers
   ].freeze
 
@@ -50,7 +50,6 @@ class PageView < ApplicationRecord
     "duplicate_customers#index"             => "重複客人合併",
     "ig_dashboard#index"                    => "IG 面板",
     "livestreams#index"                     => "直播列表",
-    "line_broadcast#index"                  => "LINE 推播分析",
   }.freeze
 
   class << self

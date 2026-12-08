@@ -116,7 +116,6 @@ class SidebarEntry
           group_icon: "fa-bullhorn",
           children: [
             { href: live_ad_tests_path,       title: "直播廣告測試",   icon: "fa-bullhorn" },
-            { href: line_broadcast_path,      title: "LINE 推播分析",  icon: "fa-paper-plane" },
             { href: ig_audience_path,         title: "IG 受眾重疊分析", icon: "fa-users" },
             { href: ig_followers_path,        title: "IG 粉絲成長追蹤", icon: "fa-chart-line" },
             { href: koc_search_path, title: "業配名單", icon: "fa-star", children: [
