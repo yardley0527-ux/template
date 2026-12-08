@@ -62,6 +62,7 @@ Rails.application.routes.draw do
   resources :reply_assistant, only: [:index], controller: "reply_assistant" do
     patch :remove_item, on: :member
   end
+  resources :article_faqs, only: [:index]
   resources :ig_reviews, only: [:index]
   resources :group_buy_contacts, only: [:index, :new, :create, :edit, :update, :destroy]
 

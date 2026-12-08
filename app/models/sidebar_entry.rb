@@ -153,6 +153,7 @@ class SidebarEntry
               { href: chloe_replies_path,         title: "回覆助手",     icon: "fa-comment" },
               { href: chloe_playbook_path,        title: "Chloe 話術卡", icon: "fa-comments" },
               { href: reply_assistant_index_path, title: "知識庫",       icon: "fa-book" },
+              { href: article_faqs_path,          title: "文章問答",     icon: "fa-copy" },
               { href: faqs_path,                  title: "常見問題",     icon: "fa-question-circle" },
               { href: ig_reviews_path,            title: "IG 私訊整理",  icon: "fa-clipboard-list" },
               { href: chloe_reply_logs_path,      title: "詢問紀錄",     icon: "fa-history" },

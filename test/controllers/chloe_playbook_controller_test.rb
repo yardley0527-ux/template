@@ -52,19 +52,19 @@ class ChloePlaybookControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, "如果你忘記了 已經吃東西了 就不要補吃"
   end
 
-  test "Chloe 客服 collects the six pages in one sidebar entry" do
+  test "Chloe 客服 collects the seven pages in one sidebar entry" do
     groups = SidebarEntry.all
     item = groups.find { |g| g[:group_title] == "Chloe 客服" }[:children].sole
-    assert_equal [chloe_replies_path, chloe_playbook_path, reply_assistant_index_path, faqs_path, ig_reviews_path, chloe_reply_logs_path],
+    assert_equal [chloe_replies_path, chloe_playbook_path, reply_assistant_index_path, article_faqs_path, faqs_path, ig_reviews_path, chloe_reply_logs_path],
                  item[:children].map { |c| c[:href] }
     assert_empty groups.map { |g| g[:group_title] } & ["客服話術", "Chloe 回覆助手", "客服支援"]
     ads = groups.find { |g| g[:group_title] == "社群 & 廣告" }
     assert_includes ads[:children].map { |c| c[:href] }, marketing_opportunities_path
   end
 
-  test "all six pages share the tab bar and mark the current one" do
+  test "all seven pages share the tab bar and mark the current one" do
     sign_in @admin
-    paths = [chloe_replies_path, chloe_playbook_path, reply_assistant_index_path, faqs_path, ig_reviews_path, chloe_reply_logs_path]
+    paths = [chloe_replies_path, chloe_playbook_path, reply_assistant_index_path, article_faqs_path, faqs_path, ig_reviews_path, chloe_reply_logs_path]
     paths.each do |path|
       get path
       assert_response :success

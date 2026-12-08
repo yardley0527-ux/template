@@ -1,0 +1,160 @@
+<% content_for :page_title, "文章問答" %>
+<%= render "shared/chloe_nav" %>
+<div class="subheader">
+  <h1 class="subheader-title"><i class="fal fa-copy mr-2 text-primary"></i> 文章問答
+    <small>選產品、勾題目，改好後一次複製，貼進文章的常見問題</small></h1>
+</div>
+
+<% link = ->(label, opts, active) { link_to label, article_faqs_path({ q: @q.presence, product: @product, topic: @topic }.merge(opts).compact), class: "btn btn-xs mb-1 #{active ? 'btn-primary' : 'btn-outline-secondary'}" } %>
+<div class="row">
+  <div class="col-lg-7">
+    <%= form_with url: article_faqs_path, method: :get, local: true, class: "mb-3" do %>
+      <%= hidden_field_tag :product, @product, id: nil if @product %>
+      <%= hidden_field_tag :topic, @topic, id: nil if @topic %>
+      <div class="input-group">
+        <input type="search" name="q" value="<%= @q %>" class="form-control" placeholder="搜尋，例如 空腹、咖啡、薑黃 魚油" aria-label="搜尋問答">
+        <div class="input-group-append"><button class="btn btn-primary" type="submit">搜尋</button></div>
+      </div>
+      <% if @q.present? %><%= link_to "清除搜尋", article_faqs_path({ product: @product, topic: @topic }.compact), class: "small" %><% end %>
+    <% end %>
+    <p class="mb-1 small font-weight-bold">產品</p>
+    <div class="mb-2">
+      <%= link.call("全部", { product: nil }, @product.nil?) %>
+      <% @product_counts.each do |name, count| %><%= link.call("#{name} #{count}", { product: name }, name == @product) %> <% end %>
+    </div>
+    <p class="mb-1 small font-weight-bold">問題類型</p>
+    <div class="mb-3">
+      <%= link.call("全部", { topic: nil }, @topic.nil?) %>
+      <% ReplyAssistant::ArticleFaq::TOPICS.each do |name| %><%= link.call("#{name} #{@topic_counts[name].to_i}", { topic: name }, name == @topic) %> <% end %>
+    </div>
+    <p class="text-muted small">符合 <%= @count %> 題。價格、活動、訂單的問答不會出現在這裡。同一題有不同答案時，先問過再用；吃幾顆以包裝標示為準。</p>
+
+    <% @items.each do |item| %>
+      <% question = ReplyAssistant::ArticleFaq.clean_question(item.question)
+         answer = ReplyAssistant::ArticleFaq.clean_answer(item.answer)
+         reasons = ReplyAssistant::ArticleFaq.review_reasons(item.question, item.answer)
+         claims = ReplyAssistant::ArticleFaq.claims(question + answer) %>
+      <div class="card mb-2"><div class="card-body py-3">
+        <div class="custom-control custom-checkbox">
+          <input type="checkbox" class="custom-control-input js-pick" id="pick-<%= item.id %>" data-id="<%= item.id %>"
+                 data-question="<%= question %>" data-answer="<%= answer %>" <%= "disabled" if reasons.any? %>>
+          <label class="custom-control-label font-weight-bold" for="pick-<%= item.id %>" style="color:#2b2b2b;"><%= question %></label>
+        </div>
+        <% if answer.length > 200 %>
+          <p class="mb-0 mt-1" style="white-space:pre-line;"><%= answer.truncate(120) %></p>
+          <details class="small mb-1"><summary>看完整答案</summary><div style="white-space:pre-line;"><%= answer %></div></details>
+        <% else %>
+          <p class="mb-1 mt-1" style="white-space:pre-line;"><%= answer %></p>
+        <% end %>
+        <% if reasons.any? %>
+          <p class="small text-danger mb-1">不能直接用：提到<%= reasons.join("、") %>，要先給營養師或藥師確認</p>
+        <% elsif claims.any? %>
+          <p class="small mb-1" style="color:#8a5a00;">選了之後要改掉：<%= claims.join("、") %></p>
+        <% end %>
+        <details class="small text-muted"><summary><%= ReplyAssistant::ArticleFaq.answered_on(item.question) || "日期不明" %> 回答，看 Chloe 原文</summary>
+          <div style="white-space:pre-line;"><%= item.question %>
+
+<%= item.answer %></div></details>
+      </div></div>
+    <% end %>
+    <% pages = ([1, @total_pages] + ((@page - 2)..(@page + 2)).to_a).select { |n| n.between?(1, @total_pages) }.uniq.sort %>
+    <% if @total_pages > 1 %>
+      <nav aria-label="分頁"><ul class="pagination pagination-sm">
+        <% pages.each do |n| %>
+          <li class="page-item <%= 'active' if n == @page %>"><%= link_to n, article_faqs_path({ q: @q.presence, product: @product, topic: @topic, page: n }.compact), class: "page-link" %></li>
+        <% end %>
+      </ul></nav>
+    <% end %>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card" style="position:sticky;top:80px;max-height:calc(100vh - 100px);overflow:auto;"><div class="card-body" id="faq-basket">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h5 mb-0">已選 <span id="faq-count">0</span> 題</h2>
+        <div>
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="faq-clear">清空</button>
+          <button type="button" class="btn btn-primary btn-sm" id="faq-copy">複製全部</button>
+        </div>
+      </div>
+      <p class="small text-muted">換產品或換頁，選好的題目都會留著。在這裡改字不會動到知識庫。</p>
+      <p class="small mb-2" id="faq-message" role="status"></p>
+      <div id="faq-list"></div>
+    </div></div>
+  </div>
+</div>
+
+<% content_for :scripts_block do %>
+  <script>
+    (function () {
+      var KEY = "article_faqs_<%= current_user.id %>";
+      var CLAIMS = <%= raw ReplyAssistant::ArticleFaq::CLAIMS.to_json %>;
+      var list = document.getElementById("faq-list"), message = document.getElementById("faq-message");
+      var picked = [];
+      try { picked = JSON.parse(sessionStorage.getItem(KEY)) || []; } catch (e) { picked = []; }
+
+      function save() { try { sessionStorage.setItem(KEY, JSON.stringify(picked)); } catch (e) {} }
+      function claimsIn(item) { return CLAIMS.filter(function (w) { return (item.question + item.answer).indexOf(w) >= 0; }); }
+      function say(text, bad) { message.textContent = text; message.className = "small mb-2 " + (bad ? "text-danger" : "text-success"); }
+
+      function field(tag, item, key, label, warn) {
+        var el = document.createElement(tag);
+        el.className = "form-control form-control-sm mb-1"; el.value = item[key]; el.setAttribute("aria-label", label);
+        if (tag === "textarea") el.rows = Math.min(10, Math.max(3, Math.ceil(item[key].length / 24)));
+        el.addEventListener("input", function () { item[key] = el.value; save(); warn(); });
+        return el;
+      }
+
+      function render() {
+        document.getElementById("faq-count").textContent = picked.length;
+        list.textContent = "";
+        picked.forEach(function (item, i) {
+          var box = document.createElement("div"); box.className = "border-top pt-2 mb-2";
+          var note = document.createElement("div"); note.className = "small text-danger";
+          function warn() { var w = claimsIn(item); note.textContent = w.length ? "還要改掉：" + w.join("、") : ""; }
+          var remove = document.createElement("button");
+          remove.type = "button"; remove.className = "btn btn-link btn-xs p-0"; remove.textContent = "拿掉第 " + (i + 1) + " 題";
+          remove.addEventListener("click", function () { picked.splice(picked.indexOf(item), 1); save(); render(); });
+          box.append(field("input", item, "question", "問題", warn), field("textarea", item, "answer", "答案", warn), note, remove);
+          warn(); list.append(box);
+        });
+        document.querySelectorAll(".js-pick").forEach(function (c) {
+          c.checked = picked.some(function (p) { return p.id === c.dataset.id; });
+        });
+      }
+
+      document.querySelectorAll(".js-pick").forEach(function (c) {
+        c.addEventListener("change", function () {
+          picked = picked.filter(function (p) { return p.id !== c.dataset.id; });
+          if (c.checked) picked.push({ id: c.dataset.id, question: c.dataset.question, answer: c.dataset.answer });
+          save(); say("", false); render();
+        });
+      });
+
+      document.getElementById("faq-clear").addEventListener("click", function () { picked = []; save(); say("", false); render(); });
+
+      document.getElementById("faq-copy").addEventListener("click", function () {
+        if (!picked.length) return say("先從左邊勾題目", true);
+        var bad = picked.map(function (p, i) { return claimsIn(p).length ? i + 1 : 0; }).filter(Boolean);
+        if (bad.length) return say("第 " + bad.join("、") + " 題還有不能用的字，改掉再複製", true);
+
+        var holder = document.createElement("div");
+        picked.forEach(function (p) {
+          var h = document.createElement("h3"); h.textContent = p.question; holder.append(h);
+          p.answer.split("\n").filter(Boolean).forEach(function (line) { var el = document.createElement("p"); el.textContent = line; holder.append(el); });
+        });
+        var text = picked.map(function (p) { return p.question + "\n" + p.answer; }).join("\n\n");
+        var done = function () { say("已複製 " + picked.length + " 題，可以貼到文章了", false); };
+        var fail = function () { say("複製失敗，請再按一次", true); };
+        // 同時放標題格式和純文字，貼到文章編輯器時問題會是小標
+        if (window.ClipboardItem && navigator.clipboard.write) {
+          navigator.clipboard.write([new ClipboardItem({
+            "text/html": new Blob([holder.innerHTML], { type: "text/html" }),
+            "text/plain": new Blob([text], { type: "text/plain" })
+          })]).then(done, fail);
+        } else { navigator.clipboard.writeText(text).then(done, fail); }
+      });
+
+      render();
+    })();
+  </script>
+<% end %>
