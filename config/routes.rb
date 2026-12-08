@@ -131,7 +131,6 @@ Rails.application.routes.draw do
   get  '/ig_dashboard',             to: 'ig_dashboard#index',         as: :ig_dashboard
   get  '/ig_followers',             to: 'ig_followers#index',         as: :ig_followers
   post '/ig_followers/update_now',  to: 'ig_followers#update_now',     as: :update_now_ig_followers
-  get  '/ads_dashboard',            to: 'ads_dashboard#index',        as: :ads_dashboard
   # KOC 名單（/kocs 與各品牌）共用的公關品寄送紀錄，見 KocGiftShipmentActions
   concern :gift_shippable do
     member do

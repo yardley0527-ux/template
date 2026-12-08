@@ -12,7 +12,7 @@ class PageView < ApplicationRecord
     member_contacts
     turmeric_analysis metabolism_analysis glutathione_analysis
     omnipotent_analysis probiotic_analysis albums photos
-    ads_dashboard duplicate_customers ig_dashboard line_broadcast
+    duplicate_customers ig_dashboard line_broadcast
     metabolism_qingxian_customers
   ].freeze
 
@@ -47,7 +47,6 @@ class PageView < ApplicationRecord
     "probiotic_analysis#export_event"       => "益生菌本場匯出",
     "albums#index"                          => "相冊列表",
     "albums#show"                           => "相冊詳細頁",
-    "ads_dashboard#index"                   => "廣告面板",
     "duplicate_customers#index"             => "重複客人合併",
     "ig_dashboard#index"                    => "IG 面板",
     "livestreams#index"                     => "直播列表",
