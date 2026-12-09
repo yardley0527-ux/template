@@ -41,6 +41,14 @@ class ImportPaidOrdersJob < ApplicationJob
     returns = MaliciousReturnSync.call
     Rails.logger.info "[ImportPaidOrdersJob] malicious returns: #{returns[:error] || "added #{returns[:added].size}"}"
 
+    # 購物金高依賴的客人自動貼負向標籤（要排在 LINE 通知前面，剛貼標的人才不會又被列進去）。失敗只記 log。
+    begin
+      tagged = NegativeTagSync.call
+      Rails.logger.info "[ImportPaidOrdersJob] negative tags added: #{tagged[:added].size}"
+    rescue => e
+      Rails.logger.warn "[ImportPaidOrdersJob] negative tag sync failed: #{e.class} - #{e.message}"
+    end
+
     # 傳訊名單自動標「已買」：近 7 天買了名單目標商品、但名單還沒傳的人（原本要手動跑 message_lists:mark_purchased）。失敗只記 log。
     begin
       marked = MessageLists::MarkPurchased.recent

@@ -8,7 +8,8 @@ class CustomerEditLog < ApplicationRecord
     "ambassador"  => "品牌大使",
     "feedback"    => "回饋意見",
     "attention"   => "特殊關注",
-    "malicious_return" => "惡意退貨（自動）"
+    "malicious_return" => "惡意退貨（自動）",
+    "negative_tag" => "負向標籤（自動）"
   }.freeze
 
   FIELD_LABELS = {
@@ -27,6 +28,8 @@ class CustomerEditLog < ApplicationRecord
     "churned_products"            => "已流失產品",
     "tracked"                     => "追蹤",
     "tracked_products"            => "追蹤產品",
-    "malicious_return_orders"     => "惡意退貨訂單"
+    "malicious_return_orders"     => "惡意退貨訂單",
+    "order"                       => "依據訂單",
+    "credit_share"                => "折抵比例"
   }.freeze
 end
