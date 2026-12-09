@@ -71,6 +71,13 @@ class CustomerProfile < ApplicationRecord
     "流失高風險客"
   ].freeze
 
+  # 負向標籤（2026-12-09 翟婉鈞）：客人沒有違規，但不投入行銷、人力、福利，不主動通知；想買讓客人自己回來。
+  # 跟黑名單一樣不進任何傳訊名單，差別是恢復正常消費後可以拿掉，首購分析等統計也照常計入。
+  NEGATIVE_TAG_OPTIONS = ["購物金高依賴"].freeze
+
+  BLACKLIST_SQL = "(customer_profiles.brand_ambassador_blacklisted OR customer_profiles.blacklisted)"
+  DO_NOT_CONTACT_SQL = "(#{BLACKLIST_SQL} OR cardinality(customer_profiles.negative_tags) > 0)"
+
   before_validation :normalize_tag_fields
 
   # 已流失但沒指定產品＝整個客人流失；有指定產品＝只有這些產品流失。
@@ -107,6 +114,7 @@ class CustomerProfile < ApplicationRecord
   def normalize_tag_fields
     self.churned_products      = churned? ? normalize_array(churned_products) : []
     self.tracked_products      = tracked? ? normalize_array(tracked_products) : []
+    self.negative_tags         = normalize_array(negative_tags) & NEGATIVE_TAG_OPTIONS
     self.product_tags          = normalize_array(product_tags)
     self.health_tags           = normalize_array(health_tags)
     self.shengting_product_tags = normalize_array(shengting_product_tags)

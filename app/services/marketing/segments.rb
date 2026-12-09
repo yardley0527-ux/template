@@ -238,9 +238,10 @@ module Marketing
 
       out = ShoplineCustomer.where(id: customer_ids, blacklisted: true).pluck(:id).to_h { |id| [id, "官網黑名單"] }
       CustomerProfile.where(shopline_customer_id: customer_ids)
-                     .pluck(:shopline_customer_id, :blacklisted, :skip_follow_up, :churned)
-                     .each do |id, black, skip, churned|
+                     .pluck(:shopline_customer_id, :blacklisted, :skip_follow_up, :churned, :negative_tags)
+                     .each do |id, black, skip, churned, negative|
         out[id] ||= "CRM 黑名單" if black
+        out[id] ||= "負向標籤：#{negative.join('、')}" if negative.any?
         out[id] ||= "CRM 標記不追蹤" if skip
         out[id] ||= "CRM 標記已流失" if churned
       end

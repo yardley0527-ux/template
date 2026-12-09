@@ -24,7 +24,7 @@ class MessageListBuilderTest < ActiveSupport::TestCase
 
     assert_equal ["ok@example.com"], list.recipients.pluck(:email)
     assert_includes list.source_note, "原始口徑"
-    assert_includes list.source_note, "已排除黑名單 2 人"
+    assert_includes list.source_note, "已排除黑名單／負向標籤 2 人"
     assert_includes list.source_note, "大使黑"
   end
 
@@ -46,6 +46,20 @@ class MessageListBuilderTest < ActiveSupport::TestCase
 
     assert_equal ["other@example.com"], list.recipients.pluck(:email)
     assert_equal "原始口徑", list.source_note
+  end
+
+  test "excludes customers with a negative tag, but the blacklist-only condition leaves them in" do
+    tagged = make_customer(email: "credit@example.com", ig: "credit_ig", name: "購物金客")
+    CustomerProfile.create!(shopline_customer_id: tagged.id, negative_tags: ["購物金高依賴"])
+    make_customer(email: "credit2@example.com", ig: "credit_ig")
+    make_customer(email: "ok@example.com")
+
+    list = build(%w[credit@example.com credit2@example.com ok@example.com])
+
+    assert_equal ["ok@example.com"], list.recipients.pluck(:email)
+    assert_includes list.source_note, "購物金客"
+    assert_includes MessageListBuilder.blacklisted_igs, "credit_ig"
+    assert_empty MessageListBuilder.blacklisted_emails(CustomerProfile::BLACKLIST_SQL)
   end
 
   test "returns nil and creates nothing when everyone is blacklisted" do

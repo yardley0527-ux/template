@@ -84,7 +84,7 @@ module ReportCenter
       assert_equal 1, list.returned
       assert_equal ["新客"], list.entries.map(&:name)
       assert_equal ["黑名單"], list.excluded
-      assert_includes list.parts.first.last, "已排除黑名單 1 人（黑名單）"
+      assert_includes list.parts.first.last, "已排除黑名單／負向標籤 1 人（黑名單）"
     end
 
     test "沒回來名單：全部買家含舊客，排除近 N 天、排除預購" do

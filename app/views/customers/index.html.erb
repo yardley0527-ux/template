@@ -94,6 +94,13 @@
             </div>
 
             <div class="col-sm-6 col-md-2 mt-md-2">
+              <label class="form-label">負向標籤</label>
+              <%= select_tag :negative_tag,
+                options_for_select([["全部", ""]] + CustomerProfile::NEGATIVE_TAG_OPTIONS, @negative_tag),
+                class: "form-control" %>
+            </div>
+
+            <div class="col-sm-6 col-md-2 mt-md-2">
               <label class="form-label">最近消費</label>
               <%= select_tag :recent_purchase,
                 options_for_select([["全部", ""], ["3個月內有消費", "1"]], @recent_purchase),
@@ -194,6 +201,9 @@
                           <span style="color:<%= warn_color %>; font-size:0.75em;" title="未購警示">⚠</span>
                         <% end %>
                       </div>
+                      <% if c.customer_profile&.negative_tags.present? %>
+                        <div class="small" style="color:#b91c1c;">⛔ <%= c.customer_profile.negative_tags.join("、") %>｜不主動聯絡</div>
+                      <% end %>
                       <% Array(@pr_gifts_by_customer[c.id]).each do |g| %>
                         <div class="small" style="color:#8f6340;" title="<%= g.note %>">🎁 <%= g.summary %>（<%= g.given_on.strftime("%-m/%-d") %>）</div>
                       <% end %>

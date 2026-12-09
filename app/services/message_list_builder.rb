@@ -17,6 +17,7 @@
 # 排除，不管是手動灌的還是每日自動快照。同一人常用好幾個 email 下單，所以也用
 # IG 帳號把黑名單展開到同一人的其他 email。被排除的人數／姓名會補記在
 # source_note，日後查得到；排除後一個人都不剩就不建名單，回傳 nil。
+# 有負向標籤（customer_profiles.negative_tags，例如購物金高依賴）的客人一樣排除。
 # CRM 標記「已流失」的客人也排除：有指定流失產品的，只在名單 target_product 對到時排除；
 # 沒指定產品＝整個客人流失，所有名單都排除。
 class MessageListBuilder
@@ -31,7 +32,7 @@ class MessageListBuilder
 
     if excluded.any?
       names = excluded.map { |e| blacklisted[e].presence || e }.uniq
-      source_note = [source_note.presence, "已排除黑名單 #{excluded.size} 人（#{names.join('、')}）"].compact.join("\n")
+      source_note = [source_note.presence, "已排除黑名單／負向標籤 #{excluded.size} 人（#{names.join('、')}）"].compact.join("\n")
     end
 
     churned = churned_emails(target_product)
@@ -72,11 +73,12 @@ class MessageListBuilder
     end
   end
 
-  # email → 姓名。黑名單本人的 email，加上跟黑名單同 IG 的其他帳號。
+  # email → 姓名。黑名單／負向標籤本人的 email，加上同 IG 的其他帳號。
+  # 統計分析只要排黑名單、不排負向標籤時，傳 CustomerProfile::BLACKLIST_SQL。
   # CrmBirthdays::LineDigest 也用這個排除黑名單。
-  def self.blacklisted_emails
+  def self.blacklisted_emails(condition = CustomerProfile::DO_NOT_CONTACT_SQL)
     flagged = ShoplineCustomer.joins(:customer_profile)
-                              .where("customer_profiles.brand_ambassador_blacklisted OR customer_profiles.blacklisted")
+                              .where(condition)
                               .pluck(:email, :instagram_account, :full_name)
     igs = flagged.filter_map { |_, ig, _| normalize_ig(ig) }.uniq
 
@@ -115,9 +117,9 @@ class MessageListBuilder
   end
 
   # 黑名單客人的 IG（小寫、去掉 @）。用來比對 email 對不到、但 IG 是同一人的訂單。
-  def self.blacklisted_igs
+  def self.blacklisted_igs(condition = CustomerProfile::DO_NOT_CONTACT_SQL)
     ShoplineCustomer.joins(:customer_profile)
-                    .where("customer_profiles.brand_ambassador_blacklisted OR customer_profiles.blacklisted")
+                    .where(condition)
                     .pluck(:instagram_account)
                     .filter_map { |ig| normalize_ig(ig) }
                     .reject { |ig| ig.length < 3 || %w[nil null n/a].include?(ig) }

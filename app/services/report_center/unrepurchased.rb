@@ -40,7 +40,7 @@ module ReportCenter
                "購買日 #{md(range.first)}–#{md(range.last)}#{"（排除近 #{@skip_days} 天）" if @skip_days.positive?}#{'・排除預購' if @exclude_preorder}#{"・該次 #{money(@min_amount)} 以上" if @min_amount.positive?}",
                "", "買家 #{buyers} 人，之後有回來 #{returned} 人，沒回來 #{buyers - returned} 人",
                "符合金額門檻 #{entries.size} 人，合計 #{money(entries.sum(&:amount))}（有 LINE #{entries.count(&:line)} 人）",
-               excluded.any? ? "已排除黑名單 #{excluded.size} 人（#{excluded.join('、')}）" : "已檢查黑名單，0 人命中"]
+               excluded.any? ? "已排除黑名單／負向標籤 #{excluded.size} 人（#{excluded.join('、')}）" : "已檢查黑名單／負向標籤，0 人命中"]
       lines.join("\n")
     end
 

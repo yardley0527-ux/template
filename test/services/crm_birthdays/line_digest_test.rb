@@ -57,7 +57,7 @@ module CrmBirthdays
       refute_includes text, "IG：silver@" # IG 欄誤填 email 不顯示
       refute_includes text, "白卡舊單"
       refute_includes text, "太遠"
-      assert_includes text, "已排除黑名單 1 人（黑名單金卡）"
+      assert_includes text, "已排除黑名單／負向標籤 1 人（黑名單金卡）"
     end
 
     test "只發給有訂閱的群組，同一週只發一次" do

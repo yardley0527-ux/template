@@ -62,7 +62,7 @@ module CrmReturns
       refute_includes text, "金卡分身"   # IG 分身 8/1 才買過
       refute_includes text, "金卡沒舊單" # 沒有更早紀錄，可能是新客
       refute_includes text, "銀卡回來"
-      assert_includes text, "已排除黑名單 1 人（黑名單金卡）"
+      assert_includes text, "已排除黑名單／負向標籤 1 人（黑名單金卡）"
     end
 
     test "好幾天合併：寫哪天回來，隔多久從那天往回算" do

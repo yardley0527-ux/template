@@ -165,7 +165,7 @@ class OrderBriefsControllerTest < ActionDispatch::IntegrationTest
                                      audience: "all", min_amount: "0", skip_days: "0" }
     assert_response :ok
     assert_includes response.body, "PDRN 買家沒回來名單"
-    assert_includes response.body, "已檢查黑名單，0 人命中"
+    assert_includes response.body, "已檢查黑名單／負向標籤，0 人命中"
     assert_includes response.body, "Amy"
   end
 

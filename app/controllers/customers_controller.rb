@@ -85,6 +85,7 @@ class CustomersController < ApplicationController
     @first_source_options = FIRST_SOURCE_OPTIONS
     @first_big_set    = params[:first_big_set].to_s.strip
     @pr_gift          = params[:pr_gift].to_s.strip
+    @negative_tag     = params[:negative_tag].to_s.strip
     @pr_gift_options  = PrGift.group(:product_name).order(Arel.sql("COUNT(*) DESC")).count
 
     @membership_order = %w[黑卡 金卡 銀卡 白卡 一般會員 非會員]
@@ -166,6 +167,10 @@ class CustomersController < ApplicationController
     if @pr_gift.present?
       gifts = @pr_gift == PR_GIFT_ANY ? PrGift.all : PrGift.where(product_name: @pr_gift)
       scope = scope.where(id: gifts.select(:shopline_customer_id))
+    end
+
+    if CustomerProfile::NEGATIVE_TAG_OPTIONS.include?(@negative_tag)
+      scope = scope.where(id: CustomerProfile.where("? = ANY(negative_tags)", @negative_tag).select(:shopline_customer_id))
     end
 
     if @brand_ambassador == "1"
@@ -284,6 +289,7 @@ class CustomersController < ApplicationController
         .having("MAX(order_date::date) BETWEEN ? AND ?", Date.today - 358, Date.today - 355)
         .joins("JOIN shopline_customers sc ON sc.email = shopline_orders.email")
         .where("sc.current_shopping_credits > 0")
+        .where.not("LOWER(TRIM(sc.email)) IN (?)", MessageListBuilder.blacklisted_emails.keys.presence || [""])
         .count.size
     end
   end
@@ -401,6 +407,7 @@ class CustomersController < ApplicationController
   end
 
   def export_credits_expiring
+    # 這份是拿去提醒客人的，黑名單和負向標籤不列（超過 365 天那份是拿去取消購物金的，照列）
     # 最後購買在 355~358 天前（距 365 天到期還有 7~10 天）且有購物金
     window_start = Date.today - 358
     window_end   = Date.today - 355
@@ -414,6 +421,7 @@ class CustomersController < ApplicationController
     customers = ShoplineCustomer
       .where(email: expiring_emails)
       .where("current_shopping_credits > 0")
+      .where.not("LOWER(TRIM(shopline_customers.email)) IN (?)", MessageListBuilder.blacklisted_emails.keys.presence || [""])
       .order(current_shopping_credits: :desc)
 
     last_orders = ShoplineOrder
@@ -458,10 +466,12 @@ class CustomersController < ApplicationController
       .select("shopline_customers.*, cps.last_order_date AS cps_last_order_date")
       .order("shopline_customers.current_shopping_credits DESC")
 
+    tags_by_customer = CustomerProfile.where("cardinality(negative_tags) > 0").pluck(:shopline_customer_id, :negative_tags).to_h
+
     respond_to do |format|
       format.csv do
         csv_data = CSV.generate(encoding: "UTF-8") do |csv|
-          csv << ["Shopline連結", "姓名", "Email", "會員等級", "購物金", "最後購買日", "未購天數"]
+          csv << ["Shopline連結", "姓名", "Email", "會員等級", "購物金", "最後購買日", "未購天數", "負向標籤"]
           customers.each do |c|
             last_date = c.cps_last_order_date&.to_date
             days = last_date ? (Date.today - last_date).to_i : nil
@@ -472,7 +482,8 @@ class CustomersController < ApplicationController
               c.membership_level,
               c.current_shopping_credits,
               last_date&.strftime("%Y/%m/%d"),
-              days
+              days,
+              tags_by_customer[c.id]&.join("、")
             ]
           end
         end
@@ -620,6 +631,7 @@ class CustomersController < ApplicationController
       product_tags: [],
       health_tags: [],
       shengting_product_tags: [],
+      negative_tags: [],
       churned_products: [],
       tracked_products: []
     )

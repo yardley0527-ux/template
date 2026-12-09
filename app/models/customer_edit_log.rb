@@ -22,6 +22,7 @@ class CustomerEditLog < ApplicationRecord
     "brand_ambassador_training"   => "品牌大使培訓",
     "brand_ambassador_blacklisted"=> "大使黑名單",
     "blacklisted"                 => "黑名單",
+    "negative_tags"               => "負向標籤",
     "churned"                     => "已流失",
     "churned_products"            => "已流失產品",
     "tracked"                     => "追蹤",

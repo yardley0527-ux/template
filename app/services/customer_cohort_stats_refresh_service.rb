@@ -46,8 +46,8 @@ class CustomerCohortStatsRefreshService
   end
 
   def insert_sql
-    bl_emails = MessageListBuilder.blacklisted_emails.keys
-    bl_igs = MessageListBuilder.blacklisted_igs.to_a
+    bl_emails = MessageListBuilder.blacklisted_emails(CustomerProfile::BLACKLIST_SQL).keys
+    bl_igs = MessageListBuilder.blacklisted_igs(CustomerProfile::BLACKLIST_SQL).to_a
     q = ->(v) { ActiveRecord::Base.connection.quote(v) }
     arr = ->(list) { list.empty? ? "ARRAY[]::text[]" : "ARRAY[#{list.map { |v| q.(v) }.join(',')}]::text[]" }
 

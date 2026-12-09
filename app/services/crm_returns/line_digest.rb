@@ -141,7 +141,7 @@ module CrmReturns
 
     def excluded_line
       names = excluded.uniq
-      names.any? ? "已排除黑名單 #{names.size} 人（#{names.join('、')}）" : "已檢查黑名單，0 人命中"
+      names.any? ? "已排除黑名單／負向標籤 #{names.size} 人（#{names.join('、')}）" : "已檢查黑名單／負向標籤，0 人命中"
     end
 
     def blacklist
