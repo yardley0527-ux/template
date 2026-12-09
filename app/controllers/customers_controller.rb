@@ -289,7 +289,6 @@ class CustomersController < ApplicationController
         .having("MAX(order_date::date) BETWEEN ? AND ?", Date.today - 358, Date.today - 355)
         .joins("JOIN shopline_customers sc ON sc.email = shopline_orders.email")
         .where("sc.current_shopping_credits > 0")
-        .where.not("LOWER(TRIM(sc.email)) IN (?)", MessageListBuilder.blacklisted_emails.keys.presence || [""])
         .count.size
     end
   end
@@ -407,7 +406,7 @@ class CustomersController < ApplicationController
   end
 
   def export_credits_expiring
-    # 這份是拿去提醒客人的，黑名單和負向標籤不列（超過 365 天那份是拿去取消購物金的，照列）
+    # 購物金到期一律要通知，有負向標籤的客人也照列，只多一欄標註（2026-12-09 使用者決定）
     # 最後購買在 355~358 天前（距 365 天到期還有 7~10 天）且有購物金
     window_start = Date.today - 358
     window_end   = Date.today - 355
@@ -421,7 +420,6 @@ class CustomersController < ApplicationController
     customers = ShoplineCustomer
       .where(email: expiring_emails)
       .where("current_shopping_credits > 0")
-      .where.not("LOWER(TRIM(shopline_customers.email)) IN (?)", MessageListBuilder.blacklisted_emails.keys.presence || [""])
       .order(current_shopping_credits: :desc)
 
     last_orders = ShoplineOrder
@@ -430,8 +428,10 @@ class CustomersController < ApplicationController
       .group(:email)
       .maximum(:order_date)
 
+    tags_by_customer = negative_tags_by_customer
+
     csv_data = CSV.generate(encoding: "UTF-8") do |csv|
-      csv << ["姓名", "Email", "手機", "會員等級", "購物金", "最後購買日", "距歸零天數", "IG 帳號"]
+      csv << ["姓名", "Email", "手機", "會員等級", "購物金", "最後購買日", "距歸零天數", "IG 帳號", "負向標籤"]
       customers.each do |c|
         last_date      = last_orders[c.email]&.to_date
         days_remaining = last_date ? 365 - (Date.today - last_date).to_i : nil
@@ -441,7 +441,8 @@ class CustomersController < ApplicationController
           c.current_shopping_credits.to_i,
           last_date&.strftime("%Y/%m/%d"),
           days_remaining,
-          ig_link
+          ig_link,
+          tags_by_customer[c.id]&.join("、")
         ]
       end
     end
@@ -466,7 +467,7 @@ class CustomersController < ApplicationController
       .select("shopline_customers.*, cps.last_order_date AS cps_last_order_date")
       .order("shopline_customers.current_shopping_credits DESC")
 
-    tags_by_customer = CustomerProfile.where("cardinality(negative_tags) > 0").pluck(:shopline_customer_id, :negative_tags).to_h
+    tags_by_customer = negative_tags_by_customer
 
     respond_to do |format|
       format.csv do
@@ -496,6 +497,10 @@ class CustomersController < ApplicationController
   end
 
   private
+
+  def negative_tags_by_customer
+    CustomerProfile.where("cardinality(negative_tags) > 0").pluck(:shopline_customer_id, :negative_tags).to_h
+  end
 
   # 新增會員數（依 Shopline member_registered_at，資料回溯到 2023 年底，
   # 不需要快照就能算今年 vs 去年）

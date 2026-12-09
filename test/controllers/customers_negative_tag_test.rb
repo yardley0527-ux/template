@@ -38,7 +38,7 @@ class CustomersNegativeTagTest < ActionDispatch::IntegrationTest
     assert_empty @normal.reload.customer_profile.negative_tags
   end
 
-  test "購物金即將歸 0 的提醒匯出不列貼標的人" do
+  test "購物金即將歸 0 的提醒匯出照列貼標的人，並標註負向標籤" do
     [@tagged, @normal].each_with_index do |c, i|
       ShoplineOrder.create!(order_number: "#NEG#{i}", email: c.email, product_name: "全能1", payment_status: "已付款",
                             order_date: Date.today - 356, quantity: 1, total_amount: 1880)
@@ -46,6 +46,7 @@ class CustomersNegativeTagTest < ActionDispatch::IntegrationTest
     get export_credits_expiring_customers_path(format: :csv)
     body = response.body.dup.force_encoding("UTF-8")
     assert_includes body, "一般客"
-    assert_not_includes body, "貼標客"
+    assert_includes body, "貼標客"
+    assert_includes body, TAG
   end
 end

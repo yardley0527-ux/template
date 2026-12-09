@@ -84,7 +84,7 @@
               <label class="toggle-wrap">
                 <%= check_box_tag "customer_profile[negative_tags][]", tag, @profile.negative_tags.include?(tag), id: "negative-tag-#{i}", class: "toggle-input" %>
                 <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                <span class="toggle-text"><%= tag %>（不主動聯絡、不進任何名單；恢復正常消費可以關掉）</span>
+                <span class="toggle-text"><%= tag %>（不進行銷名單、不主動聯絡，購物金到期仍要通知；恢復正常消費可以關掉）</span>
               </label>
             <% end %>
           </div>
