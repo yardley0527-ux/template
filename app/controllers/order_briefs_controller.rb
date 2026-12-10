@@ -36,6 +36,7 @@ class OrderBriefsController < ApplicationController
     case params[:report]
     when "monthly" then monthly_report
     when "seo" then seo_report
+    when "crm_todos" then crm_todos_report
     when "seo_weekly" then seo_weekly_report
     when "ads_weekly" then ads_weekly_report
     when "birthdays" then birthdays_report
@@ -90,6 +91,12 @@ class OrderBriefsController < ApplicationController
     @seo_report = SeoReport.where(status: %w[success partial], report_date: ..(@day + 1)).order(report_date: :desc).first
     @seo_text = Seo::LineDigest.new(@seo_report).message(ai: params[:ai] == "1" && !AiReports.paused?) if @seo_report
     @result_title = ["SEO 日報", md(@seo_report&.report_date || @day)]
+  end
+
+  # CRM 今日待辦：選的是訂單日期（12/9 訂單的待辦，隔天早上給 CRM 用）；每天跑訂單簡報時一起寫進 order_brief_notes.crm_todos
+  def crm_todos_report
+    @crm_todos_text = OrderBriefNote.find_by(report_date: @day)&.crm_todos.presence
+    @result_title = ["CRM 今日待辦", "#{md(@day)} 訂單"]
   end
 
   # Claude SEO 外掛每週報告：週五 seo:daily 自動跑完存 seo_site_audits，這裡只顯示文字給人複製（不用 LINE 額度）

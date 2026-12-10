@@ -189,10 +189,10 @@ class OrderBriefsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#report-tab-daily.active"
   end
 
-  test "每日報告只有簡報、銷售日報、SEO 日報三個按鈕" do
+  test "每日報告有簡報、銷售日報、SEO 日報、CRM 今日待辦四個按鈕" do
     sign_in @admin
     get order_briefs_path
-    assert_equal %w[brief sales seo], css_select("#report-tab-daily button[name=report]").map { |b| b["value"] }
+    assert_equal %w[brief sales seo crm_todos], css_select("#report-tab-daily button[name=report]").map { |b| b["value"] }
   end
 
   test "Claude SEO 外掛每週報告：顯示最新一份可複製，沒有就說還沒有" do
@@ -246,5 +246,20 @@ class OrderBriefsControllerTest < ActionDispatch::IntegrationTest
 
     get order_briefs_path, params: { tab: "event" }
     assert_includes response.body, 'show active" id="report-tab-event"'
+  end
+
+  test "CRM 今日待辦：顯示當天訂單寫好的待辦，IG 網址可以點，沒寫過就提示" do
+    sign_in @admin
+    OrderBriefNote.create!(report_date: DAY, crm_todos: "今天先聯絡\n1. Amy（黑卡）<b>\n   https://www.instagram.com/amy_test/")
+
+    get order_briefs_path, params: { date: DAY.iso8601, report: "crm_todos" }
+    assert_response :ok
+    assert_includes response.body, "10/22 訂單 CRM 今日待辦"
+    assert_includes response.body, %(<a target="_blank" rel="noopener" href="https://www.instagram.com/amy_test/">)
+    assert_includes response.body, "Amy（黑卡）&lt;b&gt;" # 文字有跳脫
+    assert_not_includes response.body, "回購 PDRN" # 不跑訂單簡報
+
+    get order_briefs_path, params: { date: (DAY - 1).iso8601, report: "crm_todos" }
+    assert_includes response.body, "10/21 的訂單還沒有整理 CRM 今日待辦"
   end
 end

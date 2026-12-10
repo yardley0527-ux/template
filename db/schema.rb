@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_09_120000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_10_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -1479,6 +1479,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_09_120000) do
   create_table "order_brief_notes", force: :cascade do |t|
     t.date "report_date", null: false
     t.jsonb "highlights", default: [], null: false
+    t.text "crm_todos"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["report_date"], name: "index_order_brief_notes_on_report_date", unique: true

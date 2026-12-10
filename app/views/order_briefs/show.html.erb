@@ -21,7 +21,8 @@
   daily_reports = [
     ["brief", "產生簡報", "新舊客、卡別、產品、回購明細，多天合併成一份；勾 AI 重點要多等約 1 分鐘"],
     ["sales", "產生銷售日報", "區間訂單（多天有每天明細）、月累計、卡別、年齡、熱銷商品"],
-    ["seo", "產生 SEO 日報", "點擊、排名與文章健檢；抓結束日隔天以前最新一份"]
+    ["seo", "產生 SEO 日報", "點擊、排名與文章健檢；抓結束日隔天以前最新一份"],
+    ["crm_todos", "CRM 今日待辦", "選訂單日期；要聯絡誰、為什麼、IG 連結，直接複製給 CRM"]
   ]
   weekly_reports = [
     ["ads_weekly", "廣告週報", "結束日往前 7 天：營收新客、Chloe IG 追蹤、Meta 花費與單一廣告重點，跟上一週比"],
@@ -277,6 +278,25 @@
     </div>
   <% else %>
     <div class="alert alert-warning"><%= (@day + 1).strftime("%-m/%-d") %> 以前沒有成功的 SEO 報告</div>
+  <% end %>
+<% elsif params[:report] == "crm_todos" && params[:date].present? %>
+  <% if @crm_todos_text %>
+    <div class="panel">
+      <div class="panel-hdr">
+        <h2><%= @day.strftime("%-m/%-d") %> 訂單 CRM 今日待辦</h2>
+        <div class="panel-toolbar">
+          <button type="button" class="btn btn-xs btn-success js-copy" data-target="crm-todos-text">複製</button>
+        </div>
+      </div>
+      <div class="panel-container show">
+        <div class="panel-content">
+          <%# 先跳脫整段文字，再把網址換成連結（IG 可以直接點開） %>
+          <div id="crm-todos-text" style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;"><%= h(@crm_todos_text).gsub(%r{https?://[^\s<]+}) { |url| link_to(url, url, target: "_blank", rel: "noopener") }.html_safe %></div>
+        </div>
+      </div>
+    </div>
+  <% else %>
+    <div class="alert alert-warning"><%= @day.strftime("%-m/%-d") %> 的訂單還沒有整理 CRM 今日待辦（跑訂單簡報時一起寫）</div>
   <% end %>
 <% elsif @sales_empty || (!@sales && @report&.empty?) %>
   <div class="alert alert-warning"><%= @report.label %> 沒有已付款訂單（可能還沒匯入）</div>
