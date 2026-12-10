@@ -1,5 +1,4 @@
 <% content_for :page_title, "Chloe 回覆助手" %>
-<% if @refreshing %><% content_for(:head_block) { tag.meta("http-equiv": "refresh", content: "5") } %><% end %>
 <%= render "shared/chloe_nav" %>
 <div class="subheader">
   <h1 class="subheader-title"><i class="fal fa-comment mr-2 text-primary"></i> Chloe 回覆助手
@@ -29,3 +28,18 @@
 <%= render "shared/simple_pager", page: @page, total_pages: @total_pages, path_for: ->(n) { chloe_replies_path(page: n) } %>
 
 <%= render "chloe_replies/copy_script" %>
+
+<% if @refreshing %>
+  <%# 有回覆正在產生時每 5 秒重新整理看結果；但問題框有打字就先不整理，避免打到一半被清掉 %>
+  <script>
+    (function () {
+      var timer = setInterval(function () {
+        var box = document.getElementById("question");
+        if (!box) return clearInterval(timer); // Turbolinks 已換到別頁，不要重新整理別頁
+        if (box.value.trim() !== "") return;
+        clearInterval(timer);
+        window.location.reload();
+      }, 5000);
+    })();
+  </script>
+<% end %>
