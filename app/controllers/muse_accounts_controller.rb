@@ -28,6 +28,6 @@ class MuseAccountsController < ApplicationController
   private
 
   def account_params
-    params.require(:muse_account).permit(:product_name, :muse_name, :muse_url, :email, :iphone_password)
+    params.require(:muse_account).permit(:product_name, :muse_name, :email, :iphone_password)
   end
 end

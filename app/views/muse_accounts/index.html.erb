@@ -17,7 +17,6 @@
           <tr>
             <th style="min-width:140px">產品名稱</th>
             <th style="min-width:160px">Muse 名字</th>
-            <th style="min-width:240px">Muse 連結</th>
             <th style="min-width:240px">Email</th>
             <th style="min-width:180px">iPhone 密碼</th>
             <th style="width:150px"></th>
@@ -29,14 +28,6 @@
             <tr id="muse-<%= a.id %>">
               <td><input form="<%= form_id %>" type="text" name="muse_account[product_name]" value="<%= a.product_name %>" class="form-control form-control-sm" required></td>
               <td><input form="<%= form_id %>" type="text" name="muse_account[muse_name]" value="<%= a.muse_name %>" class="form-control form-control-sm"></td>
-              <td>
-                <div class="d-flex align-items-center">
-                  <input form="<%= form_id %>" type="url" name="muse_account[muse_url]" value="<%= a.muse_url %>" class="form-control form-control-sm" placeholder="https://">
-                  <% if a.muse_url.present? %>
-                    <a href="<%= a.muse_url %>" target="_blank" rel="noopener" class="ml-2" title="開啟連結"><i class="fal fa-external-link"></i></a>
-                  <% end %>
-                </div>
-              </td>
               <td><input form="<%= form_id %>" type="email" name="muse_account[email]" value="<%= a.email %>" class="form-control form-control-sm"></td>
               <td><input form="<%= form_id %>" type="text" name="muse_account[iphone_password]" value="<%= a.iphone_password %>" class="form-control form-control-sm" autocomplete="off"></td>
               <td class="text-nowrap">
@@ -49,7 +40,7 @@
             </tr>
           <% end %>
           <% if @accounts.empty? %>
-            <tr><td colspan="6" class="text-center text-muted py-4">還沒有資料，按右上「新增一列」</td></tr>
+            <tr><td colspan="5" class="text-center text-muted py-4">還沒有資料，按右上「新增一列」</td></tr>
           <% end %>
         </tbody>
       </table>
