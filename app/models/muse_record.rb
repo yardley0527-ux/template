@@ -30,4 +30,61 @@ class MuseRecord < ApplicationRecord
     end
     nil
   end
+
+  # ── IG 名單（record_type 含 IG）──────────────────────────────
+  # Muse 送結構化欄位就直接用；只送一段文字 content 的話用關鍵字拆：
+  # 「IG帳號 @x <連結> 最後訊息 2026-08-26 類型 詢問購買 備註 ... 來源 @y 未回覆私訊 待2027-01-13關心」
+  IG_LABELS = %w[最後訊息 類型 備註 來源].freeze
+
+  scope :ig_list, -> { where("record_type ILIKE ?", "%IG%") }
+
+  def ig_fields
+    @ig_fields ||= begin
+      p = payload.is_a?(Hash) ? payload : {}
+      text = content.to_s
+      parsed = parse_ig_text(text)
+      handle = (p["ig"] || p["ig_username"] || p["instagram"] || parsed[:handle] || title).to_s
+      handle = handle.sub(%r{\Ahttps?://(www\.)?instagram\.com/}i, "").delete_prefix("@").delete_suffix("/").strip.downcase
+      {
+        handle: handle.presence,
+        url: p["url"].presence || parsed[:url] || (handle.present? ? "https://www.instagram.com/#{handle}/" : nil),
+        last_message_on: to_date(p["last_message_at"] || p["last_message_on"] || parsed[:last_message_on]),
+        inquiry_type: (p["inquiry_type"] || p["category"] || parsed[:inquiry_type]).presence,
+        note: (p["note"] || p["memo"] || parsed[:note]).presence,
+        source: (p["source"] || parsed[:source]).presence,
+        status: (p["status"] || parsed[:status]).presence,
+        follow_up_on: to_date(p["follow_up_on"] || p["follow_up_date"] || parsed[:follow_up_on])
+      }
+    end
+  end
+
+  private
+
+  def parse_ig_text(text)
+    out = {}
+    out[:handle] = text[/IG帳號\s*@?([\w.]+)/, 1]
+    out[:url] = text[%r{https?://(?:www\.)?instagram\.com/[\w./]+}]
+    out[:last_message_on] = text[/最後訊息\s*(\d{4}-\d{1,2}-\d{1,2})/, 1]
+    out[:inquiry_type] = segment(text, "類型")
+    out[:note] = segment(text, "備註")
+    if (src = segment(text, "來源"))
+      out[:source] = src[/@[\w.]+/] || src
+      rest = src.sub(/@[\w.]+/, "").sub(/待\s*\d{4}-\d{1,2}-\d{1,2}\s*關心/, "").strip
+      out[:status] = rest.presence
+    end
+    out[:follow_up_on] = text[/待\s*(\d{4}-\d{1,2}-\d{1,2})\s*關心/, 1]
+    out
+  end
+
+  # 取「標籤 」後面到下一個標籤之前的文字
+  def segment(text, label)
+    others = (IG_LABELS - [label]).map { |l| Regexp.escape(l) }.join("|")
+    text[/#{Regexp.escape(label)}\s*(.+?)(?=\s+(?:#{others})\s|\z)/m, 1]&.strip
+  end
+
+  def to_date(v)
+    v.present? ? Date.parse(v.to_s) : nil
+  rescue ArgumentError
+    nil
+  end
 end

@@ -1,0 +1,116 @@
+<%# app/views/muse_records/ig.html.erb %>
+<% content_for :page_title, "Muse IG 名單整理" %>
+<% filter = { account_id: @account&.id, type: @type, member: params[:member].presence } %>
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <div>
+    <h4 class="fw-bold mb-0">Muse IG 名單整理</h4>
+    <p class="text-muted mb-0">Muse 送進來的 IG 帳號，自動對 CRM 會員（用會員資料裡的 IG 欄位比對）；依待關心日期、最後訊息排序</p>
+  </div>
+  <%= link_to "← 回 Muse 資料", muse_records_path(account_id: @account&.id), class: "btn btn-outline-secondary" %>
+</div>
+
+<div class="row mb-3">
+  <div class="col-md-4 mb-2">
+    <div class="card border-0 shadow-sm"><div class="card-body py-3">
+      <div class="text-muted">IG 帳號</div><div class="h3 fw-bold mb-0"><%= @total %></div>
+    </div></div>
+  </div>
+  <div class="col-md-4 mb-2">
+    <div class="card border-0 shadow-sm"><div class="card-body py-3">
+      <div class="text-muted">對到會員</div><div class="h3 fw-bold mb-0 text-success"><%= @matched_count %></div>
+    </div></div>
+  </div>
+  <div class="col-md-4 mb-2">
+    <div class="card border-0 shadow-sm"><div class="card-body py-3">
+      <div class="text-muted">找不到會員</div><div class="h3 fw-bold mb-0 text-danger"><%= @total - @matched_count %></div>
+    </div></div>
+  </div>
+</div>
+
+<div class="mb-2">
+  <span class="text-muted mr-1">產品帳號：</span>
+  <%= link_to "全部", ig_muse_records_path(filter.merge(account_id: nil)), class: "btn btn-sm #{@account ? 'btn-outline-secondary' : 'btn-primary'} mb-1" %>
+  <% @accounts.each do |a| %>
+    <%= link_to a.product_name, ig_muse_records_path(filter.merge(account_id: a.id)), class: "btn btn-sm #{@account&.id == a.id ? 'btn-primary' : 'btn-outline-secondary'} mb-1" %>
+  <% end %>
+</div>
+<div class="mb-2">
+  <span class="text-muted mr-1">類型：</span>
+  <%= link_to "全部", ig_muse_records_path(filter.merge(type: nil)), class: "btn btn-sm #{@type ? 'btn-outline-secondary' : 'btn-primary'} mb-1" %>
+  <% @type_counts.sort_by { |_, n| -n }.each do |t, n| %>
+    <%= link_to "#{t} #{n}", ig_muse_records_path(filter.merge(type: t)), class: "btn btn-sm #{@type == t ? 'btn-primary' : 'btn-outline-secondary'} mb-1" %>
+  <% end %>
+</div>
+<div class="mb-3">
+  <span class="text-muted mr-1">會員：</span>
+  <% [[nil, "全部"], ["yes", "對到會員"], ["no", "找不到會員"]].each do |v, label| %>
+    <%= link_to label, ig_muse_records_path(filter.merge(member: v)), class: "btn btn-sm #{params[:member].presence == v ? 'btn-primary' : 'btn-outline-secondary'} mb-1" %>
+  <% end %>
+</div>
+
+<p class="text-muted">共 <%= @filtered %> 筆<% if @pages > 1 %>，第 <%= @page %> / <%= @pages %> 頁<% end %></p>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-top">
+        <thead class="bg-light">
+          <tr>
+            <th>IG 帳號</th>
+            <th>會員</th>
+            <th class="text-right">訂單數</th>
+            <th>最後下單</th>
+            <th>類型</th>
+            <th>最後訊息</th>
+            <th style="min-width:220px">備註</th>
+            <th>來源</th>
+            <th>待關心</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @rows.each do |row| %>
+            <% f = row[:f]; m = row[:member] %>
+            <tr>
+              <td class="text-nowrap">
+                <% if f[:handle] %><%= link_to "@#{f[:handle]}", f[:url], target: "_blank", rel: "noopener" %><% end %>
+                <% unless @account %><div class="small text-muted"><%= row[:record].muse_account.product_name %></div><% end %>
+              </td>
+              <td class="text-nowrap">
+                <% if m %>
+                  <%= link_to m[:customer].full_name.presence || "（無姓名）", customer_path(m[:customer]) %>
+                  <div class="small text-muted"><%= m[:customer].membership_level %></div>
+                <% else %>
+                  <span class="text-muted">找不到</span>
+                <% end %>
+              </td>
+              <td class="text-right"><%= m ? m[:orders] : "" %></td>
+              <td class="text-nowrap"><%= m&.dig(:last_order_on)&.strftime("%Y/%m/%d") %></td>
+              <td class="text-nowrap"><%= f[:inquiry_type] %></td>
+              <td class="text-nowrap"><%= f[:last_message_on]&.strftime("%Y/%m/%d") %></td>
+              <td><%= f[:note] %></td>
+              <td class="text-nowrap">
+                <%= f[:source] %>
+                <% if f[:status] %><div class="small text-muted"><%= f[:status] %></div><% end %>
+              </td>
+              <td class="text-nowrap"><%= f[:follow_up_on]&.strftime("%Y/%m/%d") %></td>
+            </tr>
+          <% end %>
+          <% if @rows.empty? %>
+            <tr><td colspan="9" class="text-center text-muted py-4">沒有 IG 名單資料（Muse 送的資料類型要含「IG」才會出現在這裡）</td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<% if @pages > 1 %>
+  <nav class="mt-3">
+    <ul class="pagination flex-wrap">
+      <% (1..@pages).each do |p| %>
+        <li class="page-item <%= 'active' if p == @page %>"><%= link_to p, ig_muse_records_path(filter.merge(page: p)), class: "page-link" %></li>
+      <% end %>
+    </ul>
+  </nav>
+<% end %>

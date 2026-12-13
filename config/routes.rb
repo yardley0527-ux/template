@@ -175,7 +175,9 @@ Rails.application.routes.draw do
   resources :muse_accounts, only: [:index, :create, :update, :destroy] do
     post :regenerate_token, on: :member
   end
-  resources :muse_records, only: [:index, :destroy]
+  resources :muse_records, only: [:index, :destroy] do
+    get :ig, on: :collection
+  end
   post '/muse/webhook/:token', to: 'muse_webhook#create', as: :muse_webhook
   post '/muse/webhook', to: 'muse_webhook#create'
   resources :seo_reports, only: [:index]

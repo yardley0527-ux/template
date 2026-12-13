@@ -28,4 +28,27 @@ class MuseRecordsControllerTest < ActionDispatch::IntegrationTest
     post regenerate_token_muse_account_path(@account)
     assert_not_equal old, @account.reload.webhook_token
   end
+
+  test "IG 名單整理：拆出欄位、對到會員顯示姓名卡別訂單數，找不到的標找不到" do
+    customer = ShoplineCustomer.create!(full_name: "王小美", instagram_account: "@Gina282189", membership_level: "黑卡")
+    ShoplineOrder.create!(shopline_customer: customer, order_number: "A1", order_date: Date.new(2026, 10, 20))
+    ShoplineOrder.create!(shopline_customer: customer, order_number: "A2", order_date: Date.new(2026, 11, 1))
+    text = "IG帳號 @%s https://www.instagram.com/%s/ 最後訊息 2026-06-05 類型 詢問購買 備註 問現在可以買B群嗎 來源 @shengting.vitaminbczinc 未回覆私訊 待2027-01-13關心"
+    %w[gina282189 nobody_here].each do |h|
+      @account.muse_records.create!(record_type: "IG會員", title: "@#{h}", content: format(text, h, h), payload: {}, received_at: Time.current)
+    end
+
+    get ig_muse_records_path
+    assert_response :ok
+    body = response.body
+    assert_includes body, "王小美"
+    assert_includes body, "黑卡"
+    assert_includes body, "問現在可以買B群嗎"
+    assert_includes body, "2027/01/13"
+    assert_includes body, "@shengting.vitaminbczinc"
+    assert_includes body, "找不到"
+
+    get ig_muse_records_path(member: "no")
+    assert_not_includes response.body, "王小美"
+  end
 end
