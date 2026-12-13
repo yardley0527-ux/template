@@ -1,5 +1,5 @@
-# Muse 帳號管理：14 個產品各一個 Muse 帳號，整列可直接編輯後按儲存。
-# 含 iPhone 密碼，非 admin 要在使用者管理勾這頁權限才看得到。
+# Muse 帳號管理：每個產品一個 Muse 帳號，整列可直接編輯後按儲存。
+# 非 admin 要在使用者管理勾這頁權限才看得到。
 class MuseAccountsController < ApplicationController
   def index
     @accounts = MuseAccount.all
@@ -28,6 +28,6 @@ class MuseAccountsController < ApplicationController
   private
 
   def account_params
-    params.require(:muse_account).permit(:product_name, :muse_name, :email, :iphone_password)
+    params.require(:muse_account).permit(:product_name, :muse_name, :email)
   end
 end
