@@ -180,6 +180,8 @@ Rails.application.routes.draw do
   end
   post '/muse/webhook/:token', to: 'muse_webhook#create', as: :muse_webhook
   post '/muse/webhook', to: 'muse_webhook#create'
+  get  '/muse/members', to: 'muse_members#show'
+  post '/muse/members/query', to: 'muse_members#query'
   resources :seo_reports, only: [:index]
   post '/line_bot/webhook', to: 'line_bot#webhook'
   get '/order_briefs', to: 'order_briefs#show', as: :order_briefs

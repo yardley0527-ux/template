@@ -12,14 +12,14 @@
 # 有 id（或 external_id / record_id / uuid）的話同一筆重送只會更新，不會重複。
 # 原始 JSON 整包存起來，之後確定 Muse 的欄位再拆。
 class MuseWebhookController < ActionController::Base
+  include MuseTokenAuth
   skip_forgery_protection
+  before_action :require_muse_account!
 
   MAX_RECORDS = 500
 
   def create
-    account = find_account
-    return head :unauthorized unless account
-
+    account = current_muse_account
     items = extract_items(JSON.parse(request.raw_post.presence || "{}"))
     return render(json: { ok: false, error: "沒有資料：Body 要是 JSON 物件或陣列" }, status: :unprocessable_entity) if items.empty?
     return render(json: { ok: false, error: "一次最多 #{MAX_RECORDS} 筆" }, status: :payload_too_large) if items.size > MAX_RECORDS
@@ -34,15 +34,6 @@ class MuseWebhookController < ActionController::Base
   end
 
   private
-
-  def find_account
-    token = request.path_parameters[:token].presence ||
-            request.headers["Authorization"].to_s[/\ABearer\s+(\S+)\z/i, 1].presence ||
-            request.headers["X-Muse-Token"].presence
-    return nil if token.blank? || token.length < 20
-
-    MuseAccount.unscoped.find_by(webhook_token: token)
-  end
 
   def extract_items(data)
     list = case data

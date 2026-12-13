@@ -15,7 +15,7 @@ module Muse
       stats = ShoplineOrder.where(shopline_customer_id: customers.map(&:id))
                            .group(:shopline_customer_id)
                            .pluck(:shopline_customer_id, Arel.sql("COUNT(DISTINCT order_number)"), Arel.sql("MAX(order_date)"))
-                           .to_h { |id, n, last| [id, { orders: n, last_order_on: last&.to_date }] }
+                           .to_h { |id, n, last| [id, { orders: n, last_order_on: last&.in_time_zone("Asia/Taipei")&.to_date }] }
 
       customers.group_by(&:normalized_ig).transform_values do |list|
         best = list.max_by { |c| stats.dig(c.id, :orders).to_i }
