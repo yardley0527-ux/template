@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_14_100000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_14_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -1428,6 +1428,24 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_14_100000) do
     t.integer "position", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "webhook_token"
+    t.datetime "last_received_at"
+    t.index ["webhook_token"], name: "index_muse_accounts_on_webhook_token", unique: true
+  end
+
+  create_table "muse_records", force: :cascade do |t|
+    t.bigint "muse_account_id", null: false
+    t.string "external_id"
+    t.string "record_type"
+    t.string "title"
+    t.text "content"
+    t.jsonb "payload", default: {}, null: false
+    t.datetime "received_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["muse_account_id", "external_id"], name: "index_muse_records_on_muse_account_id_and_external_id", unique: true, where: "(external_id IS NOT NULL)"
+    t.index ["muse_account_id"], name: "index_muse_records_on_muse_account_id"
+    t.index ["received_at"], name: "index_muse_records_on_received_at"
   end
 
   create_table "notifications", force: :cascade do |t|
@@ -2219,6 +2237,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_14_100000) do
   add_foreign_key "message_list_recipients", "message_lists"
   add_foreign_key "message_template_blocks", "message_templates"
   add_foreign_key "message_template_images", "message_template_blocks"
+  add_foreign_key "muse_records", "muse_accounts"
   add_foreign_key "notifications", "users", column: "owner_user_id"
   add_foreign_key "page_permissions", "roles"
   add_foreign_key "photos", "albums"

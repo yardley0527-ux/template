@@ -94,6 +94,7 @@ class SidebarEntry
             { href: product_inventory_path,     title: "產品庫存",       icon: "fa-boxes" },
             { href: video_topics_path,          title: "產品拍片主題",   icon: "fa-video" },
             { href: muse_accounts_path,         title: "Muse 帳號管理",  icon: "fa-user-circle" },
+            { href: muse_records_path,          title: "Muse 資料",      icon: "fa-inbox" },
           ]
         },
         {

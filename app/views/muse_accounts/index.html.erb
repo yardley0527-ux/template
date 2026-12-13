@@ -18,6 +18,7 @@
             <th style="min-width:140px">產品名稱</th>
             <th style="min-width:160px">Muse 名字</th>
             <th style="min-width:240px">Email</th>
+            <th style="min-width:320px">接收網址（貼到 Muse）</th>
             <th style="width:150px"></th>
           </tr>
         </thead>
@@ -28,6 +29,17 @@
               <td><input form="<%= form_id %>" type="text" name="muse_account[product_name]" value="<%= a.product_name %>" class="form-control form-control-sm" required></td>
               <td><input form="<%= form_id %>" type="text" name="muse_account[muse_name]" value="<%= a.muse_name %>" class="form-control form-control-sm"></td>
               <td><input form="<%= form_id %>" type="email" name="muse_account[email]" value="<%= a.email %>" class="form-control form-control-sm"></td>
+              <td>
+                <% if a.webhook_token.present? %>
+                  <input type="text" readonly value="<%= muse_webhook_url(token: a.webhook_token) %>" class="form-control form-control-sm" onclick="this.select()">
+                <% end %>
+                <div class="small text-muted mt-1">
+                  <%= link_to "已收 #{@record_counts[a.id] || 0} 筆", muse_records_path(account_id: a.id) %>
+                  <% if a.last_received_at %>・最後 <%= a.last_received_at.in_time_zone("Asia/Taipei").strftime("%m/%d %H:%M") %><% end %>
+                  ・<%= button_to "換新網址", regenerate_token_muse_account_path(a), method: :post, class: "btn btn-link btn-sm p-0 align-baseline", form_class: "d-inline",
+                        onclick: "return confirm(#{"換新網址後，舊網址立刻失效，要到 Muse 改成新網址。確定？".to_json})" %>
+                </div>
+              </td>
               <td class="text-nowrap">
                 <%= form_with model: a, url: muse_account_path(a), method: :patch, local: true, id: form_id, class: "d-inline" do %>
                   <button type="submit" class="btn btn-sm btn-primary">儲存</button>
@@ -38,7 +50,7 @@
             </tr>
           <% end %>
           <% if @accounts.empty? %>
-            <tr><td colspan="4" class="text-center text-muted py-4">還沒有資料，按右上「新增一列」</td></tr>
+            <tr><td colspan="5" class="text-center text-muted py-4">還沒有資料，按右上「新增一列」</td></tr>
           <% end %>
         </tbody>
       </table>

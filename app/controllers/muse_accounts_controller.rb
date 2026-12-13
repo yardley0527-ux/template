@@ -3,6 +3,7 @@
 class MuseAccountsController < ApplicationController
   def index
     @accounts = MuseAccount.all
+    @record_counts = MuseRecord.group(:muse_account_id).count
   end
 
   def create
@@ -17,6 +18,13 @@ class MuseAccountsController < ApplicationController
     else
       redirect_to muse_accounts_path, alert: account.errors.full_messages.to_sentence
     end
+  end
+
+  # 換一把新金鑰：舊接收網址立刻失效（網址外流時用）
+  def regenerate_token
+    account = MuseAccount.find(params[:id])
+    account.regenerate_webhook_token!
+    redirect_to muse_accounts_path(anchor: "muse-#{account.id}"), notice: "#{account.product_name} 已換新接收網址，記得到 Muse 更新"
   end
 
   def destroy
