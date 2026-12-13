@@ -172,6 +172,7 @@ Rails.application.routes.draw do
     patch :toggle_hidden, on: :member
   end
   resources :koc_contracts, only: [:index, :update]
+  resources :muse_accounts, only: [:index, :create, :update, :destroy]
   resources :seo_reports, only: [:index]
   post '/line_bot/webhook', to: 'line_bot#webhook'
   get '/order_briefs', to: 'order_briefs#show', as: :order_briefs
