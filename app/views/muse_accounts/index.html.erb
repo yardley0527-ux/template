@@ -18,7 +18,7 @@
             <th style="min-width:140px">產品名稱</th>
             <th style="min-width:160px">Muse 名字</th>
             <th style="min-width:240px">Email</th>
-            <th style="min-width:320px">接收網址（貼到 Muse）</th>
+            <th style="min-width:320px">接收網址／金鑰（貼到 Muse）</th>
             <th style="width:150px"></th>
           </tr>
         </thead>
@@ -31,7 +31,10 @@
               <td><input form="<%= form_id %>" type="email" name="muse_account[email]" value="<%= a.email %>" class="form-control form-control-sm"></td>
               <td>
                 <% if a.webhook_token.present? %>
+                  <div class="small text-muted">網址：</div>
                   <input type="text" readonly value="<%= muse_webhook_url(token: a.webhook_token) %>" class="form-control form-control-sm" onclick="this.select()">
+                  <div class="small text-muted mt-1">只要金鑰（Bearer token）：</div>
+                  <input type="text" readonly value="<%= a.webhook_token %>" class="form-control form-control-sm" onclick="this.select()">
                 <% end %>
                 <div class="small text-muted mt-1">
                   <%= link_to "已收 #{@record_counts[a.id] || 0} 筆", muse_records_path(account_id: a.id) %>

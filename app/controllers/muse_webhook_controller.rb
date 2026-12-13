@@ -2,7 +2,10 @@
 
 # Muse 接收網址（公開端點，不走登入）：Muse 每整理好一筆就 POST 過來。
 #
-# 網址：POST <網域>/muse/webhook/<金鑰>   （金鑰在 /muse_accounts 每個帳號那列，一個產品一把）
+# 網址兩種都可以（金鑰在 /muse_accounts 每個帳號那列，一個產品一把）：
+#   POST <網域>/muse/webhook/<金鑰>
+#   POST <網域>/muse/webhook，Header 帶 Authorization: Bearer <金鑰>（或 X-Muse-Token: <金鑰>）
+#   ——金鑰不想放在網址／聊天裡時用這個
 # Body：JSON，格式不限，三種都收：
 #   一筆：     { "id": "abc", "title": "...", "content": "...", ... }
 #   多筆：     { "records": [ {...}, {...} ] }   或直接 [ {...}, {...} ]
@@ -33,7 +36,9 @@ class MuseWebhookController < ActionController::Base
   private
 
   def find_account
-    token = request.path_parameters[:token].presence || request.headers["X-Muse-Token"].presence
+    token = request.path_parameters[:token].presence ||
+            request.headers["Authorization"].to_s[/\ABearer\s+(\S+)\z/i, 1].presence ||
+            request.headers["X-Muse-Token"].presence
     return nil if token.blank? || token.length < 20
 
     MuseAccount.unscoped.find_by(webhook_token: token)

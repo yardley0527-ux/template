@@ -59,4 +59,18 @@ class MuseWebhookControllerTest < ActionDispatch::IntegrationTest
     deliver({ content: "x" }, token: old)
     assert_response :unauthorized
   end
+
+  test "網址不帶金鑰、改用 Bearer 或 X-Muse-Token Header 也能送" do
+    post "/muse/webhook", params: { content: "bearer" }.to_json,
+         headers: { "CONTENT_TYPE" => "application/json", "Authorization" => "Bearer #{@account.webhook_token}" }
+    assert_response :ok
+    post "/muse/webhook", params: { content: "header" }.to_json,
+         headers: { "CONTENT_TYPE" => "application/json", "X-Muse-Token" => @account.webhook_token }
+    assert_response :ok
+    assert_equal %w[bearer header], @account.muse_records.order(:id).pluck(:content)
+
+    post "/muse/webhook", params: { content: "x" }.to_json,
+         headers: { "CONTENT_TYPE" => "application/json", "Authorization" => "Bearer wrong" }
+    assert_response :unauthorized
+  end
 end
