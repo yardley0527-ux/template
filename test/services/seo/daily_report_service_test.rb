@@ -66,5 +66,17 @@ module Seo
       assert report.site_data("yardley")["summary"].present?
       assert_match "boom", report.error_message
     end
+
+    test "同一天重跑只更新數據，保留手寫重點與 LINE 已發紀錄" do
+      date = Date.new(2026, 10, 20)
+      SeoReport.create!(report_date: date, status: "success",
+                        data: { "sites" => {}, "manual_ai" => { "highlights" => ["手寫"] }, "line_sent_at" => "2026-10-20T10:00:00+08:00" })
+
+      report = DailyReportService.call(date: date, search_console: FakeSearchConsole.new, health_check: OkHealthCheck.new, article_review: NoArticles.new, analytics: FakeAnalytics.new)
+
+      assert_equal ["手寫"], report.data.dig("manual_ai", "highlights")
+      assert_equal "2026-10-20T10:00:00+08:00", report.data["line_sent_at"]
+      assert report.site_data("yardley")["summary"].present?
+    end
   end
 end

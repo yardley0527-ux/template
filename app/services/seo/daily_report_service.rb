@@ -28,6 +28,8 @@ module Seo
       @article_review = article_review
     end
 
+    KEEP_ON_RERUN = %w[manual_ai line_sent_at].freeze
+
     def call
       run = SyncRun.create!(source: "seo_daily", started_at: Time.current)
       report = SeoReport.find_or_initialize_by(report_date: @date)
@@ -64,7 +66,9 @@ module Seo
 
       errors = parts.values.filter_map { |p| p["error"] }
       status = if errors.empty? then "success" elsif errors.size == parts.size then "failed" else "partial" end
-      report.update!(status: status, data: { "sites" => sites, "articles" => articles, "parts" => parts }, error_message: errors.join("；").presence)
+      # 同一天重跑（例如本機先跑、10:00 排程再跑）只更新數據，保留手寫重點與 LINE 已發紀錄
+      kept = (report.data || {}).slice(*KEEP_ON_RERUN)
+      report.update!(status: status, data: kept.merge("sites" => sites, "articles" => articles, "parts" => parts), error_message: errors.join("；").presence)
       run.update!(status: status, finished_at: Time.current, meta: parts, error_messages: errors)
       report
     rescue StandardError => e
