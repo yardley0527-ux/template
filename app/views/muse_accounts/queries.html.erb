@@ -1,0 +1,67 @@
+<%# app/views/muse_accounts/queries.html.erb %>
+<% content_for :page_title, "Muse 查會員紀錄" %>
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <div>
+    <h4 class="fw-bold mb-0">Muse 查會員紀錄</h4>
+    <p class="text-muted mb-0">Muse 每次用金鑰查會員都會記在這裡。看到不認得的查詢，回帳號頁按「換新網址」，舊金鑰立刻失效。</p>
+  </div>
+  <%= link_to "← 回 Muse 帳號管理", muse_accounts_path, class: "btn btn-outline-secondary" %>
+</div>
+
+<div class="mb-3 d-flex flex-wrap gap-2">
+  <%= link_to "全部", queries_muse_accounts_path, class: "btn btn-sm #{@account ? 'btn-outline-primary' : 'btn-primary'}" %>
+  <% @accounts.select(&:can_query_members).each do |a| %>
+    <%= link_to a.product_name, queries_muse_accounts_path(account_id: a.id), class: "btn btn-sm #{@account&.id == a.id ? 'btn-primary' : 'btn-outline-primary'}" %>
+  <% end %>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead class="bg-light">
+          <tr>
+            <th style="width:150px">時間</th>
+            <th style="width:120px">金鑰（帳號）</th>
+            <th style="width:90px">方式</th>
+            <th style="width:110px">查到會員</th>
+            <th>查了哪些 IG 帳號</th>
+            <th style="width:130px">來源 IP</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @queries.each do |q| %>
+            <tr>
+              <td class="text-nowrap"><%= q.created_at.in_time_zone("Asia/Taipei").strftime("%Y/%m/%d %H:%M") %></td>
+              <td><%= q.muse_account.product_name %></td>
+              <td><%= q.endpoint %></td>
+              <td><%= q.found_count %>／<%= q.queried_count %> 個</td>
+              <td class="small">
+                <% shown = q.ig_accounts.first(20) %>
+                <%= shown.join("、") %><% if q.ig_accounts.size > shown.size %>…等 <%= q.ig_accounts.size %> 個<% end %>
+              </td>
+              <td class="small text-muted"><%= q.ip %></td>
+            </tr>
+          <% end %>
+          <% if @queries.empty? %>
+            <tr><td colspan="6" class="text-center text-muted py-4">還沒有查詢紀錄</td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<% if @pages > 1 %>
+  <nav class="mt-3">
+    <ul class="pagination">
+      <% (1..@pages).each do |p| %>
+        <li class="page-item <%= 'active' if p == @page %>">
+          <%= link_to p, queries_muse_accounts_path(account_id: @account&.id, page: p), class: "page-link" %>
+        </li>
+      <% end %>
+    </ul>
+  </nav>
+<% end %>
+<p class="text-muted small mt-2">共 <%= @total %> 筆</p>

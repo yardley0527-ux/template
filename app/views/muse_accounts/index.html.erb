@@ -4,9 +4,12 @@
 <div class="d-flex align-items-center justify-content-between mb-3">
   <div>
     <h4 class="fw-bold mb-0">Muse 帳號管理</h4>
-    <p class="text-muted mb-0">每個產品一個 Muse 帳號，直接改欄位後按「儲存」</p>
+    <p class="text-muted mb-0">每個產品一個 Muse 帳號，直接改欄位後按「儲存」。只有勾「可查會員」的金鑰能查會員資料（不含電話、email、備註）</p>
   </div>
-  <%= button_to "＋ 新增一列", muse_accounts_path, method: :post, class: "btn btn-outline-primary" %>
+  <div class="d-flex gap-2">
+    <%= link_to "查會員紀錄", queries_muse_accounts_path, class: "btn btn-outline-secondary" %>
+    <%= button_to "＋ 新增一列", muse_accounts_path, method: :post, class: "btn btn-outline-primary" %>
+  </div>
 </div>
 
 <div class="card border-0 shadow-sm">
@@ -19,6 +22,7 @@
             <th style="min-width:160px">Muse 名字</th>
             <th style="min-width:240px">Email</th>
             <th style="min-width:320px">接收網址／金鑰（貼到 Muse）</th>
+            <th style="min-width:130px">可查會員<div class="small text-muted fw-normal">今天已查／上限 <%= MuseMemberQuery::DAILY_LIMIT %></div></th>
             <th style="width:150px"></th>
           </tr>
         </thead>
@@ -43,6 +47,16 @@
                         onclick: "return confirm(#{"換新網址後，舊網址立刻失效，要到 Muse 改成新網址。確定？".to_json})" %>
                 </div>
               </td>
+              <td>
+                <input form="<%= form_id %>" type="hidden" name="muse_account[can_query_members]" value="0">
+                <label class="d-flex align-items-center gap-1 mb-0">
+                  <input form="<%= form_id %>" type="checkbox" name="muse_account[can_query_members]" value="1" <%= "checked" if a.can_query_members %>>
+                  <span class="small">可查</span>
+                </label>
+                <div class="small text-muted mt-1">
+                  <%= link_to "今天 #{@queries_today[a.id] || 0}／#{MuseMemberQuery::DAILY_LIMIT}", queries_muse_accounts_path(account_id: a.id) %>
+                </div>
+              </td>
               <td class="text-nowrap">
                 <%= form_with model: a, url: muse_account_path(a), method: :patch, local: true, id: form_id, class: "d-inline" do %>
                   <button type="submit" class="btn btn-sm btn-primary">儲存</button>
@@ -53,7 +67,7 @@
             </tr>
           <% end %>
           <% if @accounts.empty? %>
-            <tr><td colspan="5" class="text-center text-muted py-4">還沒有資料，按右上「新增一列」</td></tr>
+            <tr><td colspan="6" class="text-center text-muted py-4">還沒有資料，按右上「新增一列」</td></tr>
           <% end %>
         </tbody>
       </table>

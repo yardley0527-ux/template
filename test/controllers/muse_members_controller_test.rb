@@ -4,7 +4,7 @@ require "test_helper"
 
 class MuseMembersControllerTest < ActionDispatch::IntegrationTest
   setup do
-    @account = MuseAccount.create!(product_name: "測試")
+    @account = MuseAccount.create!(product_name: "測試", can_query_members: true)
     @auth = { "Authorization" => "Bearer #{@account.webhook_token}" }
     # 同一個 IG 兩筆顧客（分身）：合併
     @a = ShoplineCustomer.create!(full_name: "舊帳號", instagram_account: "https://www.instagram.com/Gina282189/", membership_level: "白卡",
@@ -74,5 +74,42 @@ class MuseMembersControllerTest < ActionDispatch::IntegrationTest
 
     post "/muse/members/query", params: { foo: 1 }.to_json, headers: @auth.merge("CONTENT_TYPE" => "application/json")
     assert_response :bad_request
+  end
+
+  test "沒勾可查會員的金鑰回 403，不查也不記錄" do
+    other = MuseAccount.create!(product_name: "代謝錠")
+    get "/muse/members", params: { ig_account: "gina282189" }, headers: { "Authorization" => "Bearer #{other.webhook_token}" }
+    assert_response :forbidden
+    assert_equal false, response.parsed_body["ok"]
+    assert_equal 0, MuseMemberQuery.count
+  end
+
+  test "每次查詢都留紀錄：哪把金鑰、查了哪些 IG、查到幾位" do
+    get "/muse/members", params: { ig_account: "gina282189" }, headers: @auth
+    post "/muse/members/query", params: { ig_accounts: ["gina282189", "nobody_here"] }.to_json,
+         headers: @auth.merge("CONTENT_TYPE" => "application/json")
+    logs = MuseMemberQuery.order(:id).to_a
+    assert_equal 2, logs.size
+    assert_equal [@account.id] * 2, logs.map(&:muse_account_id)
+    assert_equal ["單筆查詢", "批次查詢"], logs.map(&:endpoint)
+    assert_equal ["gina282189", "nobody_here"], logs[1].ig_accounts
+    assert_equal [1, 2], logs.map(&:queried_count)
+    assert_equal [1, 1], logs.map(&:found_count)
+  end
+
+  test "每天上限：超過回 429，不查也不記錄；隔天重算" do
+    MuseMemberQuery.create!(muse_account: @account, endpoint: "批次查詢", queried_count: MuseMemberQuery::DAILY_LIMIT - 1,
+                            created_at: Time.current)
+    MuseMemberQuery.create!(muse_account: @account, endpoint: "批次查詢", queried_count: 200, created_at: 2.days.ago)
+
+    post "/muse/members/query", params: { ig_accounts: ["a_one", "a_two"] }.to_json,
+         headers: @auth.merge("CONTENT_TYPE" => "application/json")
+    assert_response :too_many_requests
+    assert_equal MuseMemberQuery::DAILY_LIMIT - 1, response.parsed_body["used_today"]
+    assert_equal 2, MuseMemberQuery.count
+
+    get "/muse/members", params: { ig_account: "gina282189" }, headers: @auth
+    assert_response :ok
+    assert_equal MuseMemberQuery::DAILY_LIMIT, MuseMemberQuery.used_today(@account)
   end
 end

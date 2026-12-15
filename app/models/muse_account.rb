@@ -2,6 +2,7 @@
 # webhook_token：這個帳號專屬的接收網址金鑰（/muse/webhook/:token），Muse 打過來的資料存 muse_records
 class MuseAccount < ApplicationRecord
   has_many :muse_records, dependent: :destroy
+  has_many :muse_member_queries, dependent: :delete_all
 
   validates :product_name, presence: true
   default_scope { order(:position, :id) }

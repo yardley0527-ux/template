@@ -4,6 +4,23 @@ class MuseAccountsController < ApplicationController
   def index
     @accounts = MuseAccount.all
     @record_counts = MuseRecord.group(:muse_account_id).count
+    today = Time.current.in_time_zone("Asia/Taipei")
+    @queries_today = MuseMemberQuery.where(created_at: today.beginning_of_day..today.end_of_day)
+                                    .group(:muse_account_id).sum(:queried_count)
+  end
+
+  PER_PAGE = 50
+
+  # Muse 查會員紀錄：哪把金鑰、幾點、查了哪些 IG、查到幾位會員
+  def queries
+    @accounts = MuseAccount.all
+    @account = @accounts.find { |a| a.id == params[:account_id].to_i } if params[:account_id].present?
+    scope = MuseMemberQuery.includes(:muse_account).order(created_at: :desc)
+    scope = scope.where(muse_account: @account) if @account
+    @total = scope.count
+    @page = [params[:page].to_i, 1].max
+    @pages = [(@total / PER_PAGE.to_f).ceil, 1].max
+    @queries = scope.offset((@page - 1) * PER_PAGE).limit(PER_PAGE)
   end
 
   def create
@@ -36,6 +53,6 @@ class MuseAccountsController < ApplicationController
   private
 
   def account_params
-    params.require(:muse_account).permit(:product_name, :muse_name, :email)
+    params.require(:muse_account).permit(:product_name, :muse_name, :email, :can_query_members)
   end
 end

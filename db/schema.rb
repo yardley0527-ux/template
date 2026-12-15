@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_14_120000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_15_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -1430,7 +1430,20 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_14_120000) do
     t.datetime "updated_at", null: false
     t.string "webhook_token"
     t.datetime "last_received_at"
+    t.boolean "can_query_members", default: false, null: false
     t.index ["webhook_token"], name: "index_muse_accounts_on_webhook_token", unique: true
+  end
+
+  create_table "muse_member_queries", force: :cascade do |t|
+    t.bigint "muse_account_id", null: false
+    t.string "endpoint", null: false
+    t.string "ig_accounts", default: [], null: false, array: true
+    t.integer "queried_count", default: 0, null: false
+    t.integer "found_count", default: 0, null: false
+    t.string "ip"
+    t.datetime "created_at", null: false
+    t.index ["muse_account_id", "created_at"], name: "index_muse_member_queries_on_muse_account_id_and_created_at"
+    t.index ["muse_account_id"], name: "index_muse_member_queries_on_muse_account_id"
   end
 
   create_table "muse_records", force: :cascade do |t|
@@ -2237,6 +2250,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_14_120000) do
   add_foreign_key "message_list_recipients", "message_lists"
   add_foreign_key "message_template_blocks", "message_templates"
   add_foreign_key "message_template_images", "message_template_blocks"
+  add_foreign_key "muse_member_queries", "muse_accounts", on_delete: :cascade
   add_foreign_key "muse_records", "muse_accounts"
   add_foreign_key "notifications", "users", column: "owner_user_id"
   add_foreign_key "page_permissions", "roles"

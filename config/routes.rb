@@ -174,6 +174,7 @@ Rails.application.routes.draw do
   resources :koc_contracts, only: [:index, :update]
   resources :muse_accounts, only: [:index, :create, :update, :destroy] do
     post :regenerate_token, on: :member
+    get :queries, on: :collection
   end
   resources :muse_records, only: [:index, :destroy] do
     get :ig, on: :collection
