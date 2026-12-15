@@ -37,7 +37,7 @@ class ProductReportsController < ApplicationController
     ],
     "穀胱甘肽" => [
       {
-        title: "新品上市總覽：穀胱甘肽・益生菌・冰晶番茄",
+        title: "新品上市總覽：穀胱甘肽・益生菌・冰晶蕃茄",
         date: Date.new(2026, 8, 17),
         url: "https://claude.ai/code/artifact/3ca8ec38-cf69-4d3f-9495-b32beb707556#glutathione",
         desc: "2026年上市，尚無去年可比較；上市→回落→第二場再衝量的雙峰型，久久一次才有效",
@@ -45,7 +45,7 @@ class ProductReportsController < ApplicationController
     ],
     "益生菌" => [
       {
-        title: "新品上市總覽：穀胱甘肽・益生菌・冰晶番茄",
+        title: "新品上市總覽：穀胱甘肽・益生菌・冰晶蕃茄",
         date: Date.new(2026, 8, 17),
         url: "https://claude.ai/code/artifact/3ca8ec38-cf69-4d3f-9495-b32beb707556#probiotic",
         desc: "2026年上市，尚無去年可比較；三個新品裡曝光頻率最高、買氣最持續，表現最健康",
@@ -107,9 +107,9 @@ class ProductReportsController < ApplicationController
         desc: "營收YTD成長219%但買家數僅+13.5%，成長主要靠客單價拉高（可能來自母親節組合）",
       },
     ],
-    "冰晶番茄" => [
+    "冰晶蕃茄" => [
       {
-        title: "新品上市總覽：穀胱甘肽・益生菌・冰晶番茄",
+        title: "新品上市總覽：穀胱甘肽・益生菌・冰晶蕃茄",
         date: Date.new(2026, 8, 17),
         url: "https://claude.ai/code/artifact/3ca8ec38-cf69-4d3f-9495-b32beb707556#iced_tomato",
         desc: "2026/07/24才上市，不到一個月資料，太新無法判斷趨勢，記錄起跑點供之後追蹤",
@@ -183,7 +183,7 @@ class ProductReportsController < ApplicationController
       new_customers: nil, retained_customers: nil, retention_pct: nil,
       fully_gone: nil, fully_gone_pct: nil, switched_product: nil, switched_pct: nil,
       note: "2026/02上市，無完整去年可比；三個新品裡曝光最頻繁、買氣最穩" },
-    { product: "冰晶番茄", status: :new,       period: "2026/07才上市，無去年可比", buyers_last_year: nil, buyers_this_year: 147,
+    { product: "冰晶蕃茄", status: :new,       period: "2026/07才上市，無去年可比", buyers_last_year: nil, buyers_this_year: 147,
       new_customers: nil, retained_customers: nil, retention_pct: nil,
       fully_gone: nil, fully_gone_pct: nil, switched_product: nil, switched_pct: nil,
       note: "2026/07才上市，資料太新連回購都還無法判斷" },

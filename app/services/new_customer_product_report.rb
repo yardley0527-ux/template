@@ -7,7 +7,7 @@
 #   - 某產品的新客＝這個月的新客，當月任一張單的品名含該產品（組合品項每個產品都算）
 #   - 產品清單＝CrmProduct.for_analysis，一個新客同月買多個產品會在多個產品各算一次
 class NewCustomerProductReport
-  KEYWORDS = { "冰晶番茄" => %w[冰晶番茄 冰晶蕃茄] }.freeze
+  KEYWORDS = { "冰晶蕃茄" => %w[冰晶蕃茄 冰晶番茄], "冰晶番茄" => %w[冰晶蕃茄 冰晶番茄] }.freeze
 
   Result = Struct.new(:year, :months, :products, :counts, :totals, :last_year, keyword_init: true) do
     def total_for(product) = months.sum { |m| counts.dig(product, m) || 0 }

@@ -69,7 +69,7 @@ class ProductInventoryController < ApplicationController
       reason: "新品持續成長（H1 營收734萬），已下單4,000但無到貨日；系統庫存狀態仍是「未確認」"
     },
     {
-      product: "冰晶番茄", icon: "🟡", status: :plan_ahead, when: "持續觀察", on_chart: false,
+      product: "冰晶蕃茄", icon: "🟡", status: :plan_ahead, when: "持續觀察", on_chart: false,
       action: "在系統補登庫存狀態",
       reason: "新品剛起步（H1 營收163萬，持續有訂單），系統庫存狀態尚未確認"
     },

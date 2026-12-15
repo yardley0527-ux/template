@@ -59,7 +59,7 @@ class MaliciousReturnSyncTest < ActiveSupport::TestCase
 
     row[10] = "尚未出貨"
     row[8]  = "光透冰晶蕃茄白藜蘆醇亮妍膠囊（3瓶）"
-    assert_equal %w[冰晶番茄], MaliciousReturnSync.new.parse([row]).first[:tags]
+    assert_equal %w[冰晶蕃茄], MaliciousReturnSync.new.parse([row]).first[:tags]
 
     assert_equal %w[PDRN], MaliciousReturnSync.tags_for("日本專利北海道鮭魚精華膠囊（1瓶）*2")
     assert_equal %w[全能], MaliciousReturnSync.tags_for("維生素B鋅C 全能膠囊 (17瓶) 送3瓶B群")

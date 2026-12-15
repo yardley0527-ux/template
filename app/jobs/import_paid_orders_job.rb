@@ -29,7 +29,7 @@ class ImportPaidOrdersJob < ApplicationJob
       Rails.logger.warn "[ImportPaidOrdersJob] customer cohort stats refresh failed: #{e.class} - #{e.message}"
     end
 
-    # 依新訂單自動補「購買過苼莛的產品」標籤（PDRN／冰晶番茄）。失敗只記 log，不影響匯入結果。
+    # 依新訂單自動補「購買過苼莛的產品」標籤（PDRN／冰晶蕃茄）。失敗只記 log，不影響匯入結果。
     begin
       CustomerProductTagSync.call
       Rails.logger.info "[ImportPaidOrdersJob] product tags synced"

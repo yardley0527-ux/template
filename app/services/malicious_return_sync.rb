@@ -32,7 +32,7 @@ class MaliciousReturnSync
   # 品名關鍵字 → 標籤（CustomerProfile::SHENGTING_PRODUCT_OPTIONS 的寫法）。照順序比對。
   PRODUCT_TAGS = [
     [/PDRN|鮭魚精華/i, "PDRN"],
-    [/冰晶/, "冰晶番茄"],
+    [/冰晶/, "冰晶蕃茄"],
     [/白藜蘆醇/, "白藜蘆醇"],
     [/肉鹼/, "肉鹼"],
     [/代謝/, "代謝錠"],
@@ -48,10 +48,10 @@ class MaliciousReturnSync
     [/維(生素)?D|維DK/, "維DK鈣"]
   ].freeze
 
-  # 品名 → 標籤；冰晶番茄的品名裡有「白藜蘆醇」，不算白藜蘆醇
+  # 品名 → 標籤；冰晶蕃茄的品名裡有「白藜蘆醇」，不算白藜蘆醇
   def self.tags_for(text)
     tags = PRODUCT_TAGS.filter_map { |re, tag| tag if text.to_s.match?(re) }
-    tags.delete("白藜蘆醇") if tags.include?("冰晶番茄")
+    tags.delete("白藜蘆醇") if tags.include?("冰晶蕃茄")
     tags.include?("私密粉") ? tags - ["益生菌"] : tags # 私密益生菌＝私密粉
   end
 

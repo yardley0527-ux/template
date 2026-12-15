@@ -19,6 +19,7 @@ class CrmProductInventorySync
   NAME_TO_KEY = {
     "全能B群"   => "omnipotent",
     "冰晶番茄"   => "iced_tomato",
+    "冰晶蕃茄"   => "iced_tomato",
     "膠原蛋白"   => "collagen",
     "維生素D+鈣" => "vitamin_dk_calcium",
     "蝦紅素"     => "astaxanthin",
