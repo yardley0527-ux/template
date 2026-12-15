@@ -95,6 +95,16 @@ class CrmProduct < ApplicationRecord
     "膠原飲"   => "膠原蛋白"
   }.freeze
 
+  # 產品篩選用的品名比對字串。Shopline 品名有異體字：冰晶「番」茄 10/4 後都寫成冰晶「蕃」茄，
+  # 只用下拉選單的字去 LIKE 會漏掉，兩種寫法都要比。回傳 LIKE 用的 pattern 陣列。
+  PRODUCT_NAME_VARIANTS = { "番茄" => "蕃茄", "蕃茄" => "番茄" }.freeze
+
+  def self.product_name_like_patterns(label)
+    variants = [label.to_s]
+    PRODUCT_NAME_VARIANTS.each { |from, to| variants << label.to_s.gsub(from, to) if label.to_s.include?(from) }
+    variants.uniq.map { |v| "%#{ActiveRecord::Base.sanitize_sql_like(v)}%" }
+  end
+
   def self.series_labels_for_filter
     labels = series_labels
     return LEGACY_SERIES_OPTIONS if labels.empty?

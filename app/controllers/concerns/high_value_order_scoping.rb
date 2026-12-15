@@ -21,8 +21,8 @@ module HighValueOrderScoping
     scope = ShoplineOrder.from("shopline_orders o")
     if @series_filter.present?
       scope = scope.where(
-        "o.order_number IN (SELECT DISTINCT order_number FROM shopline_orders WHERE product_name LIKE ?)",
-        "%#{@series_filter}%"
+        "o.order_number IN (SELECT DISTINCT order_number FROM shopline_orders WHERE product_name LIKE ANY (ARRAY[?]))",
+        CrmProduct.product_name_like_patterns(@series_filter)
       )
     end
     scope

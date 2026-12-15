@@ -218,8 +218,8 @@ class DailyOrdersController < ApplicationController
 
     if @series_filter.present?
       raw_orders = raw_orders.where(
-        "o.order_number IN (SELECT DISTINCT order_number FROM shopline_orders WHERE product_name LIKE ?)",
-        "%#{@series_filter}%"
+        "o.order_number IN (SELECT DISTINCT order_number FROM shopline_orders WHERE product_name LIKE ANY (ARRAY[?]))",
+        CrmProduct.product_name_like_patterns(@series_filter)
       )
     end
 
