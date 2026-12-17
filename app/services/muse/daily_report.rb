@@ -73,14 +73,20 @@ module Muse
       "【觸及最高】#{top[:kind]}「#{top[:title].to_s.truncate(24)}」觸及 #{n(top[:metrics]['reach'])}"
     end
 
+    # 每位私訊客人一行：@帳號｜類型｜會員／非會員｜已下單金額或客人最後發話
     def dm_block
       dms = @perf.dms
-      waiting = dms.count do |d|
-        p = d[:record].payload.is_a?(Hash) ? d[:record].payload : {}
-        p["last_message_from"].to_s.match?(/customer|客人/) || d[:status].to_s.match?(/待回覆|未回覆/)
-      end
       buyers = dms.select { |d| d[:orders].any? }
-      ["【私訊】新私訊 #{dms.size} 人（對到會員 #{dms.count { |d| d[:member] }}）・客人最後發話 #{waiting}",
+      lines = dms.map do |d|
+        p = d[:record].payload.is_a?(Hash) ? d[:record].payload : {}
+        waiting = p["last_message_from"].to_s.match?(/customer|客人/) || d[:status].to_s.match?(/待回覆|未回覆/)
+        handle = d[:handle] || d[:raw_handle]
+        parts = ["@#{handle.to_s.delete_prefix('@')}", d[:intent].presence, d[:member] ? "會員" : "非會員"]
+        parts << (d[:orders].any? ? "已下單 $#{n(d[:revenue].to_i)}" : (waiting ? "客人最後發話" : nil))
+        "・#{parts.compact.join('｜')}"
+      end
+      ["【私訊】新私訊 #{dms.size} 人（對到會員 #{dms.count { |d| d[:member] }}）",
+       *lines,
        "私訊後已下單 #{buyers.size} 人・$#{n(buyers.sum { |d| d[:revenue].to_i })}"].join("\n")
     end
 
