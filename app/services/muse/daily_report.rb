@@ -77,7 +77,8 @@ module Muse
 
     # 每位私訊客人一行：@帳號｜類型｜會員／非會員｜已下單金額或客人最後發話
     def dm_block
-      dms = @perf.dms
+      # 客人主動私訊排前面
+      dms = @perf.dms.sort_by.with_index { |d, i| [starter(d) == "customer" ? 0 : 1, i] }
       buyers = dms.select { |d| d[:orders].any? }
       lines = dms.map do |d|
         p = d[:record].payload.is_a?(Hash) ? d[:record].payload : {}
@@ -88,14 +89,26 @@ module Muse
                   else !p["last_message_from"].to_s.match?(/customer|客人/)
                   end
         handle = d[:handle] || d[:raw_handle]
-        parts = ["@#{handle.to_s.delete_prefix('@')}", d[:intent].presence, member_info(d[:member])]
+        parts = ["@#{handle.to_s.delete_prefix('@')}", starter_label(p), d[:intent].presence, member_info(d[:member])]
         parts << (replied ? "已回覆" : "⚠️未回覆")
         parts << "已下單 $#{n(d[:revenue].to_i)}" if d[:orders].any?
         "・#{parts.compact.join('｜')}\n#{ig_url(handle)}"
       end
-      ["【私訊】新私訊 #{dms.size} 人（對到會員 #{dms.count { |d| d[:member] }}）",
+      by_customer = dms.count { |d| starter(d) == "customer" }
+      by_account = dms.count { |d| starter(d) == "account" }
+      ["【私訊】#{dms.size} 人（客人主動 #{by_customer}・帳號先傳 #{by_account}・對到會員 #{dms.count { |d| d[:member] }}）",
        *lines,
        "私訊後已下單 #{buyers.size} 人・$#{n(buyers.sum { |d| d[:revenue].to_i })}"].join("\n")
+    end
+
+    # 誰先傳：Muse 的 started_by（customer／account），沒填＝不知道
+    def starter(d) = (d[:record].payload.is_a?(Hash) ? d[:record].payload["started_by"] : nil).to_s
+
+    def starter_label(payload)
+      case payload["started_by"].to_s
+      when "customer" then "客人主動"
+      when "account" then "帳號先傳"
+      end
     end
 
     # 卡別・已付款幾單・累積消費（已付款訂單，每單取 MAX(total_amount)，分身帳號合併）
