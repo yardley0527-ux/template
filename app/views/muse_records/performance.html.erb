@@ -186,7 +186,7 @@
   <div class="d-flex justify-content-end mb-2">
     <button type="button" class="btn btn-sm btn-outline-primary" onclick="navigator.clipboard.writeText(document.getElementById('daily-report-text').innerText).then(()=>{this.textContent='已複製';setTimeout(()=>this.textContent='複製',1500)})">複製</button>
   </div>
-  <div id="daily-report-text" style="white-space:pre-wrap;font-size:17px;line-height:1.7;background:#f0fdf4;border-radius:10px;padding:14px 16px"><%= @daily_report %></div>
+  <div id="daily-report-text" style="white-space:pre-wrap;font-size:17px;line-height:1.7;background:#f0fdf4;border-radius:10px;padding:14px 16px"><%= safe_join(@daily_report.to_s.split(%r{(https?://\S+)}).map { |part| part.match?(%r{\Ahttps?://}) ? link_to(part, part, target: "_blank", rel: "noopener") : part }) %></div>
 </div></div>
 <% end %>
 

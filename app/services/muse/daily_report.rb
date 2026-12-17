@@ -41,6 +41,8 @@ module Muse
       vals.empty? ? nil : vals.sum
     end
 
+    def ig_url(handle) = "https://www.instagram.com/#{handle.to_s.delete_prefix('@').strip}/"
+
     def field(key) = daily.key?(key) ? daily[key] : :missing
 
     def header
@@ -70,7 +72,7 @@ module Muse
       top = contents.select { |c| c[:metrics]&.dig("reach") }.max_by { |c| c[:metrics]["reach"] }
       return nil unless top
 
-      "【觸及最高】#{top[:kind]}「#{top[:title].to_s.truncate(24)}」觸及 #{n(top[:metrics]['reach'])}"
+      ["【觸及最高】#{top[:kind]}「#{top[:title].to_s.truncate(24)}」觸及 #{n(top[:metrics]['reach'])}", top[:permalink]].compact.join("\n")
     end
 
     # 每位私訊客人一行：@帳號｜類型｜會員／非會員｜已下單金額或客人最後發話
@@ -83,7 +85,7 @@ module Muse
         handle = d[:handle] || d[:raw_handle]
         parts = ["@#{handle.to_s.delete_prefix('@')}", d[:intent].presence, d[:member] ? "會員" : "非會員"]
         parts << (d[:orders].any? ? "已下單 $#{n(d[:revenue].to_i)}" : (waiting ? "客人最後發話" : nil))
-        "・#{parts.compact.join('｜')}"
+        "・#{parts.compact.join('｜')}\n#{ig_url(handle)}"
       end
       ["【私訊】新私訊 #{dms.size} 人（對到會員 #{dms.count { |d| d[:member] }}）",
        *lines,
@@ -95,7 +97,7 @@ module Muse
       body = case v
              when :missing then MISSING
              when nil then "IG 沒給完整清單"
-             when Array then v.empty? ? "沒有新追蹤" : v.map { |h| "@#{h.to_s.delete_prefix('@')}" }.join("、")
+             when Array then v.empty? ? "沒有新追蹤" : "\n" + v.map { |h| "・@#{h.to_s.delete_prefix('@')}\n#{ig_url(h)}" }.join("\n")
              else v.to_s
              end
       "【新粉絲】#{body}"
