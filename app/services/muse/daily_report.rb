@@ -19,7 +19,7 @@ module Muse
 
     def sections
       [header, account_block, output_block, top_block, dm_block, new_followers_block,
-       comments_block, topics_block, missing_block].compact
+       comments_block, topics_block, missing_block, links_block].compact
     end
 
     private
@@ -151,6 +151,11 @@ module Muse
       v = field("topic_suggestions")
       body = v == :missing ? MISSING : v.is_a?(Array) ? v.each_with_index.map { |t, i| "#{i + 1}. #{t}" }.join("\n") : (v.presence || "–")
       "【今日主題建議】\n#{body}"
+    end
+
+    def links_block
+      base = "https://st-crm-v2.onrender.com/muse_records"
+      ["👉 完整成效", "#{base}/performance?account_id=#{@account.id}", "👉 私訊管理", "#{base}/ig?account_id=#{@account.id}"].join("\n")
     end
 
     def missing_block
