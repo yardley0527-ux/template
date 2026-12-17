@@ -171,6 +171,25 @@
 
 <% end %>
 
+<% if @tab == "report" %>
+<h5 class="mb-2">LINE 日報（預覽）</h5>
+<p class="muted mb-2">用 Muse 每天 08:30 送進來的數據整理前一天的報告，之後會推到 LINE 群組；現在先在這裡看內容。「–」＝IG 沒給數字；「還沒收到」＝Muse 還沒送這個欄位。</p>
+<div class="mb-3 d-flex flex-wrap align-items-center" style="font-size:16px">
+  <span class="mr-2 fw-bold">日期</span>
+  <% wdn = %w[日 一 二 三 四 五 六] %>
+  <% @report_days.each do |d| %>
+    <%= link_to "#{d.month}/#{d.day}（#{wdn[d.wday]}）", performance_muse_records_path(base.merge(day: d.iso8601)),
+          class: "btn btn-sm mr-1 mb-1 #{@report_day == d ? 'btn-primary' : 'btn-outline-primary'}" %>
+  <% end %>
+</div>
+<div class="card border-0 shadow-sm mb-4" style="max-width:560px"><div class="card-body">
+  <div class="d-flex justify-content-end mb-2">
+    <button type="button" class="btn btn-sm btn-outline-primary" onclick="navigator.clipboard.writeText(document.getElementById('daily-report-text').innerText).then(()=>{this.textContent='已複製';setTimeout(()=>this.textContent='複製',1500)})">複製</button>
+  </div>
+  <div id="daily-report-text" style="white-space:pre-wrap;font-size:17px;line-height:1.7;background:#f0fdf4;border-radius:10px;padding:14px 16px"><%= @daily_report %></div>
+</div></div>
+<% end %>
+
 <% if @tab == "dms" %>
 <div class="d-flex align-items-center justify-content-between flex-wrap mb-2">
   <h5 class="mb-0">誰因為貼文來私訊</h5>

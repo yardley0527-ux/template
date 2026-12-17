@@ -1,0 +1,114 @@
+# frozen_string_literal: true
+
+module Muse
+  # Muse IG 日報（要推到 LINE 的文字）：用 Muse 08:30 送進 CRM 的數據整理前一天的成效，
+  # 再接上 Chloe 報告想看的欄位（IG帳號每日數據裡的 followers_net_change、new_followers、
+  # story_link_clicks、comments_digest、topic_suggestions）。
+  # 數字 null＝IG 沒給，顯示「–」；欄位整個沒傳＝Muse 還沒送，顯示「還沒收到」。
+  class DailyReport
+    WD = %w[日 一 二 三 四 五 六].freeze
+    MISSING = "還沒收到"
+
+    def initialize(account, day)
+      @account = account
+      @day = day
+      @perf = IgPerformance.new(account, from: day, to: day)
+    end
+
+    def text = sections.join("\n\n")
+
+    def sections
+      [header, account_block, output_block, top_block, dm_block, new_followers_block,
+       comments_block, topics_block, missing_block].compact
+    end
+
+    private
+
+    def daily
+      @daily ||= @perf.account_days.find { |x| x[:date] == @day }&.dig(:data) || {}
+    end
+
+    def contents = @contents ||= @perf.contents
+    def posts = contents.select { |c| c[:kind] == "貼文" }
+    def stories = contents.select { |c| c[:kind] == "限動" }
+
+    def n(v) = v.nil? ? "–" : v.is_a?(Numeric) ? v.to_i.to_s.reverse.scan(/\d{1,3}/).join(",").reverse.then { |s| v.negative? ? "-#{s}" : s } : v.to_s
+
+    def signed(v) = v.nil? ? "–" : (v.to_i.positive? ? "+#{v.to_i}" : v.to_i.to_s)
+
+    def sum(list, key)
+      vals = list.map { |c| c[:metrics]&.dig(key) }.compact
+      vals.empty? ? nil : vals.sum
+    end
+
+    def field(key) = daily.key?(key) ? daily[key] : :missing
+
+    def header
+      name = [@account.product_name, @account.muse_name].compact_blank.join("・")
+      "📊 #{name} IG 日報｜#{@day.month}/#{@day.day}（#{WD[@day.wday]}）"
+    end
+
+    def account_block
+      return "【帳號】#{MISSING} Muse 這天的帳號數據還沒送" if daily.empty?
+
+      net = field("followers_net_change")
+      net_text = net == :missing ? "淨增減 #{MISSING}" : "淨增減 #{signed(net)}"
+      ["【帳號】",
+       "追蹤 #{n(daily['followers'])}（#{net_text}）",
+       "觸及 #{n(daily['account_reach'] || daily['reach'])}・觀看 #{n(daily['views'])}・主頁瀏覽 #{n(daily['profile_visits'])}"].join("\n")
+    end
+
+    def output_block
+      clicks = field("story_link_clicks")
+      clicks = sum(stories, "link_clicks") if clicks == :missing
+      ["【產出】貼文 #{posts.size} 則・限動 #{stories.size} 則",
+       "限動回覆 #{n(sum(stories, 'story_replies'))}・限動連結點擊 #{n(clicks)}",
+       "貼文留言 #{n(sum(posts, 'comments'))}・收藏 #{n(sum(posts, 'saves'))}"].join("\n")
+    end
+
+    def top_block
+      top = contents.select { |c| c[:metrics]&.dig("reach") }.max_by { |c| c[:metrics]["reach"] }
+      return nil unless top
+
+      "【觸及最高】#{top[:kind]}「#{top[:title].to_s.truncate(24)}」觸及 #{n(top[:metrics]['reach'])}"
+    end
+
+    def dm_block
+      dms = @perf.dms
+      waiting = dms.count do |d|
+        p = d[:record].payload.is_a?(Hash) ? d[:record].payload : {}
+        p["last_message_from"].to_s.match?(/customer|客人/) || d[:status].to_s.match?(/待回覆|未回覆/)
+      end
+      buyers = dms.select { |d| d[:orders].any? }
+      ["【私訊】新私訊 #{dms.size} 人（對到會員 #{dms.count { |d| d[:member] }}）・客人最後發話 #{waiting}",
+       "私訊後已下單 #{buyers.size} 人・$#{n(buyers.sum { |d| d[:revenue].to_i })}"].join("\n")
+    end
+
+    def new_followers_block
+      v = field("new_followers")
+      body = case v
+             when :missing then MISSING
+             when nil then "IG 沒給完整清單"
+             when Array then v.empty? ? "沒有新追蹤" : v.map { |h| "@#{h.to_s.delete_prefix('@')}" }.join("、")
+             else v.to_s
+             end
+      "【新粉絲】#{body}"
+    end
+
+    def comments_block
+      v = field("comments_digest")
+      "【留言重點】\n#{v == :missing ? MISSING : (v.presence || '無新留言')}"
+    end
+
+    def topics_block
+      v = field("topic_suggestions")
+      body = v == :missing ? MISSING : v.is_a?(Array) ? v.each_with_index.map { |t, i| "#{i + 1}. #{t}" }.join("\n") : (v.presence || "–")
+      "【今日主題建議】\n#{body}"
+    end
+
+    def missing_block
+      miss = contents.count { |c| c[:metrics_status] == :overdue }
+      miss.positive? ? "【待補】該回填沒回填 #{miss} 則" : nil
+    end
+  end
+end

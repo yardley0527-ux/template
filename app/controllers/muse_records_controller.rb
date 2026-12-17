@@ -67,7 +67,7 @@ class MuseRecordsController < ApplicationController
 
   # IG 成效：產量、每則觸及、貼文帶來的私訊與私訊後訂單、帳號追蹤數（Muse::IgPerformance）
   RANGES = { "7" => 7, "30" => 30, "90" => 90 }.freeze
-  PERF_TABS = [["overview", "每日總覽"], ["posts", "貼文／Reels"], ["stories", "限時動態"], ["dms", "私訊與訂單"]].freeze
+  PERF_TABS = [["overview", "每日總覽"], ["posts", "貼文／Reels"], ["stories", "限時動態"], ["dms", "私訊與訂單"], ["report", "LINE 日報"]].freeze
 
   def performance
     @accounts = MuseAccount.all
@@ -97,6 +97,12 @@ class MuseRecordsController < ApplicationController
     @content_pages = [(contents.size / PER_PAGE.to_f).ceil, 1].max
     @content_page = params[:page].to_i.clamp(1, @content_pages)
     @contents = contents.slice((@content_page - 1) * PER_PAGE, PER_PAGE) || []
+
+    # LINE 日報：預設昨天（Muse 08:30 送前一天的數據）
+    @report_days = (0..6).map { |i| today - i }
+    @report_day = (Date.parse(params[:day].to_s) rescue nil)
+    @report_day = today - 1 unless @report_day && @report_days.include?(@report_day)
+    @daily_report = Muse::DailyReport.new(@account, @report_day).text if @tab == "report"
 
     dms = @perf.dms
     @dm_filter = params[:dm].presence
