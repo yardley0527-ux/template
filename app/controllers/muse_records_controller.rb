@@ -49,8 +49,8 @@ class MuseRecordsController < ApplicationController
     rows = rows.reject { |row| row[:member] } if params[:member] == "no"
     rows = rows.select { |row| @state == "bought" ? row[:bought_after] : row[:state] == @state } if @state
 
-    order = { "todo" => 0, "due" => 1, "scheduled" => 2, "replied" => 3 }
-    rows.sort_by! { |row| [order.fetch(row[:state], 9), row[:f][:follow_up_on] || Date.new(9999), -(row[:f][:last_message_on] || Date.new(1900)).jd] }
+    # 最新訊息在最上面（同一天再看 Muse 送進來的時間）
+    rows.sort_by! { |row| [-(row[:f][:last_message_on] || Date.new(1900)).jd, -row[:record].received_at.to_f] }
     @filtered = rows.size
     @pages = [(@filtered / PER_PAGE.to_f).ceil, 1].max
     @page = params[:page].to_i.clamp(1, @pages)

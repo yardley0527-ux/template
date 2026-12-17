@@ -12,7 +12,7 @@
 <div class="d-flex align-items-start justify-content-between flex-wrap mb-3">
   <div>
     <h4 class="fw-bold mb-1">Muse IG 私訊管理</h4>
-    <p class="muted mb-0">Muse 送進來的私訊客人（同一個 IG 只留最新一筆），自動對 CRM 會員，看最後訊息之後有沒有下單。排序：待處理 → 今天要關心 → 已排關心 → 已回覆。</p>
+    <p class="muted mb-0">Muse 送進來的私訊客人（同一個 IG 只留最新一筆），自動對 CRM 會員，看最後訊息之後有沒有下單。依最後訊息排序，最新的在最上面；要只看某個狀態用下面的按鈕篩選。</p>
   </div>
   <div>
     <%= link_to "IG 成效", performance_muse_records_path(account_id: @account&.id), class: "btn btn-sm btn-success" %>
