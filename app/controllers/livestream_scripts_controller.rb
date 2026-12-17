@@ -10,6 +10,8 @@ class LivestreamScriptsController < ApplicationController
     @templates = data.fetch("templates", [])
     @history   = data.fetch("history", [])
     @tab       = TABS.map(&:first).include?(params[:tab]) ? params[:tab] : "templates"
+    @styles    = data.fetch("styles", [{ "key" => "original", "name" => "原版" }])
+    @style     = @styles.map { |s| s["key"] }.include?(params[:style]) ? params[:style] : "original"
     @section   = @sections.map { |s| s["key"] }.include?(params[:section]) ? params[:section] : nil
     @history   = @history.select { |h| h[@section].present? } if @section && @tab == "history"
   end

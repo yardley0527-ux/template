@@ -16,10 +16,19 @@
   <% end %>
 </ul>
 
+<% if @tab == "templates" %>
+<div class="mb-2 ls-big">
+  <span class="mr-2"><b>風格</b></span>
+  <% @styles.each do |st| %>
+    <%= link_to st["name"], livestream_scripts_path(tab: @tab, section: @section, style: st["key"]), class: "btn btn-sm mr-1 #{@style == st['key'] ? 'btn-primary' : 'btn-outline-primary'}" %>
+  <% end %>
+</div>
+<% end %>
+
 <div class="mb-3">
-  <%= link_to "全部", livestream_scripts_path(tab: @tab), class: "btn btn-sm mr-1 #{@section ? 'btn-outline-secondary' : 'btn-secondary'}" %>
+  <%= link_to "全部", livestream_scripts_path(tab: @tab, style: @style), class: "btn btn-sm mr-1 #{@section ? 'btn-outline-secondary' : 'btn-secondary'}" %>
   <% @sections.each do |s| %>
-    <%= link_to s["name"], livestream_scripts_path(tab: @tab, section: s["key"]), class: "btn btn-sm mr-1 #{@section == s['key'] ? 'btn-secondary' : 'btn-outline-secondary'}" %>
+    <%= link_to s["name"], livestream_scripts_path(tab: @tab, section: s["key"], style: @style), class: "btn btn-sm mr-1 #{@section == s['key'] ? 'btn-secondary' : 'btn-outline-secondary'}" %>
   <% end %>
 </div>
 
@@ -44,6 +53,7 @@
     <% items = @templates.each_with_index.select { |t, _| t["section"] == sec["key"] } %>
     <h3 class="mt-4 mb-2 ls-h"><%= sec["name"] %> <span class="text-muted small">（<%= items.size %> 個）</span></h3>
     <% items.each do |t, i| %>
+      <% text = @style == "original" ? t["template"] : (t.dig("variants", @style).presence || t["template"]) %>
       <div class="panel mb-3"><div class="panel-content ls-big">
         <div class="mb-2"><b><%= t["title"] %></b><span class="text-muted ml-3 ls-small"><i class="fal fa-clock mr-1"></i><%= t["when"] %></span></div>
         <div class="row">
@@ -51,16 +61,16 @@
             <div class="ls-small text-muted mb-1 d-flex align-items-center">
               模板（可直接改）
               <button type="button" class="btn btn-xs btn-primary ml-2 js-ls-copy" data-target="ls-t-<%= i %>">複製</button>
-              <% if t["template"].include?("【客人名字】") %>
+              <% if text.include?("【客人名字】") %>
                 <button type="button" class="btn btn-xs btn-outline-primary ml-1 js-ls-name" data-target="ls-t-<%= i %>">帶入名字並複製</button>
               <% end %>
               <button type="button" class="btn btn-xs btn-outline-secondary ml-1 js-ls-reset" data-target="ls-t-<%= i %>">還原</button>
             </div>
-            <textarea id="ls-t-<%= i %>" class="form-control ls-text js-ls-edit" data-key="ls-tpl-<%= i %>" data-original="<%= t["template"] %>" rows="<%= [t["template"].lines.size + 1, 4].max %>"><%= t["template"] %></textarea>
+            <textarea id="ls-t-<%= i %>" class="form-control ls-text js-ls-edit" data-key="ls-tpl-<%= @style %>-<%= i %>" data-original="<%= text %>" rows="<%= [text.lines.size + 1, 4].max %>"><%= text %></textarea>
             <div class="ls-preview mt-1" data-for="ls-t-<%= i %>"></div>
           </div>
           <div class="col-lg-6 mb-2">
-            <div class="ls-small text-muted mb-1">範例（年末週年慶）
+            <div class="ls-small text-muted mb-1"><%= @style == "original" ? "範例（年末週年慶）" : "價格參考（原版範例，年末週年慶）" %>
               <button type="button" class="btn btn-xs btn-outline-success ml-2 js-ls-copy" data-target="ls-e-<%= i %>">複製</button>
             </div>
             <pre id="ls-e-<%= i %>" class="ls-text ls-example"><%= t["example"] %></pre>
