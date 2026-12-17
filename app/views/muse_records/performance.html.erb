@@ -89,6 +89,17 @@
 <% if @tab == "posts" || @tab == "stories" %>
 <h5 class="mb-2"><%= @tab == "stories" ? "每一則限時動態" : "每一則貼文／Reels" %></h5>
 <p class="muted mb-2">數據用最新一次回填（7 天優先，其次 24 小時）。「IG 未提供」＝ Muse 有回填，但 IG 因觀看太少把數字隱藏。</p>
+<% if @day_counts.any? %>
+<div class="mb-3 d-flex flex-wrap align-items-center" style="font-size:16px">
+  <span class="mr-2 fw-bold">日期</span>
+  <% wdn = %w[日 一 二 三 四 五 六] %>
+  <% @day_counts.each do |d, n| %>
+    <%= link_to "#{d.month}/#{d.day}（#{wdn[d.wday]}）#{n} 則", performance_muse_records_path(base.merge(day: d.iso8601)),
+          class: "btn btn-sm mr-1 mb-1 #{@day == d ? 'btn-primary' : 'btn-outline-primary'}" %>
+  <% end %>
+  <%= link_to "全部日期", performance_muse_records_path(base.merge(day: "all")), class: "btn btn-sm mr-1 mb-1 #{@day == 'all' ? 'btn-secondary' : 'btn-outline-secondary'}" %>
+</div>
+<% end %>
 <div class="card border-0 shadow-sm mb-4"><div class="card-body p-0"><div class="table-responsive">
 <table class="table table-hover mb-0 align-top">
   <thead class="bg-light"><tr>
@@ -153,7 +164,7 @@
 <% if @content_pages > 1 %>
   <nav class="mb-4"><ul class="pagination flex-wrap">
     <% (1..@content_pages).each do |pg| %>
-      <li class="page-item <%= 'active' if pg == @content_page %>"><%= link_to pg, performance_muse_records_path(base.merge(page: pg)), class: "page-link" %></li>
+      <li class="page-item <%= 'active' if pg == @content_page %>"><%= link_to pg, performance_muse_records_path(base.merge(page: pg, day: (@day == "all" ? "all" : @day.to_s))), class: "page-link" %></li>
     <% end %>
   </ul></nav>
 <% end %>

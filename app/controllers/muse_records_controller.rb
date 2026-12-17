@@ -79,6 +79,13 @@ class MuseRecordsController < ApplicationController
     all_contents = @perf.contents
     @tab_counts = { "posts" => all_contents.count { |c| c[:kind] == "貼文" }, "stories" => all_contents.count { |c| c[:kind] == "限動" }, "dms" => @perf.dms.size }
     contents = all_contents.select { |c| c[:kind] == (@tab == "stories" ? "限動" : "貼文") }
+    # 貼文／限動預設只看最新一天，上方日期按鈕可切換；day=all 看全部
+    @day_counts = contents.group_by { |c| c[:date] }.transform_values(&:size).sort_by { |d, _| d }.reverse.to_h
+    @day = if params[:day] == "all" then "all"
+           elsif (d = (Date.parse(params[:day].to_s) rescue nil)) && @day_counts.key?(d) then d
+           else @day_counts.keys.first || "all"
+           end
+    contents = contents.select { |c| c[:date] == @day } unless @day == "all"
     @content_pages = [(contents.size / PER_PAGE.to_f).ceil, 1].max
     @content_page = params[:page].to_i.clamp(1, @content_pages)
     @contents = contents.slice((@content_page - 1) * PER_PAGE, PER_PAGE) || []
