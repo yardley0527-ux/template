@@ -8,6 +8,7 @@ module Muse
   class DailyReport
     WD = %w[日 一 二 三 四 五 六].freeze
     MISSING = "還沒收到"
+    TZ = "Asia/Taipei"
 
     def initialize(account, day)
       @account = account
@@ -75,12 +76,12 @@ module Muse
       ["【觸及最高】#{top[:kind]}「#{top[:title].to_s.truncate(24)}」觸及 #{n(top[:metrics]['reach'])}", top[:permalink]].compact.join("\n")
     end
 
-    # 每位私訊客人一行：@帳號｜類型｜會員／非會員｜已下單金額或客人最後發話
+    # 每位私訊客人一個區塊：帳號（誰先傳・類型・回覆狀態）／卡別・單數・累積／最近購買／IG 連結
     def dm_block
       # 客人主動私訊排前面
       dms = @perf.dms.sort_by.with_index { |d, i| [starter(d) == "customer" ? 0 : 1, i] }
       buyers = dms.select { |d| d[:orders].any? }
-      lines = dms.map do |d|
+      blocks = dms.map do |d|
         p = d[:record].payload.is_a?(Hash) ? d[:record].payload : {}
         # 回覆狀態：先看 Muse 標的 status（已回覆／待回覆），沒標才看最後一句是誰講的
         status = d[:status].to_s
@@ -88,17 +89,16 @@ module Muse
                   elsif status.include?("已回覆") then true
                   else !p["last_message_from"].to_s.match?(/customer|客人/)
                   end
-        handle = d[:handle] || d[:raw_handle]
-        parts = ["@#{handle.to_s.delete_prefix('@')}", starter_label(p), d[:intent].presence, member_info(d[:member])]
-        parts << (replied ? "已回覆" : "⚠️未回覆")
-        parts << "已下單 $#{n(d[:revenue].to_i)}" if d[:orders].any?
-        "・#{parts.compact.join('｜')}\n#{ig_url(handle)}"
+        handle = (d[:handle] || d[:raw_handle]).to_s.delete_prefix("@")
+        tags = [starter_label(p), d[:intent].presence, replied ? "已回覆" : "⚠️未回覆"]
+        tags << "私訊後已下單 $#{n(d[:revenue].to_i)}" if d[:orders].any?
+        ["・@#{handle}（#{tags.compact.join('・')}）", *member_lines(d[:member]), ig_url(handle)].join("\n")
       end
       by_customer = dms.count { |d| starter(d) == "customer" }
       by_account = dms.count { |d| starter(d) == "account" }
       ["【私訊】#{dms.size} 人（客人主動 #{by_customer}・帳號先傳 #{by_account}・對到會員 #{dms.count { |d| d[:member] }}）",
-       *lines,
-       "私訊後已下單 #{buyers.size} 人・$#{n(buyers.sum { |d| d[:revenue].to_i })}"].join("\n")
+       *blocks,
+       "私訊後已下單 #{buyers.size} 人・$#{n(buyers.sum { |d| d[:revenue].to_i })}"].join("\n\n")
     end
 
     # 誰先傳：Muse 的 started_by（customer／account），沒填＝不知道
@@ -111,23 +111,35 @@ module Muse
       end
     end
 
-    # 卡別・已付款幾單・累積消費（已付款訂單，每單取 MAX(total_amount)，分身帳號合併）
-    def member_info(member)
-      return "非會員" unless member
+    RECENT_ORDERS = 3
 
-      ids = member[:customer_ids].to_a
-      orders = ids.flat_map { |id| order_totals[id] || [] }.uniq(&:first)
-      "#{member[:level]}・#{orders.size} 單・累積 $#{n(orders.sum(&:last))}"
+    # 卡別・已付款幾單・累積消費＋最近 3 筆購買（已付款訂單，每單取 MAX(total_amount)，分身帳號合併）
+    def member_lines(member)
+      return ["  非會員（CRM 查不到這個 IG）"] unless member
+
+      orders = member[:customer_ids].to_a.flat_map { |id| order_rows[id] || [] }.uniq { |o| o[:number] }.sort_by { |o| o[:date] }.reverse
+      lines = ["  卡別：#{member[:level]}｜#{orders.size} 單・累積 $#{n(orders.sum { |o| o[:amount] })}"]
+      orders.first(RECENT_ORDERS).each do |o|
+        date = o[:date].year == @day.year ? "#{o[:date].month}/#{o[:date].day}" : o[:date].strftime("%Y/%-m/%-d")
+        lines << "  #{date} #{o[:products]} $#{n(o[:amount])}"
+      end
+      lines << "  …還有 #{orders.size - RECENT_ORDERS} 單" if orders.size > RECENT_ORDERS
+      lines
     end
 
-    def order_totals
-      @order_totals ||= begin
+    def order_rows
+      @order_rows ||= begin
         ids = @perf.dms.flat_map { |d| d[:member]&.dig(:customer_ids).to_a }.uniq
-        ids.empty? ? {} : ShoplineOrder.where(shopline_customer_id: ids, payment_status: IgPerformance::PAID)
-                                       .where.not(order_number: [nil, ""])
-                                       .group(:shopline_customer_id, :order_number)
-                                       .pluck(:shopline_customer_id, :order_number, Arel.sql("MAX(total_amount)"))
-                                       .group_by(&:first).transform_values { |rs| rs.map { |_, num, amt| [num, amt.to_f] } }
+        rows = ids.empty? ? [] : ShoplineOrder.where(shopline_customer_id: ids, payment_status: IgPerformance::PAID)
+                                              .where.not(order_number: [nil, ""])
+                                              .group(:shopline_customer_id, :order_number)
+                                              .pluck(:shopline_customer_id, :order_number, Arel.sql("MIN(order_date)"), Arel.sql("MAX(total_amount)"),
+                                                     Arel.sql("string_agg(product_name || CASE WHEN quantity > 1 THEN '×' || quantity ELSE '' END, '、' ORDER BY id)"))
+        rows.group_by(&:first).transform_values do |rs|
+          rs.map do |_, num, date, amt, products|
+            { number: num, date: date.in_time_zone(TZ).to_date, amount: amt.to_f, products: products.to_s.truncate(40) }
+          end
+        end
       end
     end
 
