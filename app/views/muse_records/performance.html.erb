@@ -186,6 +186,15 @@
   <div class="d-flex justify-content-end mb-2">
     <button type="button" class="btn btn-sm btn-outline-primary" onclick="navigator.clipboard.writeText(document.getElementById('daily-report-text').innerText).then(()=>{this.textContent='已複製';setTimeout(()=>this.textContent='複製',1500)})">複製</button>
   </div>
+  <% if @line_groups.present? %>
+    <%= form_with url: send_report_muse_records_path, method: :post, local: true, class: "d-flex align-items-center flex-wrap mb-3" do %>
+      <%= hidden_field_tag :account_id, @account.id %>
+      <%= hidden_field_tag :day, @report_day.iso8601 %>
+      <span class="mr-2 fw-bold">發到 LINE</span>
+      <%= select_tag :group_id, options_from_collection_for_select(@line_groups, :id, :name, @line_groups.find { |g| g.name.to_s.start_with?("個人") }&.id), class: "form-control form-control-sm mr-2", style: "max-width:240px" %>
+      <%= submit_tag "發這份報告", class: "btn btn-sm btn-success", data: { disable_with: "發送中…" } %>
+    <% end %>
+  <% end %>
   <div id="daily-report-text" style="white-space:pre-wrap;font-size:17px;line-height:1.7;background:#f0fdf4;border-radius:10px;padding:14px 16px"><%= safe_join(@daily_report.to_s.split(%r{(https?://\S+)}).map { |part| part.match?(%r{\Ahttps?://}) ? link_to(part, part, target: "_blank", rel: "noopener") : part }) %></div>
 </div></div>
 <% end %>

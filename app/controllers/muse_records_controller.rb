@@ -103,6 +103,7 @@ class MuseRecordsController < ApplicationController
     @report_day = (Date.parse(params[:day].to_s) rescue nil)
     @report_day = today - 1 unless @report_day && @report_days.include?(@report_day)
     @daily_report = Muse::DailyReport.new(@account, @report_day).text if @tab == "report"
+    @line_groups = LineBotGroup.active.order(:id) if @tab == "report"
 
     dms = @perf.dms
     @dm_filter = params[:dm].presence
@@ -112,6 +113,23 @@ class MuseRecordsController < ApplicationController
     @dm_pages = [(dms.size / PER_PAGE.to_f).ceil, 1].max
     @dm_page = params[:dm_page].to_i.clamp(1, @dm_pages)
     @dms = dms.slice((@dm_page - 1) * PER_PAGE, PER_PAGE) || []
+  end
+
+  # LINE 日報手動發送：選一個 LINE 群組／個人聊天室發一份（測試用，不記已發送）
+  def send_report
+    account = MuseAccount.find(params[:account_id])
+    day = Date.parse(params[:day].to_s)
+    group = LineBotGroup.active.find(params[:group_id])
+    back = performance_muse_records_path(account_id: account.id, tab: "report", day: day.iso8601)
+    return redirect_to(back, alert: "LINE 小幫手還沒設定") unless LineBot::Client.configured?
+
+    texts = LineBot::Client.pack(Muse::DailyReport.new(account, day).sections)
+    LineBot::Client.new.push_texts(group.group_id, texts)
+    redirect_to back, notice: "已發到「#{group.name}」（#{texts.size} 則）"
+  rescue Date::Error, ActiveRecord::RecordNotFound
+    redirect_to performance_muse_records_path(tab: "report"), alert: "日期或群組不對"
+  rescue LineBot::Client::Error => e
+    redirect_to back, alert: "LINE 發送失敗：#{e.message.truncate(120)}"
   end
 
   def destroy
