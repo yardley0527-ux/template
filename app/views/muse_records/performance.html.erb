@@ -25,6 +25,7 @@
     <p class="muted mb-2">Muse 送進來的 IG 工作數據：每天發了什麼、每則觸及、誰因為貼文來私訊、私訊後有沒有下單。私訊後訂單每天匯入訂單後自動更新，不設天數。</p>
   </div>
   <div class="text-end">
+    <%= link_to "私訊管理", ig_muse_records_path(account_id: @account.id), class: "btn btn-sm btn-primary" %>
     <%= link_to "Muse 資料（原始）", muse_records_path(account_id: @account.id), class: "btn btn-sm btn-outline-secondary" %>
   </div>
 </div>

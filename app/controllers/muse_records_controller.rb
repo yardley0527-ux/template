@@ -13,26 +13,44 @@ class MuseRecordsController < ApplicationController
     @records = scope.offset((@page - 1) * PER_PAGE).limit(PER_PAGE)
   end
 
-  # IG 名單整理：Muse 送來的 IG 帳號，拆出欄位並對到 CRM 會員
+  # IG 私訊管理：Muse 送來的 IG 名單（IG會員）＋私訊（IG私訊），同一個 IG 只留最新一筆，對 CRM 會員、看最後訊息後有沒有下單
+  STATUS_TABS = [["todo", "待處理"], ["due", "今天要關心"], ["scheduled", "已排關心"], ["replied", "已回覆"], ["bought", "訊息後已下單"]].freeze
+
   def ig
     @accounts = MuseAccount.all
     @account = @accounts.find { |a| a.id == params[:account_id].to_i } if params[:account_id].present?
     scope = MuseRecord.ig_list.includes(:muse_account)
     scope = scope.where(muse_account_id: @account.id) if @account
+    today = Time.current.in_time_zone("Asia/Taipei").to_date
+
     rows = scope.to_a.map { |r| { record: r, f: r.ig_fields } }
+    rows = rows.group_by { |row| [row[:record].muse_account_id, row[:f][:handle] || "record-#{row[:record].id}"] }.map do |_, list|
+      latest = list.max_by { |row| [row[:f][:last_message_on] || Date.new(1900), row[:record].received_at] }
+      latest.merge(conversations: list.size)
+    end
 
     matches = Muse::IgMemberMatcher.call(rows.map { |row| row[:f][:handle] })
-    rows.each { |row| row[:member] = matches[row[:f][:handle]] }
+    rows.each do |row|
+      f = row[:f]
+      m = row[:member] = matches[f[:handle]]
+      row[:bought_after] = m && m[:last_order_on] && f[:last_message_on] && m[:last_order_on] >= f[:last_message_on]
+      row[:state] = dm_state(f, row[:bought_after], today)
+    end
 
     @type_counts = rows.group_by { |row| row[:f][:inquiry_type] || "未分類" }.transform_values(&:size)
+    @state_counts = rows.group_by { |row| row[:state] }.transform_values(&:size)
+    @state_counts["bought"] = rows.count { |row| row[:bought_after] }
     @total = rows.size
     @matched_count = rows.count { |row| row[:member] }
     @type = params[:type].presence
+    @state = params[:state].presence
     rows = rows.select { |row| (row[:f][:inquiry_type] || "未分類") == @type } if @type
     rows = rows.select { |row| row[:member] } if params[:member] == "yes"
     rows = rows.reject { |row| row[:member] } if params[:member] == "no"
+    rows = rows.select { |row| @state == "bought" ? row[:bought_after] : row[:state] == @state } if @state
 
-    rows.sort_by! { |row| [row[:f][:follow_up_on] || Date.new(9999), -(row[:f][:last_message_on] || Date.new(1900)).jd] }
+    order = { "todo" => 0, "due" => 1, "scheduled" => 2, "replied" => 3 }
+    rows.sort_by! { |row| [order.fetch(row[:state], 9), row[:f][:follow_up_on] || Date.new(9999), -(row[:f][:last_message_on] || Date.new(1900)).jd] }
     @filtered = rows.size
     @pages = [(@filtered / PER_PAGE.to_f).ceil, 1].max
     @page = params[:page].to_i.clamp(1, @pages)
@@ -75,5 +93,17 @@ class MuseRecordsController < ApplicationController
     record = MuseRecord.find(params[:id])
     record.destroy
     redirect_to muse_records_path(account_id: params[:account_id], page: params[:page]), notice: "已刪除一筆"
+  end
+
+  private
+
+  # 待處理：客人最後講話、或 Muse 標待回覆／未回覆；今天要關心：關心日到了；已排關心：關心日在之後；其他＝已回覆
+  def dm_state(f, bought_after, today)
+    status = f[:status].to_s
+    return "todo" if f[:last_from] == "客人" || status.match?(/待回覆|未回覆/)
+    return "due" if f[:follow_up_on] && f[:follow_up_on] <= today && !bought_after
+    return "scheduled" if f[:follow_up_on] && f[:follow_up_on] > today
+
+    "replied"
   end
 end

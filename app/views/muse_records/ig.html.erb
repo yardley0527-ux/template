@@ -1,55 +1,65 @@
 <%# app/views/muse_records/ig.html.erb %>
-<% content_for :page_title, "Muse IG 名單整理" %>
-<% filter = { account_id: @account&.id, type: @type, member: params[:member].presence } %>
+<% content_for :page_title, "Muse IG 私訊管理" %>
+<% filter = { account_id: @account&.id, type: @type, member: params[:member].presence, state: @state } %>
+<style>
+  .dmm { font-size: 18px; }
+  .dmm table { font-size: 17px; }
+  .dmm .muted { color: #6b7280; font-size: 15px; }
+  .dmm .kpi { font-size: 28px; font-weight: 700; }
+</style>
 
-<div class="d-flex align-items-center justify-content-between mb-3">
+<div class="dmm">
+<div class="d-flex align-items-start justify-content-between flex-wrap mb-3">
   <div>
-    <h4 class="fw-bold mb-0">Muse IG 名單整理</h4>
-    <p class="text-muted mb-0">Muse 送進來的 IG 帳號，自動對 CRM 會員（用會員資料裡的 IG 欄位比對）；依待關心日期、最後訊息排序</p>
+    <h4 class="fw-bold mb-1">Muse IG 私訊管理</h4>
+    <p class="muted mb-0">Muse 送進來的私訊客人（同一個 IG 只留最新一筆），自動對 CRM 會員，看最後訊息之後有沒有下單。排序：待處理 → 今天要關心 → 已排關心 → 已回覆。</p>
   </div>
-  <%= link_to "← 回 Muse 資料", muse_records_path(account_id: @account&.id), class: "btn btn-outline-secondary" %>
+  <div>
+    <%= link_to "IG 成效", performance_muse_records_path(account_id: @account&.id), class: "btn btn-sm btn-success" %>
+    <%= link_to "Muse 資料（原始）", muse_records_path(account_id: @account&.id), class: "btn btn-sm btn-outline-secondary" %>
+  </div>
 </div>
 
 <div class="row mb-3">
-  <div class="col-md-4 mb-2">
-    <div class="card border-0 shadow-sm"><div class="card-body py-3">
-      <div class="text-muted">IG 帳號</div><div class="h3 fw-bold mb-0"><%= @total %></div>
-    </div></div>
-  </div>
-  <div class="col-md-4 mb-2">
-    <div class="card border-0 shadow-sm"><div class="card-body py-3">
-      <div class="text-muted">對到會員</div><div class="h3 fw-bold mb-0 text-success"><%= @matched_count %></div>
-    </div></div>
-  </div>
-  <div class="col-md-4 mb-2">
-    <div class="card border-0 shadow-sm"><div class="card-body py-3">
-      <div class="text-muted">找不到會員</div><div class="h3 fw-bold mb-0 text-danger"><%= @total - @matched_count %></div>
-    </div></div>
-  </div>
+  <% [["私訊客人", @total, ""], ["待處理", @state_counts["todo"].to_i, "text-danger"], ["今天要關心", @state_counts["due"].to_i, "text-warning"],
+      ["對到會員", @matched_count, "text-success"], ["訊息後已下單", @state_counts["bought"].to_i, "text-success"]].each do |label, n, cls| %>
+    <div class="col-6 col-md mb-2">
+      <div class="card border-0 shadow-sm"><div class="card-body py-3">
+        <div class="muted"><%= label %></div><div class="kpi <%= cls %>"><%= n %></div>
+      </div></div>
+    </div>
+  <% end %>
 </div>
 
 <div class="mb-2">
-  <span class="text-muted mr-1">產品帳號：</span>
+  <span class="muted mr-1">產品帳號：</span>
   <%= link_to "全部", ig_muse_records_path(filter.merge(account_id: nil)), class: "btn btn-sm #{@account ? 'btn-outline-secondary' : 'btn-primary'} mb-1" %>
   <% @accounts.each do |a| %>
     <%= link_to a.product_name, ig_muse_records_path(filter.merge(account_id: a.id)), class: "btn btn-sm #{@account&.id == a.id ? 'btn-primary' : 'btn-outline-secondary'} mb-1" %>
   <% end %>
 </div>
 <div class="mb-2">
-  <span class="text-muted mr-1">類型：</span>
+  <span class="muted mr-1">狀態：</span>
+  <%= link_to "全部", ig_muse_records_path(filter.merge(state: nil)), class: "btn btn-sm #{@state ? 'btn-outline-secondary' : 'btn-primary'} mb-1" %>
+  <% MuseRecordsController::STATUS_TABS.each do |key, label| %>
+    <%= link_to "#{label} #{@state_counts[key].to_i}", ig_muse_records_path(filter.merge(state: key)), class: "btn btn-sm #{@state == key ? 'btn-primary' : 'btn-outline-secondary'} mb-1" %>
+  <% end %>
+</div>
+<div class="mb-2">
+  <span class="muted mr-1">類型：</span>
   <%= link_to "全部", ig_muse_records_path(filter.merge(type: nil)), class: "btn btn-sm #{@type ? 'btn-outline-secondary' : 'btn-primary'} mb-1" %>
   <% @type_counts.sort_by { |_, n| -n }.each do |t, n| %>
     <%= link_to "#{t} #{n}", ig_muse_records_path(filter.merge(type: t)), class: "btn btn-sm #{@type == t ? 'btn-primary' : 'btn-outline-secondary'} mb-1" %>
   <% end %>
 </div>
 <div class="mb-3">
-  <span class="text-muted mr-1">會員：</span>
+  <span class="muted mr-1">會員：</span>
   <% [[nil, "全部"], ["yes", "對到會員"], ["no", "找不到會員"]].each do |v, label| %>
     <%= link_to label, ig_muse_records_path(filter.merge(member: v)), class: "btn btn-sm #{params[:member].presence == v ? 'btn-primary' : 'btn-outline-secondary'} mb-1" %>
   <% end %>
 </div>
 
-<p class="text-muted">共 <%= @filtered %> 筆<% if @pages > 1 %>，第 <%= @page %> / <%= @pages %> 頁<% end %></p>
+<p class="muted">共 <%= @filtered %> 人<% if @pages > 1 %>，第 <%= @page %> / <%= @pages %> 頁<% end %></p>
 
 <div class="card border-0 shadow-sm">
   <div class="card-body p-0">
@@ -57,47 +67,59 @@
       <table class="table table-hover mb-0 align-top">
         <thead class="bg-light">
           <tr>
+            <th>狀態</th>
             <th>IG 帳號</th>
             <th>會員</th>
-            <th class="text-right">訂單數</th>
-            <th>最後下單</th>
             <th>類型</th>
             <th>最後訊息</th>
-            <th style="min-width:220px">備註</th>
+            <th style="min-width:260px">問了什麼／備註</th>
             <th>來源</th>
             <th>待關心</th>
+            <th>訊息後下單</th>
           </tr>
         </thead>
         <tbody>
+          <% labels = MuseRecordsController::STATUS_TABS.to_h %>
           <% @rows.each do |row| %>
             <% f = row[:f]; m = row[:member] %>
             <tr>
               <td class="text-nowrap">
+                <% cls = { "todo" => "bg-danger", "due" => "bg-warning text-dark", "scheduled" => "bg-info text-dark", "replied" => "bg-secondary" }[row[:state]] %>
+                <span class="badge <%= cls %>" style="font-size:14px"><%= labels[row[:state]] %></span>
+                <% if f[:status] %><div class="muted"><%= f[:status] %></div><% end %>
+              </td>
+              <td class="text-nowrap">
                 <% if f[:handle] %><%= link_to "@#{f[:handle]}", f[:url], target: "_blank", rel: "noopener" %><% end %>
-                <% unless @account %><div class="small text-muted"><%= row[:record].muse_account.product_name %></div><% end %>
+                <% unless @account %><div class="muted"><%= row[:record].muse_account.product_name %></div><% end %>
+                <% if row[:conversations] > 1 %><div class="muted">共 <%= row[:conversations] %> 段對話</div><% end %>
               </td>
               <td class="text-nowrap">
                 <% if m %>
                   <%= link_to m[:customer].full_name.presence || "（無姓名）", customer_path(m[:customer]) %>
-                  <div class="small text-muted"><%= m[:customer].membership_level %></div>
+                  <div class="muted"><%= m[:customer].membership_level.presence || "一般會員" %>・<%= m[:orders] %> 單</div>
                 <% else %>
                   <span class="text-muted">找不到</span>
                 <% end %>
               </td>
-              <td class="text-right"><%= m ? m[:orders] : "" %></td>
-              <td class="text-nowrap"><%= m&.dig(:last_order_on)&.strftime("%Y/%m/%d") %></td>
-              <td class="text-nowrap"><%= f[:inquiry_type] %></td>
-              <td class="text-nowrap"><%= f[:last_message_on]&.strftime("%Y/%m/%d") %></td>
-              <td><%= f[:note] %></td>
+              <td class="text-nowrap"><%= f[:inquiry_type] %><% if f[:products_asked].any? %><div class="muted"><%= f[:products_asked].join("、") %></div><% end %></td>
               <td class="text-nowrap">
-                <%= f[:source] %>
-                <% if f[:status] %><div class="small text-muted"><%= f[:status] %></div><% end %>
+                <%= f[:last_message_on]&.strftime("%Y/%m/%d") %>
+                <% if f[:last_from] %><div class="muted"><%= f[:last_from] %>最後講話</div><% end %>
               </td>
+              <td><%= f[:note] %></td>
+              <td><%= f[:source] %></td>
               <td class="text-nowrap"><%= f[:follow_up_on]&.strftime("%Y/%m/%d") %></td>
+              <td class="text-nowrap">
+                <% if row[:bought_after] %>
+                  <span class="text-success fw-bold">已下單</span><div class="muted"><%= m[:last_order_on].strftime("%Y/%m/%d") %></div>
+                <% elsif m %>
+                  <span class="text-muted">還沒</span><% if m[:last_order_on] %><div class="muted">上次 <%= m[:last_order_on].strftime("%Y/%m/%d") %></div><% end %>
+                <% end %>
+              </td>
             </tr>
           <% end %>
           <% if @rows.empty? %>
-            <tr><td colspan="9" class="text-center text-muted py-4">沒有 IG 名單資料（Muse 送的資料類型要含「IG」才會出現在這裡）</td></tr>
+            <tr><td colspan="9" class="text-center text-muted py-4">沒有私訊資料</td></tr>
           <% end %>
         </tbody>
       </table>
@@ -114,3 +136,4 @@
     </ul>
   </nav>
 <% end %>
+</div>

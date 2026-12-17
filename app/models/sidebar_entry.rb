@@ -96,6 +96,7 @@ class SidebarEntry
             { href: muse_accounts_path,         title: "Muse 帳號管理",  icon: "fa-user-circle" },
             { href: muse_records_path,          title: "Muse 資料",      icon: "fa-inbox" },
             { href: performance_muse_records_path, title: "Muse IG 成效", icon: "fa-chart-bar" },
+            { href: ig_muse_records_path,       title: "Muse IG 私訊管理", icon: "fa-comments" },
           ]
         },
         {

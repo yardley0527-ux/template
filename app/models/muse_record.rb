@@ -40,22 +40,28 @@ class MuseRecord < ApplicationRecord
   # 「IG帳號 @x <連結> 最後訊息 2026-08-26 類型 詢問購買 備註 ... 來源 @y 未回覆私訊 待2027-01-13關心」
   IG_LABELS = %w[最後訊息 類型 備註 來源].freeze
 
-  scope :ig_list, -> { where("record_type ILIKE ?", "%IG%") }
+  # 私訊管理只看 IG 名單／IG 私訊；IG 成效用的貼文、限動、數據不算
+  DM_TYPES = %w[IG私訊].freeze
+  PERFORMANCE_TYPES = %w[IG貼文 IG限動 IG貼文數據 IG帳號每日數據].freeze
+  scope :ig_list, -> { where("record_type ILIKE ?", "%IG%").where.not(record_type: PERFORMANCE_TYPES) }
 
   def ig_fields
     @ig_fields ||= begin
       p = payload.is_a?(Hash) ? payload : {}
       text = content.to_s
       parsed = parse_ig_text(text)
-      handle = (p["ig"] || p["ig_username"] || p["instagram"] || parsed[:handle] || title).to_s
+      handle = (p["ig_account"] || p["ig"] || p["ig_username"] || p["instagram"] || parsed[:handle] || title).to_s
       handle = handle.sub(%r{\Ahttps?://(www\.)?instagram\.com/}i, "").delete_prefix("@").delete_suffix("/").strip.downcase
       {
         handle: handle.presence,
         url: p["url"].presence || parsed[:url] || (handle.present? ? "https://www.instagram.com/#{handle}/" : nil),
-        last_message_on: to_date(p["last_message_at"] || p["last_message_on"] || parsed[:last_message_on]),
-        inquiry_type: (p["inquiry_type"] || p["category"] || parsed[:inquiry_type]).presence,
-        note: (p["note"] || p["memo"] || parsed[:note]).presence,
-        source: (p["source"] || parsed[:source]).presence,
+        last_message_on: to_date(p["last_message_at"] || p["last_message_on"] || p["first_message_at"] || parsed[:last_message_on]),
+        first_message_on: to_date(p["first_message_at"]),
+        last_from: p["last_message_from"].presence,
+        inquiry_type: (p["inquiry_type"] || p["intent"] || p["category"] || parsed[:inquiry_type]).presence,
+        note: (p["note"] || p["summary"] || p["memo"] || parsed[:note]).presence,
+        source: (p["source"] || p["source_type"] || parsed[:source]).presence,
+        products_asked: Array(p["products_asked"]).compact_blank,
         status: (p["status"] || parsed[:status]).presence,
         follow_up_on: to_date(p["follow_up_on"] || p["follow_up_date"] || parsed[:follow_up_on])
       }
