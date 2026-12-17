@@ -1,6 +1,6 @@
 <%# app/views/muse_records/ig.html.erb %>
 <% content_for :page_title, "Muse IG 私訊管理" %>
-<% filter = { account_id: @account&.id, type: @type, member: params[:member].presence, state: @state } %>
+<% filter = { account_id: @account&.id, type: @type, member: params[:member].presence, state: @state, month: @month } %>
 <style>
   .dmm { font-size: 18px; }
   .dmm table { font-size: 17px; }
@@ -32,10 +32,18 @@
 </div>
 
 <div class="mb-2">
+  <span class="muted mr-1">月份：</span>
+  <% @month_counts.each do |m, n| %>
+    <% label = m == "none" ? "沒有日期" : "#{m[0, 4]}/#{m[5, 2].to_i} 月" %>
+    <%= link_to "#{label} #{n}", ig_muse_records_path(filter.merge(month: m, state: nil, type: nil)), class: "btn btn-sm #{@month == m ? 'btn-primary' : 'btn-outline-secondary'} mb-1" %>
+  <% end %>
+  <%= link_to "全部月份", ig_muse_records_path(filter.merge(month: "all", state: nil, type: nil)), class: "btn btn-sm #{@month == 'all' ? 'btn-primary' : 'btn-outline-secondary'} mb-1" %>
+</div>
+<div class="mb-2">
   <span class="muted mr-1">產品帳號：</span>
-  <%= link_to "全部", ig_muse_records_path(filter.merge(account_id: nil)), class: "btn btn-sm #{@account ? 'btn-outline-secondary' : 'btn-primary'} mb-1" %>
+  <%= link_to "全部", ig_muse_records_path(filter.merge(account_id: nil, month: nil)), class: "btn btn-sm #{@account ? 'btn-outline-secondary' : 'btn-primary'} mb-1" %>
   <% @accounts.each do |a| %>
-    <%= link_to a.product_name, ig_muse_records_path(filter.merge(account_id: a.id)), class: "btn btn-sm #{@account&.id == a.id ? 'btn-primary' : 'btn-outline-secondary'} mb-1" %>
+    <%= link_to a.product_name, ig_muse_records_path(filter.merge(account_id: a.id, month: nil)), class: "btn btn-sm #{@account&.id == a.id ? 'btn-primary' : 'btn-outline-secondary'} mb-1" %>
   <% end %>
 </div>
 <div class="mb-2">

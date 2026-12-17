@@ -37,6 +37,14 @@ class MuseRecordsController < ApplicationController
       row[:state] = dm_state(f, row[:bought_after], today)
     end
 
+    # 依最後訊息日期分月份，預設看最新一個月；month=all 看全部、none＝沒有日期
+    month_of = ->(row) { row[:f][:last_message_on]&.strftime("%Y-%m") || "none" }
+    @month_counts = rows.group_by(&month_of).transform_values(&:size).sort_by { |m, _| m == "none" ? "" : m }.reverse.to_h
+    @month = if params[:month] == "all" || @month_counts.key?(params[:month]) then params[:month]
+             else @month_counts.keys.find { |m| m != "none" } || "all"
+             end
+    rows = rows.select { |row| month_of.(row) == @month } unless @month == "all"
+
     @type_counts = rows.group_by { |row| row[:f][:inquiry_type] || "未分類" }.transform_values(&:size)
     @state_counts = rows.group_by { |row| row[:state] }.transform_values(&:size)
     @state_counts["bought"] = rows.count { |row| row[:bought_after] }
