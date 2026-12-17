@@ -29,6 +29,13 @@ namespace :seo do
       end
     end
 
+    # Muse IG 日報（前一天）：每天都發，不用 AI；放在全站健檢（約 30 分鐘）之前
+    begin
+      puts "[seo:daily] Muse IG 日報 #{Muse::DailyReportDigest.call.inspect}"
+    rescue StandardError => e
+      puts "[seo:daily] Muse IG 日報失敗：#{e.class}: #{e.message}"
+    end
+
     # 週五做官網全站健檢並推總編輯群組（不用 AI，AI 暫停期間照發）；約 30 分鐘，放在 SEO 日報之後
     if Date.current.friday?
       begin
