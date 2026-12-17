@@ -5,6 +5,7 @@
 # - 消費金額＝每張訂單 MAX(total_amount) 加總（total_amount 只在訂單首行）
 # - 電話、email、內部備註預設不給（回 null），Render 設 MUSE_SHARE_CONTACT=1 才給
 # - 健康標籤一律不給
+# - 各產品買了幾瓶（product_summary）＋全能膠囊快速欄位：見 Muse::ProductHistory；單筆查詢另給最近 20 筆訂單（recent_orders）
 module Muse
   class MemberLookup
     PLACEHOLDERS = (ManychatSubscriber::PLACEHOLDER_IGS + OrderBrief::Report::IG_JUNK).uniq.freeze
@@ -21,10 +22,10 @@ module Muse
     end
 
     # raw_handles: 原始字串陣列。回傳同順序的結果 Hash 陣列
-    def self.call(raw_handles)
+    def self.call(raw_handles, recent_orders: false)
       normalized = raw_handles.map { |raw| [raw, normalize(raw)] }
       handles = normalized.map(&:last).compact.uniq
-      members = handles.empty? ? {} : build_members(handles)
+      members = handles.empty? ? {} : build_members(handles, recent_orders: recent_orders)
 
       normalized.map do |raw, ig|
         if ig.nil?
@@ -37,7 +38,7 @@ module Muse
       end
     end
 
-    def self.build_members(handles)
+    def self.build_members(handles, recent_orders: false)
       customers = ShoplineCustomer.where("#{NORMALIZED_IG_SQL} IN (:handles)", handles: handles)
                                   .select("shopline_customers.*, #{NORMALIZED_IG_SQL} AS normalized_ig")
                                   .includes(:customer_profile).to_a
@@ -54,6 +55,8 @@ module Muse
         s[:spent] += amount.to_d
         s[:last] = [s[:last], date].compact.max
       end
+
+      history = Muse::ProductHistory.load(ids)
 
       customers.group_by(&:normalized_ig).transform_values do |list|
         main = list.max_by { |c| [stats[c.id][:last] || Time.at(0), stats[c.id][:orders]] }
@@ -72,8 +75,16 @@ module Muse
           tags: profile ? (Array(profile.product_tags) + Array(profile.shengting_product_tags)).compact_blank.uniq : [],
           note: share ? profile&.notes.presence : nil,
           merged_customers: list.size
-        }
+        }.merge(product_fields(list.flat_map { |c| history.fetch(c.id, []) }, recent_orders))
       end
+    end
+
+    def self.product_fields(orders, with_recent)
+      ph = Muse::ProductHistory.new(orders)
+      summary = ph.summary
+      fields = ph.capsule_fields(summary).merge(product_summary: summary, order_history_since: Muse::ProductHistory::HISTORY_SINCE)
+      fields[:recent_orders] = ph.recent_orders if with_recent
+      fields
     end
   end
 end

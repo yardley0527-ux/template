@@ -25,7 +25,7 @@ class MuseMembersController < ActionController::Base
 
     return if over_daily_limit?(1)
 
-    result = Muse::MemberLookup.call([ig]).first
+    result = Muse::MemberLookup.call([ig], recent_orders: true).first
     return bad_request(result[:error]) if result[:error]
 
     log_query([ig], [result])

@@ -112,4 +112,58 @@ class MuseMembersControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal MuseMemberQuery::DAILY_LIMIT, MuseMemberQuery.used_today(@account)
   end
+
+  test "瓶數：組合拆開、送／+ 算贈品、成對重複行只算一次、未付款不算、分身合併、單筆才給最近訂單" do
+    c1 = ShoplineCustomer.create!(full_name: "瓶數客", instagram_account: "bottle_fan", membership_level: "白卡")
+    c2 = ShoplineCustomer.create!(full_name: "瓶數客分身", instagram_account: "@Bottle_Fan")
+    line = ->(c, no, date, name, amount, qty: 1, paid: "已付款") {
+      ShoplineOrder.create!(shopline_customer: c, order_number: no, order_date: date, product_name: name, quantity: qty,
+                            checkout_amount: amount, payment_status: paid)
+    }
+    line.(c1, "O1", Date.new(2026, 3, 1), "代謝錠1薑黃2全能2", 5000)
+    line.(c1, "O2", Date.new(2026, 6, 1), "全能6+1", 9000)
+    line.(c1, "O2", Date.new(2026, 6, 1), "薑黃3", 3000)
+    line.(c1, "O2", Date.new(2026, 6, 1), "薑黃3送1", 3000)
+    line.(c2, "O3", Date.new(2026, 12, 1), "預購-全能12送1", 16820)
+    line.(c2, "O3", Date.new(2026, 12, 1), "穀胱甘肽10送2加送面膜", 18000)
+    line.(c2, "O4", Date.new(2026, 12, 5), "全能24送2", 30000, paid: "已退款")
+
+    get "/muse/members", params: { ig_account: "bottle_fan" }, headers: @auth
+    m = response.parsed_body["member"]
+    assert_equal [20, 2, 22], m.values_at("complete_capsule_paid_bottles", "complete_capsule_gift_bottles", "complete_capsule_total_bottles")
+    assert_equal 13, m["complete_capsule_last_order_bottles"]
+    assert_equal "2026-12-01", m["complete_capsule_last_order_at"]
+
+    capsule = m["product_summary"].first
+    assert_equal "complete_capsule", capsule["product_code"]
+    assert_equal 3, capsule["order_count"]
+    assert_equal "2026-03-01", capsule["first_order_at"]
+    assert_equal [12, 1], capsule.values_at("last_order_paid_quantity", "last_order_gift_quantity")
+    assert capsule["data_complete"]
+    by_code = m["product_summary"].index_by { |p| p["product_code"] }
+    assert_equal [5, 1, 6], by_code["turmeric"].values_at("paid_quantity", "gift_quantity", "total_quantity")
+    assert_equal [10, 2], by_code["glutathione"].values_at("paid_quantity", "gift_quantity")
+    assert_equal [0, 1], by_code["face_mask"].values_at("paid_quantity", "gift_quantity")
+    assert_equal 1, by_code["metabolic_tablet"]["paid_quantity"]
+    assert_equal 1000, by_code["metabolic_tablet"]["total_spent"] # 組合 $5,000 依付費瓶數 1:2:2 分攤
+
+    recent = m["recent_orders"]
+    assert_equal %w[2026-12-01 2026-06-01 2026-03-01], recent.map { |o| o["order_at"] }
+    assert_equal 3, recent.last["items"].size
+    assert_equal "2024-01-01", m["order_history_since"]
+
+    post "/muse/members/query", params: { ig_accounts: ["bottle_fan"] }.to_json,
+         headers: @auth.merge("CONTENT_TYPE" => "application/json")
+    r = response.parsed_body["results"].first
+    assert_equal 22, r["complete_capsule_total_bottles"]
+    assert r["product_summary"].any?
+    assert_nil r["recent_orders"]
+  end
+
+  test "沒買過全能膠囊瓶數回 0" do
+    get "/muse/members", params: { ig_account: "gina282189" }, headers: @auth
+    m = response.parsed_body["member"]
+    assert_equal 0, m["complete_capsule_total_bottles"]
+    assert_equal [], m["product_summary"]
+  end
 end
