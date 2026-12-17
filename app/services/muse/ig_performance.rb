@@ -197,7 +197,7 @@ module Muse
         next unless cs
 
         main = cs.max_by { |c| c.membership_level.present? ? 1 : 0 }
-        d[:member] = { name: main.full_name, level: main.membership_level.presence || "一般會員", count: cs.size }
+        d[:member] = { name: main.full_name, level: main.membership_level.presence || "一般會員", count: cs.size, customer_ids: cs.map(&:id) }
         orders = cs.flat_map { |c| orders_by_customer[c.id] || [] }.filter_map do |_, number, date, amount, names|
           od = date&.in_time_zone(TZ)&.to_date
           next unless od && od >= d[:date]

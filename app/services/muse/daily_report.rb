@@ -83,13 +83,33 @@ module Muse
         p = d[:record].payload.is_a?(Hash) ? d[:record].payload : {}
         waiting = p["last_message_from"].to_s.match?(/customer|客人/) || d[:status].to_s.match?(/待回覆|未回覆/)
         handle = d[:handle] || d[:raw_handle]
-        parts = ["@#{handle.to_s.delete_prefix('@')}", d[:intent].presence, d[:member] ? "會員" : "非會員"]
+        parts = ["@#{handle.to_s.delete_prefix('@')}", d[:intent].presence, member_info(d[:member])]
         parts << (d[:orders].any? ? "已下單 $#{n(d[:revenue].to_i)}" : (waiting ? "客人最後發話" : nil))
         "・#{parts.compact.join('｜')}\n#{ig_url(handle)}"
       end
       ["【私訊】新私訊 #{dms.size} 人（對到會員 #{dms.count { |d| d[:member] }}）",
        *lines,
        "私訊後已下單 #{buyers.size} 人・$#{n(buyers.sum { |d| d[:revenue].to_i })}"].join("\n")
+    end
+
+    # 卡別・已付款幾單・累積消費（已付款訂單，每單取 MAX(total_amount)，分身帳號合併）
+    def member_info(member)
+      return "非會員" unless member
+
+      ids = member[:customer_ids].to_a
+      orders = ids.flat_map { |id| order_totals[id] || [] }.uniq(&:first)
+      "#{member[:level]}・#{orders.size} 單・累積 $#{n(orders.sum(&:last))}"
+    end
+
+    def order_totals
+      @order_totals ||= begin
+        ids = @perf.dms.flat_map { |d| d[:member]&.dig(:customer_ids).to_a }.uniq
+        ids.empty? ? {} : ShoplineOrder.where(shopline_customer_id: ids, payment_status: IgPerformance::PAID)
+                                       .where.not(order_number: [nil, ""])
+                                       .group(:shopline_customer_id, :order_number)
+                                       .pluck(:shopline_customer_id, :order_number, Arel.sql("MAX(total_amount)"))
+                                       .group_by(&:first).transform_values { |rs| rs.map { |_, num, amt| [num, amt.to_f] } }
+      end
     end
 
     def new_followers_block
