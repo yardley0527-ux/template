@@ -10,6 +10,7 @@
 # - 同一行重複匯入（同單號＋品名＋數量）只算一次
 # - 品項金額用該行 checkout_amount（商品小計，未扣整單折扣、購物金、運費）；組合品項依付費瓶數比例分攤
 # - 品名看不懂的行：對得到產品的話，該產品瓶數回 null、data_complete＝false（不用金額推算）
+# - 每個產品附 purchases：每次購買的日期與瓶數（舊到新），例「2025-08-06 付費 2」「2026-12-07 付費 12＋贈品 1」；品名看不懂的那行不列
 # - 訂單資料從 2024/1 開始，更早的購買不在 CRM
 module Muse
   class ProductHistory
@@ -137,7 +138,8 @@ module Muse
           end
         end
         per_order.each do |series, q|
-          s = (stats[series] ||= { paid: 0, gift: 0, spent: 0.to_d, orders: 0, first: nil, last: nil, last_paid: 0, last_gift: 0 })
+          s = (stats[series] ||= { paid: 0, gift: 0, spent: 0.to_d, orders: 0, first: nil, last: nil, last_paid: 0, last_gift: 0, purchases: [] })
+          s[:purchases] << { order_at: order[:date]&.iso8601, paid_quantity: q[:paid], gift_quantity: q[:gift], total_quantity: q[:paid] + q[:gift] }
           s[:paid] += q[:paid]
           s[:gift] += q[:gift]
           s[:spent] += q[:spent]
@@ -150,7 +152,7 @@ module Muse
           s[:last_gift] = q[:gift]
         end
       end
-      incomplete.each { |series| stats[series] ||= { paid: 0, gift: 0, spent: 0.to_d, orders: 0, first: nil, last: nil, last_paid: 0, last_gift: 0 } }
+      incomplete.each { |series| stats[series] ||= { paid: 0, gift: 0, spent: 0.to_d, orders: 0, first: nil, last: nil, last_paid: 0, last_gift: 0, purchases: [] } }
 
       stats.map do |series, s|
         code, name, unit = self.class.product_info(series)
@@ -166,6 +168,7 @@ module Muse
           last_order_at: s[:last]&.iso8601,
           last_order_paid_quantity: s[:last] ? s[:last_paid] : nil,
           last_order_gift_quantity: s[:last] ? s[:last_gift] : nil,
+          purchases: s[:purchases].reverse,
           data_complete: complete
         }
       end.sort_by { |p| [p[:product_code] == CAPSULE ? 0 : 1, -(p[:total_quantity] || 0)] }
@@ -175,13 +178,14 @@ module Muse
     def capsule_fields(summary)
       c = summary.find { |p| p[:product_code] == CAPSULE }
       return { complete_capsule_paid_bottles: 0, complete_capsule_gift_bottles: 0, complete_capsule_total_bottles: 0,
-               complete_capsule_last_order_bottles: 0, complete_capsule_last_order_at: nil } unless c
+               complete_capsule_last_order_bottles: 0, complete_capsule_last_order_at: nil, complete_capsule_purchases: [] } unless c
 
       last = c[:last_order_paid_quantity] && (c[:last_order_paid_quantity] + c[:last_order_gift_quantity])
       { complete_capsule_paid_bottles: c[:paid_quantity], complete_capsule_gift_bottles: c[:gift_quantity],
         complete_capsule_total_bottles: c[:total_quantity],
         complete_capsule_last_order_bottles: c[:data_complete] ? last : nil,
-        complete_capsule_last_order_at: c[:last_order_at] }
+        complete_capsule_last_order_at: c[:last_order_at],
+        complete_capsule_purchases: c[:purchases] }
     end
 
     def recent_orders
