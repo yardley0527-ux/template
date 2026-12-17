@@ -3,7 +3,7 @@
 <%
   num = ->(v) { v.is_a?(Numeric) ? number_with_delimiter(v.to_i) : nil }
   money = ->(v) { "$#{number_with_delimiter(v.to_i)}" }
-  base = { account_id: @account.id, range: @range }
+  base = { account_id: @account.id, range: @range, tab: @tab }
   s = @summary
 %>
 <style>
@@ -32,12 +32,12 @@
 
 <div class="mb-2">
   <% (@ig_accounts.presence || [@account]).each do |a| %>
-    <%= link_to "#{a.product_name}#{" · #{a.muse_name}" if a.muse_name.present?}", performance_muse_records_path(account_id: a.id, range: @range),
+    <%= link_to "#{a.product_name}#{" · #{a.muse_name}" if a.muse_name.present?}", performance_muse_records_path(account_id: a.id, range: @range, tab: @tab),
           class: "btn btn-sm #{a.id == @account.id ? 'btn-primary' : 'btn-outline-secondary'} mb-1" %>
   <% end %>
   <span class="ms-3">
     <% { "7" => "近 7 天", "30" => "近 30 天", "90" => "近 90 天" }.each do |k, label| %>
-      <%= link_to label, performance_muse_records_path(account_id: @account.id, range: k),
+      <%= link_to label, performance_muse_records_path(account_id: @account.id, range: k, tab: @tab),
             class: "btn btn-sm #{@range == k ? 'btn-dark' : 'btn-outline-dark'} mb-1" %>
     <% end %>
   </span>
@@ -76,7 +76,18 @@
   </div></div></div>
 </div>
 
-<h5 class="mb-2">每一則貼文／限動</h5>
+<ul class="nav nav-tabs mb-3" style="font-size:19px">
+  <% MuseRecordsController::PERF_TABS.each do |key, label| %>
+    <li class="nav-item">
+      <%= link_to performance_muse_records_path(account_id: @account.id, range: @range, tab: key), class: "nav-link #{'active fw-bold' if @tab == key}" do %>
+        <%= label %><% if @tab_counts[key] %> <span class="badge bg-light text-dark border"><%= @tab_counts[key] %></span><% end %>
+      <% end %>
+    </li>
+  <% end %>
+</ul>
+
+<% if @tab == "posts" || @tab == "stories" %>
+<h5 class="mb-2"><%= @tab == "stories" ? "每一則限時動態" : "每一則貼文／Reels" %></h5>
 <p class="muted mb-2">數據用最新一次回填（7 天優先，其次 24 小時）。「IG 未提供」＝ Muse 有回填，但 IG 因觀看太少把數字隱藏。</p>
 <div class="card border-0 shadow-sm mb-4"><div class="card-body p-0"><div class="table-responsive">
 <table class="table table-hover mb-0 align-top">
@@ -125,7 +136,7 @@
     </tr>
   <% end %>
   <% if @contents.empty? %>
-    <tr><td colspan="12" class="text-center text-muted py-4">這段期間還沒收到貼文或限動</td></tr>
+    <tr><td colspan="12" class="text-center text-muted py-4">這段期間還沒收到<%= @tab == "stories" ? "限時動態" : "貼文" %></td></tr>
   <% end %>
   </tbody>
 </table>
@@ -133,11 +144,14 @@
 <% if @content_pages > 1 %>
   <nav class="mb-4"><ul class="pagination flex-wrap">
     <% (1..@content_pages).each do |pg| %>
-      <li class="page-item <%= 'active' if pg == @content_page %>"><%= link_to pg, performance_muse_records_path(base.merge(page: pg, dm: @dm_filter, dm_page: @dm_page)), class: "page-link" %></li>
+      <li class="page-item <%= 'active' if pg == @content_page %>"><%= link_to pg, performance_muse_records_path(base.merge(page: pg)), class: "page-link" %></li>
     <% end %>
   </ul></nav>
 <% end %>
 
+<% end %>
+
+<% if @tab == "dms" %>
 <div class="d-flex align-items-center justify-content-between flex-wrap mb-2">
   <h5 class="mb-0">誰因為貼文來私訊</h5>
   <div>
@@ -192,11 +206,14 @@
 <% if @dm_pages > 1 %>
   <nav class="mb-4"><ul class="pagination flex-wrap">
     <% (1..@dm_pages).each do |pg| %>
-      <li class="page-item <%= 'active' if pg == @dm_page %>"><%= link_to pg, performance_muse_records_path(base.merge(dm: @dm_filter, dm_page: pg, page: @content_page)), class: "page-link" %></li>
+      <li class="page-item <%= 'active' if pg == @dm_page %>"><%= link_to pg, performance_muse_records_path(base.merge(dm: @dm_filter, dm_page: pg)), class: "page-link" %></li>
     <% end %>
   </ul></nav>
 <% end %>
 
+<% end %>
+
+<% if @tab == "overview" %>
 <h5 class="mb-2">每日</h5>
 <p class="muted mb-2">產量和私訊用台灣日期；追蹤數用 IG 的日期，IG 會落後 1–2 天，最近幾天還沒有是正常的。</p>
 <div class="card border-0 shadow-sm mb-4"><div class="card-body p-0"><div class="table-responsive">
@@ -222,4 +239,5 @@
   </tbody>
 </table>
 </div></div></div>
+<% end %>
 </div>

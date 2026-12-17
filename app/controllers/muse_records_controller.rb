@@ -59,6 +59,7 @@ class MuseRecordsController < ApplicationController
 
   # IG 成效：產量、每則觸及、貼文帶來的私訊與私訊後訂單、帳號追蹤數（Muse::IgPerformance）
   RANGES = { "7" => 7, "30" => 30, "90" => 90 }.freeze
+  PERF_TABS = [["overview", "每日總覽"], ["posts", "貼文／Reels"], ["stories", "限時動態"], ["dms", "私訊與訂單"]].freeze
 
   def performance
     @accounts = MuseAccount.all
@@ -74,7 +75,10 @@ class MuseRecordsController < ApplicationController
     @summary = @perf.summary
     @daily_rows = @perf.daily_rows
 
-    contents = @perf.contents
+    @tab = PERF_TABS.map(&:first).include?(params[:tab]) ? params[:tab] : "overview"
+    all_contents = @perf.contents
+    @tab_counts = { "posts" => all_contents.count { |c| c[:kind] == "貼文" }, "stories" => all_contents.count { |c| c[:kind] == "限動" }, "dms" => @perf.dms.size }
+    contents = all_contents.select { |c| c[:kind] == (@tab == "stories" ? "限動" : "貼文") }
     @content_pages = [(contents.size / PER_PAGE.to_f).ceil, 1].max
     @content_page = params[:page].to_i.clamp(1, @content_pages)
     @contents = contents.slice((@content_page - 1) * PER_PAGE, PER_PAGE) || []
