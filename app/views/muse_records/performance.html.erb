@@ -1,0 +1,215 @@
+<%# app/views/muse_records/performance.html.erb %>
+<% content_for :page_title, "Muse IG 成效" %>
+<%
+  num = ->(v) { v.is_a?(Numeric) ? number_with_delimiter(v.to_i) : nil }
+  money = ->(v) { "$#{number_with_delimiter(v.to_i)}" }
+  base = { account_id: @account.id, range: @range }
+  s = @summary
+%>
+<style>
+  .mp { font-size: 18px; }
+  .mp table { font-size: 17px; }
+  .mp .kpi { font-size: 30px; font-weight: 700; line-height: 1.2; }
+  .mp .kpi-label { font-size: 17px; color: #57606a; }
+  .mp .kpi-sub { font-size: 16px; color: #6b7280; }
+  .mp .muted { color: #6b7280; font-size: 16px; }
+  .mp .na { color: #9ca3af; font-size: 15px; }
+  .mp h5 { font-size: 22px; font-weight: 700; }
+  .mp .badge { font-size: 14px; font-weight: 500; }
+</style>
+
+<div class="mp">
+<div class="d-flex align-items-start justify-content-between flex-wrap mb-2">
+  <div>
+    <h4 class="fw-bold mb-1">Muse IG 成效</h4>
+    <p class="muted mb-2">Muse 送進來的 IG 工作數據：每天發了什麼、每則觸及、誰因為貼文來私訊、私訊後有沒有下單。私訊後訂單每天匯入訂單後自動更新，不設天數。</p>
+  </div>
+  <div class="text-end">
+    <%= link_to "Muse 資料（原始）", muse_records_path(account_id: @account.id), class: "btn btn-sm btn-outline-secondary" %>
+  </div>
+</div>
+
+<div class="mb-2">
+  <% (@ig_accounts.presence || [@account]).each do |a| %>
+    <%= link_to "#{a.product_name}#{" · #{a.muse_name}" if a.muse_name.present?}", performance_muse_records_path(account_id: a.id, range: @range),
+          class: "btn btn-sm #{a.id == @account.id ? 'btn-primary' : 'btn-outline-secondary'} mb-1" %>
+  <% end %>
+  <span class="ms-3">
+    <% { "7" => "近 7 天", "30" => "近 30 天", "90" => "近 90 天" }.each do |k, label| %>
+      <%= link_to label, performance_muse_records_path(account_id: @account.id, range: k),
+            class: "btn btn-sm #{@range == k ? 'btn-dark' : 'btn-outline-dark'} mb-1" %>
+    <% end %>
+  </span>
+  <span class="muted ms-2"><%= @perf.from.strftime("%-m/%-d") %>–<%= @perf.to.strftime("%-m/%-d") %></span>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-2"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+    <div class="kpi-label">產量</div>
+    <div class="kpi"><%= s[:posts] %> <small class="fs-6">貼文</small> ／ <%= s[:stories] %> <small class="fs-6">限動</small></div>
+  </div></div></div>
+  <div class="col-6 col-lg-2"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+    <div class="kpi-label">貼文＋限動總觸及</div>
+    <div class="kpi"><%= num.(s[:reach]) || "—" %></div>
+    <div class="kpi-sub">只加 IG 有給數字的</div>
+  </div></div></div>
+  <div class="col-6 col-lg-2"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+    <div class="kpi-label">新私訊</div>
+    <div class="kpi"><%= s[:dms] %> <small class="fs-6">人</small></div>
+    <div class="kpi-sub">對到 CRM 會員 <%= s[:dm_members] %> 人</div>
+  </div></div></div>
+  <div class="col-6 col-lg-2"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+    <div class="kpi-label">私訊後已下單</div>
+    <div class="kpi"><%= s[:buyers] %> <small class="fs-6">人</small></div>
+    <div class="kpi-sub"><%= money.(s[:revenue]) %></div>
+  </div></div></div>
+  <div class="col-6 col-lg-2"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+    <div class="kpi-label">追蹤數</div>
+    <div class="kpi"><%= num.(s[:followers]) || "—" %></div>
+    <div class="kpi-sub"><% if s[:followers_on] %>IG 資料到 <%= s[:followers_on].strftime("%-m/%-d") %>；<% end %>期間 +<%= num.(s[:new_follows]) || 0 %> / −<%= num.(s[:unfollows]) || 0 %></div>
+  </div></div></div>
+  <div class="col-6 col-lg-2"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+    <div class="kpi-label">該回填沒回填</div>
+    <div class="kpi <%= 'text-danger' if s[:metrics_missing] > 0 %>"><%= s[:metrics_missing] %> <small class="fs-6">則</small></div>
+    <div class="kpi-sub">限動過 24 小時、貼文過 2 天還沒數據</div>
+  </div></div></div>
+</div>
+
+<h5 class="mb-2">每一則貼文／限動</h5>
+<p class="muted mb-2">數據用最新一次回填（7 天優先，其次 24 小時）。「IG 未提供」＝ Muse 有回填，但 IG 因觀看太少把數字隱藏。</p>
+<div class="card border-0 shadow-sm mb-4"><div class="card-body p-0"><div class="table-responsive">
+<table class="table table-hover mb-0 align-top">
+  <thead class="bg-light"><tr>
+    <th style="width:120px">發布</th><th style="width:90px">類型</th><th>主題</th>
+    <th class="text-end">觸及</th><th class="text-end">觀看</th><th class="text-end">讚</th><th class="text-end">留言</th>
+    <th class="text-end">收藏</th><th class="text-end">分享</th><th class="text-end">新追蹤</th><th class="text-end">連結點擊</th>
+    <th class="text-end">帶來私訊</th>
+  </tr></thead>
+  <tbody>
+  <% @contents.each do |c| %>
+    <tr>
+      <td class="text-nowrap"><%= c[:posted_at]&.strftime("%-m/%-d %H:%M") %></td>
+      <td><%= c[:format] %><% if c[:series] %><div class="muted"><%= c[:series] %></div><% end %></td>
+      <td>
+        <div class="fw-bold">
+          <% if c[:permalink] %><%= link_to c[:title], c[:permalink], target: "_blank", rel: "noopener" %><% else %><%= c[:title] %><% end %>
+        </div>
+        <div class="muted">
+          <% if c[:category] %><span class="badge bg-light text-dark border"><%= c[:category] %></span><% end %>
+          <% if c[:link_url] %><span class="badge bg-success-subtle text-success border">有購買連結</span><% end %>
+          <% if c[:text] && c[:text] != c[:title] %><%= c[:text].truncate(80) %><% end %>
+        </div>
+      </td>
+      <% if c[:metrics_status] == :ok %>
+        <% %w[reach views likes comments saves shares follows link_clicks].each do |k| %>
+          <td class="text-end"><%= num.(c[:metrics][k]) || content_tag(:span, "IG 未提供", class: "na") %></td>
+        <% end %>
+      <% elsif c[:metrics_status] == :hidden %>
+        <td colspan="8" class="text-center na">IG 未提供（觀看太少被隱藏，<%= c[:checkpoint] %> 回填）</td>
+      <% elsif c[:metrics_status] == :waiting %>
+        <td colspan="8" class="text-center na">還沒到回填時間</td>
+      <% else %>
+        <td colspan="8" class="text-center text-danger">該回填，還沒收到數據</td>
+      <% end %>
+      <td class="text-end"><%= c[:dm_count] > 0 ? "#{c[:dm_count]} 人" : "—" %></td>
+    </tr>
+  <% end %>
+  <% if @contents.empty? %>
+    <tr><td colspan="12" class="text-center text-muted py-4">這段期間還沒收到貼文或限動</td></tr>
+  <% end %>
+  </tbody>
+</table>
+</div></div></div>
+<% if @content_pages > 1 %>
+  <nav class="mb-4"><ul class="pagination flex-wrap">
+    <% (1..@content_pages).each do |pg| %>
+      <li class="page-item <%= 'active' if pg == @content_page %>"><%= link_to pg, performance_muse_records_path(base.merge(page: pg, dm: @dm_filter, dm_page: @dm_page)), class: "page-link" %></li>
+    <% end %>
+  </ul></nav>
+<% end %>
+
+<div class="d-flex align-items-center justify-content-between flex-wrap mb-2">
+  <h5 class="mb-0">誰因為貼文來私訊</h5>
+  <div>
+    <%= link_to "全部", performance_muse_records_path(base), class: "btn btn-sm #{@dm_filter ? 'btn-outline-secondary' : 'btn-primary'}" %>
+    <%= link_to "已下單", performance_muse_records_path(base.merge(dm: "bought")), class: "btn btn-sm #{@dm_filter == 'bought' ? 'btn-primary' : 'btn-outline-secondary'}" %>
+    <%= link_to "尚未下單", performance_muse_records_path(base.merge(dm: "not_yet")), class: "btn btn-sm #{@dm_filter == 'not_yet' ? 'btn-primary' : 'btn-outline-secondary'}" %>
+  </div>
+</div>
+<p class="muted mb-2">私訊的 IG 對 CRM 會員（含同 IG 分身），列私訊日當天起的已付款訂單。共 <%= @dm_total %> 人。</p>
+<div class="card border-0 shadow-sm mb-4"><div class="card-body p-0"><div class="table-responsive">
+<table class="table table-hover mb-0 align-top">
+  <thead class="bg-light"><tr>
+    <th style="width:110px">私訊</th><th style="width:200px">客人</th><th>因為哪一則</th><th>問了什麼</th><th style="width:280px">私訊後</th>
+  </tr></thead>
+  <tbody>
+  <% @dms.each do |d| %>
+    <tr>
+      <td class="text-nowrap"><%= d[:at]&.strftime("%-m/%-d %H:%M") %></td>
+      <td>
+        <% if d[:handle] %><%= link_to "@#{d[:handle]}", "https://www.instagram.com/#{d[:handle]}/", target: "_blank", rel: "noopener" %><% else %><%= d[:raw_handle] %><% end %>
+        <div class="muted"><%= d[:member] ? "#{d[:member][:name]}（#{d[:member][:level]}）" : "CRM 找不到會員" %></div>
+      </td>
+      <td>
+        <% if d[:source] %>
+          <% if d[:source_permalink] %><%= link_to d[:source], d[:source_permalink], target: "_blank", rel: "noopener" %><% else %><%= d[:source] %><% end %>
+        <% else %><span class="na">沒對到哪一則</span><% end %>
+        <div class="muted"><%= [d[:source_type], d[:source_basis]].compact.join("：") %></div>
+      </td>
+      <td>
+        <% if d[:intent] %><span class="badge bg-light text-dark border"><%= d[:intent] %></span><% end %>
+        <% if d[:status] %><span class="badge bg-light text-dark border"><%= d[:status] %></span><% end %>
+        <div><%= d[:summary].to_s.truncate(120) %></div>
+      </td>
+      <td>
+        <% if d[:orders].any? %>
+          <div class="fw-bold text-success">已下單 <%= d[:orders].size %> 筆 <%= money.(d[:revenue]) %></div>
+          <% d[:orders].each do |o| %>
+            <div class="muted"><%= o[:date].strftime("%-m/%-d") %>（第 <%= o[:day_n] %> 天）<%= o[:products].to_s.truncate(40) %> <%= money.(o[:amount]) %></div>
+          <% end %>
+        <% else %>
+          <span class="text-muted">私訊後第 <%= d[:days_since] %> 天，尚未下單</span>
+        <% end %>
+      </td>
+    </tr>
+  <% end %>
+  <% if @dms.empty? %>
+    <tr><td colspan="5" class="text-center text-muted py-4">這段期間還沒收到私訊資料</td></tr>
+  <% end %>
+  </tbody>
+</table>
+</div></div></div>
+<% if @dm_pages > 1 %>
+  <nav class="mb-4"><ul class="pagination flex-wrap">
+    <% (1..@dm_pages).each do |pg| %>
+      <li class="page-item <%= 'active' if pg == @dm_page %>"><%= link_to pg, performance_muse_records_path(base.merge(dm: @dm_filter, dm_page: pg, page: @content_page)), class: "page-link" %></li>
+    <% end %>
+  </ul></nav>
+<% end %>
+
+<h5 class="mb-2">每日</h5>
+<p class="muted mb-2">產量和私訊用台灣日期；追蹤數用 IG 的日期，IG 會落後 1–2 天，最近幾天還沒有是正常的。</p>
+<div class="card border-0 shadow-sm mb-4"><div class="card-body p-0"><div class="table-responsive">
+<table class="table table-sm table-hover mb-0">
+  <thead class="bg-light"><tr>
+    <th>日期</th><th class="text-end">貼文</th><th class="text-end">Reels</th><th class="text-end">限動</th><th class="text-end">新私訊</th>
+    <th class="text-end">追蹤數</th><th class="text-end">新追蹤</th><th class="text-end">退追</th><th class="text-end">主頁瀏覽</th><th class="text-end">帳號觸及</th>
+  </tr></thead>
+  <tbody>
+  <% @daily_rows.each do |r| %>
+    <% a = r[:account] || {} %>
+    <tr>
+      <td class="text-nowrap"><%= r[:date].strftime("%-m/%-d") %>（<%= %w[日 一 二 三 四 五 六][r[:date].wday] %>）</td>
+      <td class="text-end"><%= r[:posts].zero? ? "—" : r[:posts] %></td>
+      <td class="text-end"><%= r[:reels].zero? ? "—" : r[:reels] %></td>
+      <td class="text-end"><%= r[:stories].zero? ? "—" : r[:stories] %></td>
+      <td class="text-end"><%= r[:dms].zero? ? "—" : r[:dms] %></td>
+      <% %w[followers new_follows unfollows profile_visits account_reach].each do |k| %>
+        <td class="text-end"><%= num.(a[k]) || content_tag(:span, "—", class: "na") %></td>
+      <% end %>
+    </tr>
+  <% end %>
+  </tbody>
+</table>
+</div></div></div>
+</div>

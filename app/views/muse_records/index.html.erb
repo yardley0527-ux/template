@@ -6,7 +6,10 @@
     <h4 class="fw-bold mb-0">Muse 資料</h4>
     <p class="text-muted mb-0">Muse 透過接收網址自動送進來的資料（接收網址在 <%= link_to "Muse 帳號管理", muse_accounts_path %>）</p>
   </div>
-  <%= link_to "IG 名單整理（對會員）", ig_muse_records_path(account_id: @account&.id), class: "btn btn-primary" %>
+  <div>
+    <%= link_to "IG 成效", performance_muse_records_path(account_id: @account&.id), class: "btn btn-success" %>
+    <%= link_to "IG 名單整理（對會員）", ig_muse_records_path(account_id: @account&.id), class: "btn btn-primary" %>
+  </div>
 </div>
 
 <div class="mb-3">

@@ -39,6 +39,38 @@ class MuseRecordsController < ApplicationController
     @rows = rows.slice((@page - 1) * PER_PAGE, PER_PAGE) || []
   end
 
+  # IG 成效：產量、每則觸及、貼文帶來的私訊與私訊後訂單、帳號追蹤數（Muse::IgPerformance）
+  RANGES = { "7" => 7, "30" => 30, "90" => 90 }.freeze
+
+  def performance
+    @accounts = MuseAccount.all
+    with_ig = MuseRecord.where(record_type: Muse::IgPerformance.ig_types).distinct.pluck(:muse_account_id)
+    @account = @accounts.find { |a| a.id == params[:account_id].to_i } ||
+               @accounts.find { |a| with_ig.include?(a.id) } || @accounts.first
+    return redirect_to(muse_accounts_path, alert: "還沒有 Muse 帳號") unless @account
+
+    @ig_accounts = @accounts.select { |a| with_ig.include?(a.id) }
+    @range = RANGES.key?(params[:range]) ? params[:range] : "30"
+    today = Time.current.in_time_zone("Asia/Taipei").to_date
+    @perf = Muse::IgPerformance.new(@account, from: today - (RANGES[@range] - 1), to: today)
+    @summary = @perf.summary
+    @daily_rows = @perf.daily_rows
+
+    contents = @perf.contents
+    @content_pages = [(contents.size / PER_PAGE.to_f).ceil, 1].max
+    @content_page = params[:page].to_i.clamp(1, @content_pages)
+    @contents = contents.slice((@content_page - 1) * PER_PAGE, PER_PAGE) || []
+
+    dms = @perf.dms
+    @dm_filter = params[:dm].presence
+    dms = dms.select { |d| d[:orders].any? } if @dm_filter == "bought"
+    dms = dms.select { |d| d[:orders].empty? } if @dm_filter == "not_yet"
+    @dm_total = dms.size
+    @dm_pages = [(dms.size / PER_PAGE.to_f).ceil, 1].max
+    @dm_page = params[:dm_page].to_i.clamp(1, @dm_pages)
+    @dms = dms.slice((@dm_page - 1) * PER_PAGE, PER_PAGE) || []
+  end
+
   def destroy
     record = MuseRecord.find(params[:id])
     record.destroy

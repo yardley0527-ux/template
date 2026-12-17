@@ -1,0 +1,227 @@
+# frozen_string_literal: true
+
+# Muse IG 成效：把 Muse 送來的 IG 工作數據（規格見 artifact「Muse → CRM：IG 工作數據回傳規格」）整理成績效頁要的資料。
+#
+# 讀的 record_type：
+#   IG貼文 / IG限動       → 產量（依 posted_at 的台灣日期）
+#   IG貼文數據            → 每則的成效，post_id 對到貼文/限動的 id；7d 優先、其次 24h、再其次最新 measured_at
+#   IG私訊               → 誰因為哪一則來私訊；IG 對 CRM 會員（含分身），列私訊日（含當天）之後的已付款訂單，每天匯入訂單後自動更新
+#   IG帳號每日數據         → 追蹤數等（date 是 IG 實際的日期，會落後 1–2 天）
+# 數字欄位 Muse 填 null＝IG 沒給（例如限動觀看太少被 IG 隱藏），畫面顯示「IG 未提供」，不當 0。
+module Muse
+  class IgPerformance
+    TZ = "Asia/Taipei"
+    CONTENT_TYPES = { "IG貼文" => "貼文", "IG限動" => "限動" }.freeze
+    METRICS_TYPE = "IG貼文數據"
+    DM_TYPE = "IG私訊"
+    DAILY_TYPE = "IG帳號每日數據"
+    METRIC_KEYS = %w[reach views likes comments saves shares profile_visits follows link_clicks story_replies story_exits].freeze
+    CHECKPOINT_RANK = { "7d" => 2, "24h" => 1 }.freeze
+    PAID = "已付款"
+
+    attr_reader :from, :to
+
+    def initialize(account, from:, to:)
+      @account = account
+      @from = from
+      @to = to
+      @records = MuseRecord.where(muse_account_id: account.id,
+                                  record_type: CONTENT_TYPES.keys + [METRICS_TYPE, DM_TYPE, DAILY_TYPE]).to_a
+    end
+
+    def self.ig_types
+      CONTENT_TYPES.keys + [METRICS_TYPE, DM_TYPE, DAILY_TYPE]
+    end
+
+    # 期間內每一則貼文／限動（新到舊）
+    def contents
+      @contents ||= begin
+        all = @records.select { |r| CONTENT_TYPES.key?(r.record_type) }.map { |r| build_content(r) }
+        all.select { |c| c[:date] && c[:date].between?(from, to) }
+           .sort_by { |c| [c[:posted_at] || Time.at(0), c[:series_no] || 0] }.reverse
+      end
+    end
+
+    # 期間內的新私訊（新到舊），附 CRM 會員與私訊後訂單
+    def dms
+      @dms ||= begin
+        list = @records.select { |r| r.record_type == DM_TYPE }.map { |r| build_dm(r) }
+                       .select { |d| d[:date] && d[:date].between?(from, to) }
+        attach_orders(list)
+        list.sort_by { |d| d[:at] || Time.at(0) }.reverse
+      end
+    end
+
+    # IG 帳號每日數據（依 IG 日期新到舊；同一天多筆取最後收到的）
+    def account_days
+      @account_days ||= @records.select { |r| r.record_type == DAILY_TYPE }
+                                .filter_map { |r| (d = to_date(p(r)["date"])) && { date: d, data: p(r), received_at: r.received_at } }
+                                .group_by { |x| x[:date] }.map { |_, xs| xs.max_by { |x| x[:received_at] } }
+                                .sort_by { |x| x[:date] }.reverse
+    end
+
+    # 每日表：期間內每一天（新到舊）
+    def daily_rows
+      by_date = contents.group_by { |c| c[:date] }
+      dm_by_date = dms.group_by { |d| d[:date] }
+      acc = account_days.index_by { |x| x[:date] }
+      (from..to).to_a.reverse.map do |date|
+        cs = by_date[date] || []
+        {
+          date: date,
+          posts: cs.count { |c| c[:kind] == "貼文" && c[:format] != "Reels" },
+          reels: cs.count { |c| c[:format] == "Reels" },
+          stories: cs.count { |c| c[:kind] == "限動" },
+          dms: (dm_by_date[date] || []).size,
+          account: acc[date]&.dig(:data)
+        }
+      end
+    end
+
+    def summary
+      buyers = dms.select { |d| d[:orders].any? }
+      latest = account_days.first
+      in_range = account_days.select { |x| x[:date].between?(from, to) }
+      {
+        posts: contents.count { |c| c[:kind] == "貼文" },
+        stories: contents.count { |c| c[:kind] == "限動" },
+        dms: dms.size,
+        dm_members: dms.count { |d| d[:member] },
+        buyers: buyers.size,
+        revenue: buyers.sum { |d| d[:revenue] },
+        followers: latest&.dig(:data, "followers"),
+        followers_on: latest&.dig(:date),
+        new_follows: sum_or_nil(in_range.map { |x| x[:data]["new_follows"] }),
+        unfollows: sum_or_nil(in_range.map { |x| x[:data]["unfollows"] }),
+        reach: sum_or_nil(contents.map { |c| c.dig(:metrics, "reach") }),
+        metrics_missing: contents.count { |c| c[:metrics_status] == :overdue }
+      }
+    end
+
+    private
+
+    def p(r)
+      r.payload.is_a?(Hash) ? r.payload : {}
+    end
+
+    def build_content(r)
+      d = p(r)
+      at = to_time(d["posted_at"])
+      kind = CONTENT_TYPES[r.record_type]
+      metric = metrics_by_post[r.external_id.to_s] || metrics_by_post[d["id"].to_s]
+      {
+        record: r, kind: kind, format: d["format"].presence || kind,
+        posted_at: at, date: at&.to_date,
+        title: r.title.presence || d["topic"], topic: d["topic"], category: d["topic_category"],
+        series: d["series"], series_no: d["series"].to_s[/\A\d+/]&.to_i,
+        product: d["product"], permalink: d["permalink"].presence, link_url: d["link_url"].presence,
+        has_offer: d["has_offer"], cta: d["cta"].presence,
+        text: d["text"].presence || d["caption"].presence,
+        metrics: metric&.dig(:data), checkpoint: metric&.dig(:checkpoint), measured_at: metric&.dig(:measured_at),
+        metrics_status: metrics_status(kind, at, metric),
+        dm_count: dm_counts[r.external_id.to_s].to_i
+      }
+    end
+
+    # :ok 有數字／:hidden 有回填但 IG 沒給數字／:waiting 還沒到回填時間／:overdue 該回填沒回填
+    def metrics_status(kind, at, metric)
+      if metric
+        METRIC_KEYS.any? { |k| metric[:data][k].is_a?(Numeric) } ? :ok : :hidden
+      elsif at.nil? || at > (kind == "限動" ? 24.hours.ago : 2.days.ago)
+        :waiting
+      else
+        :overdue
+      end
+    end
+
+    def metrics_by_post
+      @metrics_by_post ||= @records.select { |r| r.record_type == METRICS_TYPE }.filter_map do |r|
+        d = p(r)
+        next if d["post_id"].blank?
+
+        { post_id: d["post_id"].to_s, checkpoint: d["checkpoint"].to_s, measured_at: to_time(d["measured_at"]) || r.received_at, data: d }
+      end.group_by { |m| m[:post_id] }.transform_values do |ms|
+        ms.max_by { |m| [CHECKPOINT_RANK.fetch(m[:checkpoint], 0), m[:measured_at]] }
+      end
+    end
+
+    def dm_counts
+      @dm_counts ||= @records.select { |r| r.record_type == DM_TYPE }
+                             .map { |r| p(r)["source_post_id"].to_s }.reject(&:blank?).tally
+    end
+
+    def content_index
+      @content_index ||= @records.select { |r| CONTENT_TYPES.key?(r.record_type) }.index_by { |r| r.external_id.to_s }
+    end
+
+    def build_dm(r)
+      d = p(r)
+      at = to_time(d["first_message_at"]) || r.received_at.in_time_zone(TZ)
+      handle = Muse::MemberLookup.normalize(d["ig_account"])
+      src = content_index[d["source_post_id"].to_s]
+      {
+        record: r, handle: handle, raw_handle: d["ig_account"], at: at, date: at.to_date,
+        source_type: d["source_type"].presence, source_basis: d["source_basis"].presence,
+        source: src && (src.title.presence || p(src)["topic"]), source_permalink: src && p(src)["permalink"],
+        intent: d["intent"].presence, products_asked: Array(d["products_asked"]).compact_blank,
+        summary: d["summary"].presence || r.content, status: d["status"].presence,
+        member: nil, orders: [], revenue: 0
+      }
+    end
+
+    # 私訊的 IG → CRM 會員（同 IG 分身合併），列私訊日（含當天）之後的已付款訂單
+    def attach_orders(list)
+      handles = list.filter_map { |d| d[:handle] }.uniq
+      return if handles.empty?
+
+      sql = Muse::IgMemberMatcher::NORMALIZED_IG_SQL
+      customers = ShoplineCustomer.where("#{sql} IN (:h)", h: handles).select("shopline_customers.*, #{sql} AS normalized_ig").to_a
+      return if customers.empty?
+
+      by_handle = customers.group_by(&:normalized_ig)
+      start = list.map { |d| d[:date] }.min
+      rows = ShoplineOrder.where(shopline_customer_id: customers.map(&:id), payment_status: PAID)
+                          .where.not(order_number: [nil, ""])
+                          .where("order_date >= ?", start.beginning_of_day)
+                          .group(:shopline_customer_id, :order_number)
+                          .pluck(:shopline_customer_id, :order_number, Arel.sql("MIN(order_date)"), Arel.sql("MAX(total_amount)"),
+                                 Arel.sql("string_agg(DISTINCT product_name, '、')"))
+      orders_by_customer = rows.group_by(&:first)
+      now_date = Time.current.in_time_zone(TZ).to_date
+
+      list.each do |d|
+        d[:days_since] = (now_date - d[:date]).to_i
+        cs = by_handle[d[:handle]]
+        next unless cs
+
+        main = cs.max_by { |c| c.membership_level.present? ? 1 : 0 }
+        d[:member] = { name: main.full_name, level: main.membership_level.presence || "一般會員", count: cs.size }
+        orders = cs.flat_map { |c| orders_by_customer[c.id] || [] }.filter_map do |_, number, date, amount, names|
+          od = date&.in_time_zone(TZ)&.to_date
+          next unless od && od >= d[:date]
+
+          { number: number, date: od, amount: amount.to_i, products: names, day_n: (od - d[:date]).to_i }
+        end.sort_by { |o| o[:date] }
+        d[:orders] = orders
+        d[:revenue] = orders.sum { |o| o[:amount] }
+      end
+    end
+
+    def sum_or_nil(values)
+      nums = values.select { |v| v.is_a?(Numeric) }
+      nums.empty? ? nil : nums.sum
+    end
+
+    def to_time(v)
+      v.present? ? Time.zone.parse(v.to_s)&.in_time_zone(TZ) : nil
+    rescue ArgumentError
+      nil
+    end
+
+    def to_date(v)
+      v.present? ? Date.parse(v.to_s) : nil
+    rescue ArgumentError
+      nil
+    end
+  end
+end

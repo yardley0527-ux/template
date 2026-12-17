@@ -95,6 +95,7 @@ class SidebarEntry
             { href: video_topics_path,          title: "產品拍片主題",   icon: "fa-video" },
             { href: muse_accounts_path,         title: "Muse 帳號管理",  icon: "fa-user-circle" },
             { href: muse_records_path,          title: "Muse 資料",      icon: "fa-inbox" },
+            { href: performance_muse_records_path, title: "Muse IG 成效", icon: "fa-chart-bar" },
           ]
         },
         {
