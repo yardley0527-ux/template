@@ -83,6 +83,7 @@ class SidebarEntry
               { href: livestream_overview_path,          title: "直播成效總覽", icon: "fa-signal" },
               { href: livestream_product_analysis_path,  title: "產品直播分析", icon: "fa-video" },
               { href: livestream_strategy_path,          title: "直播策略",     icon: "fa-chart-line" },
+              { href: livestream_scripts_path,           title: "直播訊息模板", icon: "fa-comment-dots" },
             ]},
           ]
         },

@@ -1,0 +1,156 @@
+<% content_for :page_title, "直播訊息模板" %>
+<%= render "shared/livestream_nav" %>
+
+<div class="subheader">
+  <h1 class="subheader-title"><i class="fal fa-comment-dots mr-2 text-danger"></i> 直播訊息模板</h1>
+</div>
+
+<ul class="nav nav-tabs mb-3">
+  <% LivestreamScriptsController::TABS.each do |key, label| %>
+    <li class="nav-item">
+      <%= link_to livestream_scripts_path(tab: key), class: "nav-link #{'active' if @tab == key}" do %>
+        <%= label %>
+        <span class="badge badge-light ml-1"><%= key == "templates" ? @templates.size : LivestreamScriptsController.data["history"].size %></span>
+      <% end %>
+    </li>
+  <% end %>
+</ul>
+
+<div class="mb-3">
+  <%= link_to "全部", livestream_scripts_path(tab: @tab), class: "btn btn-sm mr-1 #{@section ? 'btn-outline-secondary' : 'btn-secondary'}" %>
+  <% @sections.each do |s| %>
+    <%= link_to s["name"], livestream_scripts_path(tab: @tab, section: s["key"]), class: "btn btn-sm mr-1 #{@section == s['key'] ? 'btn-secondary' : 'btn-outline-secondary'}" %>
+  <% end %>
+</div>
+
+<% if @tab == "templates" %>
+  <div class="alert alert-warning ls-big">
+    <b>怎麼用：</b>左邊框框可以直接改，把<mark>【黃色】</mark>的地方換成這場的內容，按「複製」貼到直播聊天室。改過的內容會留在這台電腦，按「還原」回到原本模板。右邊是用年末週年慶價格套好的範例。
+    <ul class="mb-0 mt-1">
+      <li>價格、折數、滿額門檻、贈品一律照這場賣場設定，不要照範例抄。</li>
+      <li>產品只寫日常保養、營養補充、怎麼吃；不要寫燃脂、瘦幾公斤、體脂下降、美白有效、治療。</li>
+      <li>一定要提醒「直播期間完成結帳才有滿額禮」、「➕1 之後點右下角小購物袋」。</li>
+    </ul>
+  </div>
+
+  <div class="panel"><div class="panel-content d-flex flex-wrap align-items-center ls-big">
+    <span class="mr-2"><b>熟客名字</b></span>
+    <input type="text" id="ls-name" class="form-control mr-2" style="max-width:220px" placeholder="例：小美">
+    <span class="text-muted">打好名字，熟客打招呼模板按「帶入名字並複製」就會把【客人名字】換掉</span>
+  </div></div>
+
+  <% @sections.each do |sec| %>
+    <% next if @section && @section != sec["key"] %>
+    <% items = @templates.each_with_index.select { |t, _| t["section"] == sec["key"] } %>
+    <h3 class="mt-4 mb-2 ls-h"><%= sec["name"] %> <span class="text-muted small">（<%= items.size %> 個）</span></h3>
+    <% items.each do |t, i| %>
+      <div class="panel mb-3"><div class="panel-content ls-big">
+        <div class="mb-2"><b><%= t["title"] %></b><span class="text-muted ml-3 ls-small"><i class="fal fa-clock mr-1"></i><%= t["when"] %></span></div>
+        <div class="row">
+          <div class="col-lg-6 mb-2">
+            <div class="ls-small text-muted mb-1 d-flex align-items-center">
+              模板（可直接改）
+              <button type="button" class="btn btn-xs btn-primary ml-2 js-ls-copy" data-target="ls-t-<%= i %>">複製</button>
+              <% if t["template"].include?("【客人名字】") %>
+                <button type="button" class="btn btn-xs btn-outline-primary ml-1 js-ls-name" data-target="ls-t-<%= i %>">帶入名字並複製</button>
+              <% end %>
+              <button type="button" class="btn btn-xs btn-outline-secondary ml-1 js-ls-reset" data-target="ls-t-<%= i %>">還原</button>
+            </div>
+            <textarea id="ls-t-<%= i %>" class="form-control ls-text js-ls-edit" data-key="ls-tpl-<%= i %>" data-original="<%= t["template"] %>" rows="<%= [t["template"].lines.size + 1, 4].max %>"><%= t["template"] %></textarea>
+            <div class="ls-preview mt-1" data-for="ls-t-<%= i %>"></div>
+          </div>
+          <div class="col-lg-6 mb-2">
+            <div class="ls-small text-muted mb-1">範例（年末週年慶）
+              <button type="button" class="btn btn-xs btn-outline-success ml-2 js-ls-copy" data-target="ls-e-<%= i %>">複製</button>
+            </div>
+            <pre id="ls-e-<%= i %>" class="ls-text ls-example"><%= t["example"] %></pre>
+          </div>
+        </div>
+      </div></div>
+    <% end %>
+  <% end %>
+
+<% else %>
+  <p class="text-muted ls-big">「2025直播工作表」「2026直播工作表」每一場的原文，照抄沒有改。直播名稱對 CRM 直播場次，新的在上面。點日期展開。</p>
+  <% wd = %w[日 一 二 三 四 五 六] %>
+  <% last_year = nil %>
+  <% @history.each_with_index do |h, hi| %>
+    <% d = Date.parse(h["date"]) %>
+    <% if d.year != last_year %><% last_year = d.year %><h3 class="mt-4 mb-2 ls-h"><%= d.year %> 年</h3><% end %>
+    <details class="panel mb-2 ls-details">
+      <summary class="ls-big p-3">
+        <b><%= d.month %>/<%= d.day %>（<%= wd[d.wday] %>）</b>　<%= h["title"] %>
+        <% @sections.each do |s| %>
+          <% n = h[s["key"]].to_a.size %>
+          <% if n.positive? && (@section.nil? || @section == s["key"]) %><span class="badge badge-light ml-2"><%= s["name"] %> <%= n %></span><% end %>
+        <% end %>
+      </summary>
+      <div class="px-3 pb-3">
+        <% @sections.each do |s| %>
+          <% next if @section && @section != s["key"] %>
+          <% h[s["key"]].to_a.each_with_index do |text, j| %>
+            <div class="border-top pt-2 mt-2">
+              <div class="ls-small text-muted"><%= s["name"] %> 第 <%= j + 1 %> 則
+                <button type="button" class="btn btn-xs btn-outline-primary ml-2 js-ls-copy" data-target="ls-h-<%= hi %>-<%= s["key"] %>-<%= j %>">複製</button>
+              </div>
+              <pre id="ls-h-<%= hi %>-<%= s["key"] %>-<%= j %>" class="ls-text"><%= text %></pre>
+            </div>
+          <% end %>
+        <% end %>
+      </div>
+    </details>
+  <% end %>
+<% end %>
+
+<% content_for :head_block do %>
+<style>
+  .ls-big { font-size: 17px; line-height: 1.7; }
+  .ls-small { font-size: 15px; }
+  .ls-h { font-size: 22px; font-weight: 600; }
+  .ls-text { font-size: 17px; line-height: 1.65; white-space: pre-wrap; font-family: inherit; }
+  pre.ls-text { background: #f8f9fa; border-radius: 6px; padding: 10px 12px; margin: 0; }
+  pre.ls-example { background: #f0fdf4; }
+  textarea.ls-text { background: #fffdf5; }
+  .ls-preview mark, .alert mark { background: #fde68a; padding: 0 2px; border-radius: 3px; }
+  .ls-preview { font-size: 14px; color: #6b7280; }
+  .ls-details summary { cursor: pointer; }
+</style>
+<% end %>
+
+<% content_for :scripts_block do %>
+<script>
+(function () {
+  function flash(btn, text) { var o = btn.textContent; btn.textContent = text; setTimeout(function () { btn.textContent = o; }, 1500); }
+  function copyText(text, btn) {
+    var done = function () { flash(btn, "已複製"); };
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done); return; }
+    var ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); document.body.removeChild(ta); done();
+  }
+  function valueOf(id) { var el = document.getElementById(id); return el.tagName === "TEXTAREA" ? el.value : el.innerText; }
+  function preview(ta) {
+    var box = document.querySelector('.ls-preview[data-for="' + ta.id + '"]'); if (!box) return;
+    var left = (ta.value.match(/【[^】]+】/g) || []);
+    box.innerHTML = left.length ? "還沒換掉：" + left.map(function (s) { return "<mark>" + s.replace(/</g, "&lt;") + "</mark>"; }).join(" ") : "✅ 黃字都換好了";
+  }
+  document.querySelectorAll(".js-ls-edit").forEach(function (ta) {
+    var saved = localStorage.getItem(ta.dataset.key); if (saved !== null) ta.value = saved;
+    preview(ta);
+    ta.addEventListener("input", function () { localStorage.setItem(ta.dataset.key, ta.value); preview(ta); });
+  });
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest(".js-ls-copy, .js-ls-name, .js-ls-reset"); if (!b) return;
+    var id = b.dataset.target;
+    if (b.classList.contains("js-ls-copy")) copyText(valueOf(id), b);
+    if (b.classList.contains("js-ls-name")) {
+      var name = document.getElementById("ls-name").value.trim();
+      if (!name) { flash(b, "先在上面打熟客名字"); return; }
+      copyText(valueOf(id).split("【客人名字】").join(name), b);
+    }
+    if (b.classList.contains("js-ls-reset")) {
+      var ta = document.getElementById(id); ta.value = ta.dataset.original; localStorage.removeItem(ta.dataset.key); preview(ta); flash(b, "已還原");
+    }
+  });
+})();
+</script>
+<% end %>
