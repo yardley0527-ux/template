@@ -117,6 +117,8 @@ module Muse
         product: d["product"], permalink: d["permalink"].presence, link_url: d["link_url"].presence,
         has_offer: d["has_offer"], cta: d["cta"].presence,
         text: d["text"].presence || d["caption"].presence,
+        images: Array(d["crm_image_urls"]).presence || (Array(d["image_urls"]) + Array(d["image_url"])).select { |u| u.is_a?(String) && u.start_with?("http") },
+        image_error: d["crm_image_error"].presence,
         metrics: metric&.dig(:data), checkpoint: metric&.dig(:checkpoint), measured_at: metric&.dig(:measured_at),
         metrics_status: metrics_status(kind, at, metric),
         dm_count: dm_counts[r.external_id.to_s].to_i

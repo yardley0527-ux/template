@@ -11,6 +11,10 @@ class MuseRecord < ApplicationRecord
   def self.ingest!(account, item, received_at: Time.current)
     external_id = pick(item, ID_KEYS)
     record = external_id ? find_or_initialize_by(muse_account: account, external_id: external_id) : new(muse_account: account)
+    # 貼文／限動的圖片轉存 Cloudinary；重送沒帶圖時保留上次存好的圖
+    kept = record.payload.is_a?(Hash) ? record.payload["crm_image_urls"] : nil
+    item = item.merge("crm_image_urls" => kept) if kept.present? && item["crm_image_urls"].blank?
+    item = Muse::ImageStore.process!(account, item)
     record.assign_attributes(
       record_type: pick(item, TYPE_KEYS)&.truncate(100),
       title: pick(item, TITLE_KEYS)&.truncate(250),

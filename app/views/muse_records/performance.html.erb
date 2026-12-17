@@ -91,6 +91,15 @@
       <td class="text-nowrap"><%= c[:posted_at]&.strftime("%-m/%-d %H:%M") %></td>
       <td><%= c[:format] %><% if c[:series] %><div class="muted"><%= c[:series] %></div><% end %></td>
       <td>
+        <% if c[:images].any? %>
+          <div class="d-flex flex-wrap gap-1 mb-1">
+            <% c[:images].first(10).each do |img| %>
+              <%= link_to image_tag(img, style: "height:120px;width:auto;border-radius:6px;border:1px solid #e5e7eb", loading: "lazy", alt: c[:title].to_s), img, target: "_blank", rel: "noopener" %>
+            <% end %>
+          </div>
+        <% elsif c[:image_error] %>
+          <div class="na">圖片沒存成功：<%= c[:image_error].truncate(80) %></div>
+        <% end %>
         <div class="fw-bold">
           <% if c[:permalink] %><%= link_to c[:title], c[:permalink], target: "_blank", rel: "noopener" %><% else %><%= c[:title] %><% end %>
         </div>
