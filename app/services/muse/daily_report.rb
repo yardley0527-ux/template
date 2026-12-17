@@ -81,10 +81,16 @@ module Muse
       buyers = dms.select { |d| d[:orders].any? }
       lines = dms.map do |d|
         p = d[:record].payload.is_a?(Hash) ? d[:record].payload : {}
-        waiting = p["last_message_from"].to_s.match?(/customer|客人/) || d[:status].to_s.match?(/待回覆|未回覆/)
+        # 回覆狀態：先看 Muse 標的 status（已回覆／待回覆），沒標才看最後一句是誰講的
+        status = d[:status].to_s
+        replied = if status.match?(/待回覆|未回覆/) then false
+                  elsif status.include?("已回覆") then true
+                  else !p["last_message_from"].to_s.match?(/customer|客人/)
+                  end
         handle = d[:handle] || d[:raw_handle]
         parts = ["@#{handle.to_s.delete_prefix('@')}", d[:intent].presence, member_info(d[:member])]
-        parts << (d[:orders].any? ? "已下單 $#{n(d[:revenue].to_i)}" : (waiting ? "客人最後發話" : nil))
+        parts << (replied ? "已回覆" : "⚠️未回覆")
+        parts << "已下單 $#{n(d[:revenue].to_i)}" if d[:orders].any?
         "・#{parts.compact.join('｜')}\n#{ig_url(handle)}"
       end
       ["【私訊】新私訊 #{dms.size} 人（對到會員 #{dms.count { |d| d[:member] }}）",
