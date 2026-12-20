@@ -77,28 +77,62 @@ module Muse
     end
 
     # 每位私訊客人一個區塊：帳號（誰先傳・類型・回覆狀態）／卡別・單數・累積／最近購買／IG 連結
+    # 私訊分層，避免私訊多的帳號（例如留言關鍵字自動私訊上百人）洗版：
+    #   1. ⚠️未回覆、私訊後已下單：完整區塊（卡別、購買紀錄、IG 連結），未回覆排最上面
+    #   2. 客人主動・已回覆：一行（意圖・卡別・累積）＋IG 連結
+    #   3. 帳號先傳・已回覆的會員：一行＋IG 連結，看哪些會員值得追（售後歡迎訊息在這）
+    #   4. 帳號先傳・已回覆的非會員：只寫人數（依意圖分），名單到私訊管理頁看
     def dm_block
-      # 客人主動私訊排前面
-      dms = @perf.dms.sort_by.with_index { |d, i| [starter(d) == "customer" ? 0 : 1, i] }
+      dms = @perf.dms
       buyers = dms.select { |d| d[:orders].any? }
-      blocks = dms.map do |d|
-        p = d[:record].payload.is_a?(Hash) ? d[:record].payload : {}
-        # 回覆狀態：先看 Muse 標的 status（已回覆／待回覆），沒標才看最後一句是誰講的
-        status = d[:status].to_s
-        replied = if status.match?(/待回覆|未回覆/) then false
-                  elsif status.include?("已回覆") then true
-                  else !p["last_message_from"].to_s.match?(/customer|客人/)
-                  end
-        handle = (d[:handle] || d[:raw_handle]).to_s.delete_prefix("@")
-        tags = [starter_label(p), d[:intent].presence, replied ? "已回覆" : "⚠️未回覆"]
+      replied = dms.to_h { |d| [d.object_id, replied?(d)] }
+      full, rest = dms.partition { |d| !replied[d.object_id] || d[:orders].any? }
+      customer, account = rest.partition { |d| starter(d) != "account" }
+      members, others = account.partition { |d| d[:member] }
+      full = full.sort_by.with_index { |d, i| [replied[d.object_id] ? 1 : 0, starter(d) == "customer" ? 0 : 1, i] }
+
+      blocks = full.map do |d|
+        handle = handle_of(d)
+        tags = [starter_label(payload(d)), d[:intent].presence, replied[d.object_id] ? "已回覆" : "⚠️未回覆"]
         tags << "私訊後已下單 $#{n(d[:revenue].to_i)}" if d[:orders].any?
         ["・@#{handle}（#{tags.compact.join('・')}）", *member_lines(d[:member]), ig_url(handle)].join("\n")
       end
+      blocks << compact_list("客人主動・已回覆 #{customer.size} 人", customer) if customer.any?
+      blocks << compact_list("帳號先傳・已回覆的會員 #{members.size} 人", members) if members.any?
+      if others.any?
+        by_intent = others.map { |d| d[:intent].presence || "其他" }.tally.sort_by { |_, c| -c }.map { |k, c| "#{k} #{c}" }.join("・")
+        blocks << "帳號先傳・已回覆的非會員 #{others.size} 人（#{by_intent}），名單看私訊管理"
+      end
+
+      unreplied = dms.count { |d| !replied[d.object_id] }
       by_customer = dms.count { |d| starter(d) == "customer" }
       by_account = dms.count { |d| starter(d) == "account" }
-      ["【私訊】#{dms.size} 人（客人主動 #{by_customer}・帳號先傳 #{by_account}・對到會員 #{dms.count { |d| d[:member] }}）",
-       *blocks,
-       "私訊後已下單 #{buyers.size} 人・$#{n(buyers.sum { |d| d[:revenue].to_i })}"].join("\n\n")
+      head = "【私訊】#{dms.size} 人（客人主動 #{by_customer}・帳號先傳 #{by_account}・對到會員 #{dms.count { |d| d[:member] }}）"
+      head += "\n⚠️ 未回覆 #{unreplied} 人" if unreplied.positive?
+      [head, *blocks, "私訊後已下單 #{buyers.size} 人・$#{n(buyers.sum { |d| d[:revenue].to_i })}"].join("\n\n")
+    end
+
+    # 一人一行：・@帳號（意圖・卡別・累積 $X）＋IG 連結
+    def compact_list(title, dms)
+      lines = dms.map do |d|
+        handle = handle_of(d)
+        who = d[:member] ? "#{d[:member][:level]}・累積 $#{n(member_orders(d[:member]).sum { |o| o[:amount] })}" : "非會員"
+        "・@#{handle}（#{d[:intent].presence || '其他'}・#{who}）\n#{ig_url(handle)}"
+      end
+      [title, *lines].join("\n")
+    end
+
+    def payload(d) = d[:record].payload.is_a?(Hash) ? d[:record].payload : {}
+
+    def handle_of(d) = (d[:handle] || d[:raw_handle]).to_s.delete_prefix("@")
+
+    # 回覆狀態：先看 Muse 標的 status（已回覆／待回覆），沒標才看最後一句是誰講的
+    def replied?(d)
+      status = d[:status].to_s
+      return false if status.match?(/待回覆|未回覆/)
+      return true if status.include?("已回覆")
+
+      !payload(d)["last_message_from"].to_s.match?(/customer|客人/)
     end
 
     # 誰先傳：Muse 的 started_by（customer／account），沒填＝不知道
@@ -117,7 +151,7 @@ module Muse
     def member_lines(member)
       return ["  非會員（CRM 查不到這個 IG）"] unless member
 
-      orders = member[:customer_ids].to_a.flat_map { |id| order_rows[id] || [] }.uniq { |o| o[:number] }.sort_by { |o| o[:date] }.reverse
+      orders = member_orders(member)
       lines = ["  卡別：#{member[:level]}｜#{orders.size} 單・累積 $#{n(orders.sum { |o| o[:amount] })}"]
       orders.first(RECENT_ORDERS).each do |o|
         date = o[:date].year == @day.year ? "#{o[:date].month}/#{o[:date].day}" : o[:date].strftime("%Y/%-m/%-d")
@@ -125,6 +159,10 @@ module Muse
       end
       lines << "  …還有 #{orders.size - RECENT_ORDERS} 單" if orders.size > RECENT_ORDERS
       lines
+    end
+
+    def member_orders(member)
+      member[:customer_ids].to_a.flat_map { |id| order_rows[id] || [] }.uniq { |o| o[:number] }.sort_by { |o| o[:date] }.reverse
     end
 
     def order_rows
