@@ -47,6 +47,22 @@ class SidebarEntryLivestreamTest < ActiveSupport::TestCase
     assert_equal %w[報告中心 每日營收儀表板 每週檢討報告 產品報告 新客月報 SEO\ 每日報告], titles
   end
 
+  test "報告中心 shows as a single link (no sub items) for admin" do
+    admin_role = Role.find_or_create_by!(key: "admin") { |r| r.name = "Admin" }
+    admin = User.create!(email: "sidebar-rc-admin@test.com", username: "sidebar_rc_admin", password: "password123", role: admin_role)
+    group = SidebarEntry.visible_for(admin).find { |g| g[:group_title] == "報告" }
+    assert_equal ["報告中心"], group[:children].map { |c| c[:title] }
+    assert_nil group[:children].first[:children]
+  end
+
+  test "SEO-only role sees SEO 每日報告 directly under 報告" do
+    role = Role.create!(key: "seo_only_test", name: "SEO only")
+    role.page_permissions.create!(controller_name: "seo_reports")
+    user = User.create!(email: "sidebar-seo@test.com", username: "sidebar_seo", password: "password123", role: role)
+    group = SidebarEntry.visible_for(user).find { |g| g[:group_title] == "報告" }
+    assert_equal ["SEO 每日報告"], group[:children].map { |c| c[:title] }
+  end
+
   # ── visible_for：sidebar 過濾邏輯（權限資料本身怎麼來的，由遷移測試專門覆蓋）──
 
   test "admin sees all 4 livestream entries regardless of page_permissions" do

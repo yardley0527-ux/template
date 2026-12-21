@@ -107,7 +107,9 @@ class SidebarEntry
           children: [
             # 2026-12-02 報告整合：每月營運報表、分產品檢討報告併進報告中心分頁，原網址保留
             # 2026-12-04 再整合：其他報告頁收在報告中心底下，各頁上方共用分頁列（shared/_report_center_nav）
-            { href: order_briefs_path, title: "報告中心", icon: "fa-file-alt", children: [
+            # 2026-12-21 側邊欄不再展開子項目（頁面上方分頁列就能切）：tabs_only 見 visible_for。
+            # children 留著給功能使用監控（PageView.sidebar_pages）和沒有報告中心權限的人用。
+            { href: order_briefs_path, title: "報告中心", icon: "fa-file-alt", tabs_only: true, children: [
               { href: order_briefs_path,          title: "報告中心",       icon: "fa-file-alt" },
               { href: daily_dashboard_path,       title: "每日營收儀表板", icon: "fa-tachometer-alt" },
               { href: weekly_briefing_path(week_start: "current"), title: "每週檢討報告", icon: "fa-calendar-alt" },
@@ -196,11 +198,11 @@ class SidebarEntry
     # Same shape as .all, but with pages the user's role can't access removed.
     def visible_for(user, product_key: nil)
       entries = all(product_key: product_key)
-      return entries if user&.admin?
+      allowed = user&.admin? ? nil : (user&.role&.page_permissions&.pluck(:controller_name) || [])
 
-      allowed = user&.role&.page_permissions&.pluck(:controller_name) || []
       entries.filter_map do |group|
-        children = filter_children(group[:children], allowed)
+        children = allowed ? filter_children(group[:children], allowed) : group[:children]
+        children = collapse_tabs_only(children, allowed)
         next if children.empty?
 
         group.merge(children: children)
@@ -208,6 +210,22 @@ class SidebarEntry
     end
 
     private
+
+    # tabs_only 的項目（報告中心）：進得去本頁的人只看到一個連結，子頁靠頁面上方分頁列切換；
+    # 進不去本頁的人（例如只有 SEO 報告權限）直接列出他能看的子頁。allowed 為 nil＝管理員。
+    def collapse_tabs_only(children, allowed)
+      children.flat_map do |child|
+        next [child] unless child[:tabs_only]
+
+        controller = PageRegistry.controller_for(child[:href])
+        own_allowed = allowed.nil? || controller.nil? || allowed.include?(controller)
+        if own_allowed
+          [child.except(:children, :tabs_only)]
+        else
+          Array(child[:children]).reject { |c| c[:href] == child[:href] }
+        end
+      end
+    end
 
     def filter_children(children, allowed)
       children.filter_map do |child|
