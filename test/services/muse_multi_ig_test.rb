@@ -37,4 +37,13 @@ class MuseMultiIgTest < ActiveSupport::TestCase
     assert_includes text, "@shengting_official"
     assert_includes text, "私訊後已下單 0 人（成交率 0.0%）"
   end
+
+  test "帳號先傳的售後歡迎訊息不列進日報" do
+    @account.muse_records.create!(record_type: "IG私訊", external_id: "shengting_official_dm_carol", title: "carol",
+      payload: { "account" => "shengting_official", "ig_account" => "carol", "intent" => "售後", "started_by" => "account",
+                 "first_message_at" => "2026-12-21T13:00:00+08:00", "status" => "已回覆" }, received_at: Time.zone.parse("2026-12-22 08:00"))
+    text = Muse::DailyReport.new(@account, @day, ig: "shengting_official").text
+    assert_not_includes text, "carol"
+    assert_includes text, "【私訊】2 人"
+  end
 end

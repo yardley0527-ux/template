@@ -81,10 +81,11 @@ module Muse
     # 私訊分層，避免私訊多的帳號（例如留言關鍵字自動私訊上百人）洗版：
     #   1. ⚠️未回覆、私訊後已下單：完整區塊（卡別、購買紀錄、IG 連結），未回覆排最上面
     #   2. 客人主動・已回覆：一行（意圖・卡別・累積）＋IG 連結
-    #   3. 帳號先傳・已回覆的會員：一行＋IG 連結，看哪些會員值得追（售後歡迎訊息在這）
+    #   3. 帳號先傳・已回覆的會員：一行＋IG 連結，看哪些會員值得追
+    # 帳號先傳的「售後」（給買家的售後歡迎訊息，本來就是買家）整個不列，也不算進人數、成交率。
     #   4. 帳號先傳・已回覆的非會員：只寫人數（依意圖分），名單到私訊管理頁看
     def dm_block
-      dms = @perf.dms
+      dms = @perf.dms.reject { |d| aftersales_welcome?(d) }
       buyers = dms.select { |d| d[:orders].any? }
       replied = dms.to_h { |d| [d.object_id, replied?(d)] }
       full, rest = dms.partition { |d| !replied[d.object_id] || d[:orders].any? }
@@ -113,6 +114,8 @@ module Muse
       rate = dms.any? ? "（成交率 #{(buyers.size * 100.0 / dms.size).round(1)}%）" : ""
       [head, *blocks, "私訊後已下單 #{buyers.size} 人#{rate}・$#{n(buyers.sum { |d| d[:revenue].to_i })}"].join("\n\n")
     end
+
+    def aftersales_welcome?(d) = d[:intent].to_s == "售後" && starter(d) == "account"
 
     # 一人一行：・@帳號（意圖・卡別・累積 $X）＋IG 連結
     def compact_list(title, dms)
