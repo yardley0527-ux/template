@@ -6,7 +6,6 @@ class CrownMembersController < ApplicationController
   TZ = "Asia/Taipei"
   RECENT_MONTHS = 4
   VIEWS = {
-    "all"     => "全部",
     "streak2" => "連續 2 個月",
     "streak3" => "連續 3 個月以上",
     "pending" => "本月還沒達標"
@@ -15,7 +14,7 @@ class CrownMembersController < ApplicationController
   def index
     @today = Time.current.in_time_zone(TZ).to_date
     @current = @today.beginning_of_month
-    @view = VIEWS.key?(params[:view]) ? params[:view] : "all"
+    @view = VIEWS.key?(params[:view]) ? params[:view] : "streak2"
     @level = params[:level].to_s.strip
 
     all = CrownMember.includes(:shopline_customer)
@@ -24,7 +23,6 @@ class CrownMembersController < ApplicationController
     pending_ids = all.reject { |m| current_spend.dig(m.shopline_customer_id, @current).to_f >= CrownMember::THRESHOLD }.map(&:shopline_customer_id)
 
     @counts = {
-      "all"     => all.size,
       "streak2" => all.count { |m| m.streak == 2 },
       "streak3" => all.count { |m| m.streak >= 3 },
       "pending" => pending_ids.size
@@ -35,7 +33,6 @@ class CrownMembersController < ApplicationController
             when "streak2" then all.where(streak: 2)
             when "streak3" then all.where("streak >= 3")
             when "pending" then all.where(shopline_customer_id: pending_ids)
-            else all
             end
     if @level.present?
       scope = scope.joins(:shopline_customer)

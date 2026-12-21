@@ -4,16 +4,16 @@
 
 <style>
   .crown-wrap { font-size: 16px; }
-  .crown-rule { background:#fff5f5; border-left:4px solid #c0392b; padding:10px 14px; margin-bottom:16px; }
+  .crown-rule { background:#faf6ea; border-left:4px solid #b8963e; padding:10px 14px; margin-bottom:16px; }
   .crown-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:16px; }
   .crown-card { border:1px solid #eee; border-radius:6px; padding:12px 14px; text-decoration:none!important; color:inherit; display:block; }
-  .crown-card.active { border-color:#c0392b; box-shadow:0 0 0 1px #c0392b inset; }
-  .crown-card .n { font-size:28px; font-weight:700; color:#c0392b; line-height:1.1; }
+  .crown-card.active { border-color:#b8963e; background:#faf6ea; }
+  .crown-card .n { font-size:28px; font-weight:700; color:#8a6d1f; line-height:1.1; }
   .crown-table td, .crown-table th { vertical-align:top; }
   .crown-months { display:flex; gap:6px; flex-wrap:wrap; }
   .crown-month { font-size:13px; padding:2px 6px; border-radius:4px; background:#f3f3f3; white-space:nowrap; }
-  .crown-month.ok { background:#fde2e2; color:#c0392b; font-weight:600; }
-  .crown-gift { color:#c0392b; font-size:14px; }
+  .crown-month.ok { background:#f3e9c9; color:#6b5416; font-weight:600; }
+  .crown-gift { color:#8a6d1f; font-size:14px; }
 </style>
 
 <div class="subheader">
@@ -40,10 +40,10 @@
 
   <div class="mb-3">
     卡別：
-    <%= link_to "全部", q.call(level: nil, page: nil), class: "btn btn-sm #{@level.blank? ? 'btn-danger' : 'btn-outline-secondary'}" %>
+    <%= link_to "全部", q.call(level: nil, page: nil), class: "btn btn-sm #{@level.blank? ? 'btn-secondary' : 'btn-outline-secondary'}" %>
     <% %w[黑卡 金卡 銀卡 白卡 一般會員].each do |lv| %>
       <% next unless @levels[lv] %>
-      <%= link_to "#{lv} #{@levels[lv]}", q.call(level: lv, page: nil), class: "btn btn-sm #{@level == lv ? 'btn-danger' : 'btn-outline-secondary'}" %>
+      <%= link_to "#{lv} #{@levels[lv]}", q.call(level: lv, page: nil), class: "btn btn-sm #{@level == lv ? 'btn-secondary' : 'btn-outline-secondary'}" %>
     <% end %>
   </div>
 
@@ -54,7 +54,7 @@
       <thead>
         <tr>
           <th>客人</th>
-          <th>近 <%= @month_keys.size %> 個月消費（紅色＝滿 $<%= number_with_delimiter(th) %>）</th>
+          <th>近 <%= @month_keys.size %> 個月消費（金色＝滿 $<%= number_with_delimiter(th) %>）</th>
           <th>最近一次購買</th>
           <th>皇冠會員贈品</th>
         </tr>

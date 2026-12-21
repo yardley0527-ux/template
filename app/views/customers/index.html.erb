@@ -214,7 +214,7 @@
                         <div class="small" style="color:#b91c1c;">⛔ <%= c.customer_profile.negative_tags.join("、") %>｜不主動聯絡</div>
                       <% end %>
                       <% Array(@pr_gifts_by_customer[c.id]).each do |g| %>
-                        <div class="small" style="color:<%= g.crown? ? '#c0392b' : '#8f6340' %>;" title="<%= g.note %>"><%= g.crown? ? "👑🎁" : "🎁" %> <%= g.summary %>（<%= g.given_on.strftime("%-m/%-d") %>）</div>
+                        <div class="small" style="color:<%= g.crown? ? '#8a6d1f' : '#8f6340' %>;" title="<%= g.note %>"><%= g.crown? ? "👑🎁" : "🎁" %> <%= g.summary %>（<%= g.given_on.strftime("%-m/%-d") %>）</div>
                       <% end %>
                       <div class="small text-muted">
                         <% if c.instagram_account.present? %>
