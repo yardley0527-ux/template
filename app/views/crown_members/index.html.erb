@@ -45,10 +45,9 @@
 
   <div class="mb-3">
     卡別：
-    <%= link_to "全部", q.call(level: nil, page: nil), class: "btn btn-sm #{@level.blank? ? 'btn-secondary' : 'btn-outline-secondary'}" %>
     <% %w[黑卡 金卡 銀卡 白卡 一般會員].each do |lv| %>
       <% next unless @levels[lv] %>
-      <%= link_to "#{lv} #{@levels[lv]}", q.call(level: lv, page: nil), class: "btn btn-sm #{@level == lv ? 'btn-secondary' : 'btn-outline-secondary'}" %>
+      <%= link_to "#{lv} #{@levels[lv]}", q.call(level: (@level == lv ? nil : lv), page: nil), title: (@level == lv ? "再點一次取消篩選" : nil), class: "btn btn-sm #{@level == lv ? 'btn-secondary' : 'btn-outline-secondary'}" %>
     <% end %>
   </div>
 
