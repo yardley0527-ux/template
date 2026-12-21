@@ -46,4 +46,19 @@ class MuseMultiIgTest < ActiveSupport::TestCase
     assert_not_includes text, "carol"
     assert_includes text, "【私訊】2 人"
   end
+
+  test "沒送私訊：分清楚昨日無私訊和沒送明細，不寫 0 人" do
+    kim = MuseAccount.create!(product_name: "清纖粉", muse_name: "Kim")
+    kim.muse_records.create!(record_type: "IG帳號每日數據", external_id: "bodyfit_daily_2026-12-21", title: "d",
+      payload: { "account" => "shengting.bodyfit", "date" => "2026-12-21", "followers" => 143,
+                 "content" => "抓取 08:10。私訊彙總：詢價 3、吃法 1，未回覆 0。" }, received_at: Time.zone.parse("2026-12-22 08:00"))
+    text = Muse::DailyReport.new(kim, @day).text
+    assert_includes text, "【私訊】這個帳號沒送私訊明細，私訊成交率算不出來"
+    assert_includes text, "Muse 彙總：私訊彙總：詢價 3、吃法 1，未回覆 0"
+    assert_not_includes text, "私訊後已下單 0 人"
+
+    kim.muse_records.first.update!(payload: kim.muse_records.first.payload.merge("content" => "抓取 08:10，昨日無私訊"))
+    text = Muse::DailyReport.new(kim, @day).text
+    assert_includes text, "【私訊】昨日無私訊"
+  end
 end

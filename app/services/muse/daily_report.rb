@@ -85,6 +85,8 @@ module Muse
     # 帳號先傳的「售後」（給買家的售後歡迎訊息，本來就是買家）整個不列，也不算進人數、成交率。
     #   4. 帳號先傳・已回覆的非會員：只寫人數（依意圖分），名單到私訊管理頁看
     def dm_block
+      return no_dm_block if @perf.dms.empty?
+
       dms = @perf.dms.reject { |d| aftersales_welcome?(d) }
       buyers = dms.select { |d| d[:orders].any? }
       replied = dms.to_h { |d| [d.object_id, replied?(d)] }
@@ -113,6 +115,18 @@ module Muse
       head += "\n⚠️ 未回覆 #{unreplied} 人" if unreplied.positive?
       rate = dms.any? ? "（成交率 #{(buyers.size * 100.0 / dms.size).round(1)}%）" : ""
       [head, *blocks, "私訊後已下單 #{buyers.size} 人#{rate}・$#{n(buyers.sum { |d| d[:revenue].to_i })}"].join("\n\n")
+    end
+
+    # 這天一筆私訊都沒收到：分清楚「沒人私訊」和「Muse 沒送私訊明細」（有些 Muse 依 Instagram 規則不逐筆送），
+    # 不寫「0 人・成交率」免得看起來像沒人私訊。Muse 寫在 ① content 裡的私訊彙總照抄。
+    def no_dm_block
+      return nil if daily.empty?
+
+      note = daily["content"].to_s
+      return "【私訊】昨日無私訊" if note.match?(/(昨日|昨天|當天|今日)?(無|沒有)(新)?私訊/)
+
+      summary = note.split(/[。；;\n]/).map(&:strip).select { |x| x.include?("私訊") }.join("；")
+      ["【私訊】這個帳號沒送私訊明細，私訊成交率算不出來", (summary.present? ? "Muse 彙總：#{summary.truncate(200)}" : nil)].compact.join("\n")
     end
 
     def aftersales_welcome?(d) = d[:intent].to_s == "售後" && starter(d) == "account"
