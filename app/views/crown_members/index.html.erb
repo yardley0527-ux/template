@@ -1,0 +1,111 @@
+<% content_for :page_title, "皇冠會員" %>
+<% th = CrownMember::THRESHOLD %>
+<% q = ->(extra = {}) { crown_members_path({ view: @view, level: @level.presence }.merge(extra).compact) } %>
+
+<style>
+  .crown-wrap { font-size: 16px; }
+  .crown-rule { background:#fff5f5; border-left:4px solid #c0392b; padding:10px 14px; margin-bottom:16px; }
+  .crown-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:16px; }
+  .crown-card { border:1px solid #eee; border-radius:6px; padding:12px 14px; text-decoration:none!important; color:inherit; display:block; }
+  .crown-card.active { border-color:#c0392b; box-shadow:0 0 0 1px #c0392b inset; }
+  .crown-card .n { font-size:28px; font-weight:700; color:#c0392b; line-height:1.1; }
+  .crown-table td, .crown-table th { vertical-align:top; }
+  .crown-months { display:flex; gap:6px; flex-wrap:wrap; }
+  .crown-month { font-size:13px; padding:2px 6px; border-radius:4px; background:#f3f3f3; white-space:nowrap; }
+  .crown-month.ok { background:#fde2e2; color:#c0392b; font-weight:600; }
+  .crown-gift { color:#c0392b; font-size:14px; }
+</style>
+
+<div class="subheader">
+  <h1 class="subheader-title">
+    <i class="subheader-icon fal fa-crown"></i> 👑 皇冠會員
+    <small>連續 2 個月以上、每月消費滿 $<%= number_with_delimiter(th) %> 的客人</small>
+  </h1>
+</div>
+
+<div class="crown-wrap">
+  <div class="crown-rule">
+    <strong>規則</strong>：連續 2 個月每月消費（已付款訂單加總）都滿 $<%= number_with_delimiter(th) %> 就上榜；中間 1 個月沒達標照樣保留；
+    最後一次達標後連續 <%= CrownMember::GRACE_MONTHS %> 個整月沒達標自動拿掉。每次匯入訂單後自動更新。
+  </div>
+
+  <div class="crown-cards">
+    <% CrownMembersController::VIEWS.each do |key, label| %>
+      <%= link_to q.call(view: key, page: nil), class: "crown-card #{'active' if @view == key}" do %>
+        <div class="n"><%= @counts[key] %></div>
+        <div><%= label %><%= key == "pending" ? "（#{@current.month} 月）" : "" %></div>
+      <% end %>
+    <% end %>
+  </div>
+
+  <div class="mb-3">
+    卡別：
+    <%= link_to "全部", q.call(level: nil, page: nil), class: "btn btn-sm #{@level.blank? ? 'btn-danger' : 'btn-outline-secondary'}" %>
+    <% %w[黑卡 金卡 銀卡 白卡 一般會員].each do |lv| %>
+      <% next unless @levels[lv] %>
+      <%= link_to "#{lv} #{@levels[lv]}", q.call(level: lv, page: nil), class: "btn btn-sm #{@level == lv ? 'btn-danger' : 'btn-outline-secondary'}" %>
+    <% end %>
+  </div>
+
+  <p class="text-muted">共 <%= @total %> 人，依連續月數、達標月份消費合計排序。</p>
+
+  <div class="table-responsive">
+    <table class="table table-sm crown-table">
+      <thead>
+        <tr>
+          <th>客人</th>
+          <th>近 <%= @month_keys.size %> 個月消費（紅色＝滿 $<%= number_with_delimiter(th) %>）</th>
+          <th>最近一次購買</th>
+          <th>皇冠會員贈品</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @members.each do |m| %>
+          <% c = m.shopline_customer %>
+          <% last = @last_orders[m.shopline_customer_id] %>
+          <tr>
+            <td style="min-width:180px;">
+              <div class="fw-500"><%= link_to (c&.full_name.presence || "(無名)"), customer_path(m.shopline_customer_id) %><%= crown_badge(m) %></div>
+              <div class="small text-muted">
+                <%= c&.membership_level.presence || "一般會員" %>
+                <% if c&.instagram_account.present? %>
+                  ・<a href="https://instagram.com/<%= c.instagram_account %>" target="_blank" rel="noopener noreferrer"><%= c.instagram_account %></a>
+                <% end %>
+              </div>
+              <div class="small text-muted">達標月份合計 $<%= number_with_delimiter(m.chain_amount.to_i) %></div>
+            </td>
+            <td>
+              <div class="crown-months">
+                <% @month_keys.each do |mk| %>
+                  <% amt = @spend.dig(m.shopline_customer_id, mk).to_f %>
+                  <span class="crown-month <%= 'ok' if amt >= th %>"><%= mk.month %>月 $<%= number_with_delimiter(amt.round) %></span>
+                <% end %>
+              </div>
+              <% cur = @spend.dig(m.shopline_customer_id, @current).to_f %>
+              <% if cur < th %>
+                <div class="small mt-1" style="color:#b45309;"><%= @current.month %> 月還差 $<%= number_with_delimiter((th - cur).round) %> 達標</div>
+              <% end %>
+            </td>
+            <td style="min-width:200px;">
+              <% if last %>
+                <div><%= last[:date].strftime(last[:date].year == @today.year ? "%-m/%-d" : "%Y/%-m/%-d") %>　$<%= number_with_delimiter(last[:amount].round) %></div>
+                <div class="small text-muted"><%= last[:items].truncate(60) %></div>
+              <% else %>—<% end %>
+            </td>
+            <td style="min-width:160px;">
+              <% Array(@crown_gifts[m.shopline_customer_id]).each do |g| %>
+                <div class="crown-gift">👑🎁 <%= g.summary %>（<%= g.given_on.strftime("%-m/%-d") %>）</div>
+              <% end %>
+              <%= link_to "＋記贈品", customer_path(m.shopline_customer_id, anchor: "pr-gifts"), class: "small" %>
+            </td>
+          </tr>
+        <% end %>
+        <% if @members.empty? %>
+          <tr><td colspan="4" class="text-center text-muted">沒有符合的客人</td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <%= render "shared/simple_pager", page: @page, total_pages: @total_pages, path_for: ->(n) { q.call(page: n) } %>
+</div>

@@ -55,6 +55,7 @@ class SidebarEntry
               { href: message_templates_path, title: "訊息公版", icon: "fa-copy" },
             ]},
             { href: high_spender_first_purchase_path, title: "破萬新客分析",   icon: "fa-gem" },
+            { href: crown_members_path,               title: "👑 皇冠會員",    icon: "fa-crown" },
             { href: high_value_orders_path,           title: "破8000訂單速覽", icon: "fa-fire", children: [
               { href: high_value_order_custom_messages_path, title: "客製化訊息", icon: "fa-comment-alt" },
               { href: high_value_follow_ups_path,            title: "待追蹤名單", icon: "fa-clock" },

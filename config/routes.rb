@@ -83,6 +83,7 @@ Rails.application.routes.draw do
   get '/livestream_reports', to: 'livestream_reports#index', as: :livestream_reports
   get '/video_topics', to: 'video_topics#index', as: :video_topics
   get '/livestream_scripts', to: 'livestream_scripts#index', as: :livestream_scripts
+  get '/crown_members', to: 'crown_members#index', as: :crown_members
   get '/chloe_playbook', to: 'chloe_playbook#index', as: :chloe_playbook
   get  '/malicious_returns',      to: 'malicious_returns#index', as: :malicious_returns
   post '/malicious_returns/sync', to: 'malicious_returns#sync',  as: :sync_malicious_returns
