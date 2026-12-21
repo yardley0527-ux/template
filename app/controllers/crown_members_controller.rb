@@ -37,7 +37,7 @@ class CrownMembersController < ApplicationController
     @total = scope.count
     @total_pages = [(@total / PER_PAGE.to_f).ceil, 1].max
     @page = params[:page].to_i.clamp(1, @total_pages)
-    @members = scope.includes(:shopline_customer).offset((@page - 1) * PER_PAGE).limit(PER_PAGE).to_a
+    @members = scope.includes(shopline_customer: :customer_profile).offset((@page - 1) * PER_PAGE).limit(PER_PAGE).to_a
 
     ids = @members.map(&:shopline_customer_id)
     @month_keys = (0...RECENT_MONTHS).map { |i| @current << (RECENT_MONTHS - 1 - i) }

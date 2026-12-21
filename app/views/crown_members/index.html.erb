@@ -33,6 +33,8 @@
   .crown-month.diamond { background:<%= tiers["diamond"][:bg] %>; color:<%= tiers["diamond"][:color] %>; }
   .crown-gift { color:#8a6d1f; }
   .nw { white-space:nowrap; }
+  .crown-products { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+  .crown-product { font-size:14px; padding:1px 8px; border:1px solid #ddd; border-radius:12px; color:#555; background:#fafafa; white-space:nowrap; }
 
   /* 平板、小筆電、手機：表格改成一人一張卡片（平板兩欄、手機一欄） */
   @media (max-width: 1199px) {
@@ -119,6 +121,13 @@
                 <%= c&.membership_level.presence || "一般會員" %>
                 <% if c&.instagram_account.present? %>・<a href="https://instagram.com/<%= c.instagram_account %>" target="_blank" rel="noopener noreferrer"><%= c.instagram_account %></a><% end %>
               </div>
+              <% bought = Array(c&.customer_profile&.shengting_product_tags) %>
+              <% if bought.any? %>
+                <% order = CustomerProfile::SHENGTING_PRODUCT_OPTIONS %>
+                <div class="crown-products" title="購買過苼莛的產品">
+                  <% bought.sort_by { |t| order.index(t) || 99 }.each do |t| %><span class="crown-product"><%= t %></span><% end %>
+                </div>
+              <% end %>
             </td>
 
             <td style="min-width:210px;max-width:280px;" data-label="<%= @view == "lapsed" ? "狀態" : "#{cm} 月狀態" %>">
