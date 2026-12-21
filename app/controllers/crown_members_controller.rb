@@ -1,51 +1,49 @@
 # frozen_string_literal: true
 
-# 皇冠會員專區：連續 2 個月以上、每月消費滿 $20,000 的客人（規則見 CrownMember，名單由 CrownMemberSync 每次匯入訂單後重算）
+# 皇冠會員專區：💎 鑽石／👑 黃金皇冠、本月未達標、已取消的歷史紀錄（規則見 CrownMember，CrownMemberSync 每次匯入訂單後重算）
 class CrownMembersController < ApplicationController
   PER_PAGE = 50
   TZ = "Asia/Taipei"
   RECENT_MONTHS = 4
   VIEWS = {
-    "streak2" => "連續 2 個月",
-    "streak3" => "連續 3 個月以上",
-    "pending" => "本月還沒達標"
+    "diamond" => "💎 鑽石皇冠",
+    "gold"    => "👑 黃金皇冠",
+    "pending" => "本月還沒達標",
+    "lapsed"  => "已取消（歷史紀錄）"
   }.freeze
 
   def index
     @today = Time.current.in_time_zone(TZ).to_date
     @current = @today.beginning_of_month
-    @view = VIEWS.key?(params[:view]) ? params[:view] : "streak2"
+    @view = VIEWS.key?(params[:view]) ? params[:view] : "diamond"
     @level = params[:level].to_s.strip
 
-    all = CrownMember.includes(:shopline_customer)
-    @month_keys = (0...RECENT_MONTHS).map { |i| @current << (RECENT_MONTHS - 1 - i) }
-    current_spend = monthly_spend(all.map(&:shopline_customer_id), [@current])
-    pending_ids = all.reject { |m| current_spend.dig(m.shopline_customer_id, @current).to_f >= CrownMember::THRESHOLD }.map(&:shopline_customer_id)
+    current = CrownMember.current.to_a
+    current_spend = monthly_spend(current.map(&:shopline_customer_id), [@current])
+    pending_ids = current.reject { |m| current_spend.dig(m.shopline_customer_id, @current).to_f >= m.threshold }.map(&:shopline_customer_id)
 
-    @counts = {
-      "streak2" => all.count { |m| m.streak == 2 },
-      "streak3" => all.count { |m| m.streak >= 3 },
-      "pending" => pending_ids.size
-    }
-    @levels = all.map { |m| m.shopline_customer&.membership_level.presence || "一般會員" }.tally
+    tiers = CrownMember.group(:tier).count
+    @counts = { "diamond" => tiers["diamond"].to_i, "gold" => tiers["gold"].to_i, "pending" => pending_ids.size, "lapsed" => tiers[nil].to_i }
 
     scope = case @view
-            when "streak2" then all.where(streak: 2)
-            when "streak3" then all.where("streak >= 3")
-            when "pending" then all.where(shopline_customer_id: pending_ids)
+            when "pending" then CrownMember.where(shopline_customer_id: pending_ids)
+            when "lapsed"  then CrownMember.lapsed
+            else CrownMember.where(tier: @view)
             end
+    @levels = scope.joins(:shopline_customer).group("COALESCE(NULLIF(shopline_customers.membership_level, ''), '一般會員')").count
     if @level.present?
       scope = scope.joins(:shopline_customer)
       scope = @level == "一般會員" ? scope.where(shopline_customers: { membership_level: [nil, "", "一般會員"] }) : scope.where(shopline_customers: { membership_level: @level })
     end
-    scope = scope.order(streak: :desc, chain_amount: :desc)
+    scope = @view == "lapsed" ? scope.order(gold_last_month: :desc, gold_longest: :desc) : scope.order(Arel.sql("tier = 'diamond' DESC"), streak: :desc, gold_longest: :desc)
 
     @total = scope.count
     @total_pages = [(@total / PER_PAGE.to_f).ceil, 1].max
     @page = params[:page].to_i.clamp(1, @total_pages)
-    @members = scope.offset((@page - 1) * PER_PAGE).limit(PER_PAGE).to_a
+    @members = scope.includes(:shopline_customer).offset((@page - 1) * PER_PAGE).limit(PER_PAGE).to_a
 
     ids = @members.map(&:shopline_customer_id)
+    @month_keys = (0...RECENT_MONTHS).map { |i| @current << (RECENT_MONTHS - 1 - i) }
     @spend = monthly_spend(ids, @month_keys)
     @last_orders = last_orders(ids)
     @crown_gifts = PrGift.where(shopline_customer_id: ids, kind: PrGift::CROWN_KIND).recent_first.group_by(&:shopline_customer_id)

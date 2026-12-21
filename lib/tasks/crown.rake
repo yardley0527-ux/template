@@ -1,7 +1,7 @@
 namespace :crown do
-  desc "重算皇冠會員（連續 2 個月每月消費滿 $20,000）"
+  desc "重算皇冠會員（💎 鑽石：連續 2 個月每月滿 3 萬；👑 黃金：連續 2 個月每月滿 2 萬）"
   task sync: :environment do
     r = CrownMemberSync.call
-    puts "皇冠會員 #{r[:active]} 人（新增 #{r[:added].size}、拿掉 #{r[:removed].size}）"
+    puts "💎 鑽石 #{r[:diamond]}、👑 黃金 #{r[:gold]}、已取消 #{r[:lapsed]}（本次變動 #{r[:changes].size}）"
   end
 end

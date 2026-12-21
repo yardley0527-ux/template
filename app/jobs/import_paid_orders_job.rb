@@ -49,10 +49,10 @@ class ImportPaidOrdersJob < ApplicationJob
       Rails.logger.warn "[ImportPaidOrdersJob] negative tag sync failed: #{e.class} - #{e.message}"
     end
 
-    # 皇冠會員（連續 2 個月每月消費滿 $20,000）重算。失敗只記 log。
+    # 皇冠會員（💎 鑽石 3 萬／👑 黃金 2 萬，連續 2 個月）重算。失敗只記 log。
     begin
       crown = CrownMemberSync.call
-      Rails.logger.info "[ImportPaidOrdersJob] crown members: #{crown[:active]} (+#{crown[:added].size} / -#{crown[:removed].size})"
+      Rails.logger.info "[ImportPaidOrdersJob] crown members: diamond #{crown[:diamond]} / gold #{crown[:gold]} / lapsed #{crown[:lapsed]} (changes #{crown[:changes].size})"
     rescue => e
       Rails.logger.warn "[ImportPaidOrdersJob] crown member sync failed: #{e.class} - #{e.message}"
     end

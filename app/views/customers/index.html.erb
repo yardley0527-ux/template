@@ -97,9 +97,10 @@
               <label class="form-label">皇冠會員</label>
               <%= select_tag :crown,
                 options_for_select([["全部", ""],
-                                    ["👑 連續 2 個月以上（#{@crown_counts['2']} 人）", "2"],
-                                    ["👑 連續 3 個月以上（#{@crown_counts['3']} 人）", "3"]], @crown),
-                class: "form-control", title: "每月消費滿 $20,000；連續 2 個整月沒達標就拿掉" %>
+                                    ["💎 鑽石皇冠（#{@crown_counts['diamond'].to_i} 人）", "diamond"],
+                                    ["👑 黃金皇冠（#{@crown_counts['gold'].to_i} 人）", "gold"],
+                                    ["曾經是皇冠、已取消（#{@crown_counts[nil].to_i} 人）", "lapsed"]], @crown),
+                class: "form-control", title: "💎 連續 2 個月每月滿 $30,000；👑 連續 2 個月每月滿 $20,000；連續 2 個整月沒達標就降級／取消" %>
             </div>
 
             <div class="col-sm-6 col-md-2 mt-md-2">

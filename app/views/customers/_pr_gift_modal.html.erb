@@ -19,9 +19,9 @@
         <div class="modal-body">
           <div class="form-group">
             <label>類別</label>
-            <%= f.select :kind, PrGift::KINDS, { selected: gift.kind.presence || (customer.crown_member ? PrGift::CROWN_KIND : "公關品") },
+            <%= f.select :kind, PrGift::KINDS, { selected: gift.kind.presence || (customer.crown_member&.active? ? PrGift::CROWN_KIND : "公關品") },
                   { class: "form-control" } %>
-            <% if customer.crown_member %><small class="text-muted">這位是皇冠會員（<%= customer.crown_member.label %>）</small><% end %>
+            <% if customer.crown_member&.active? %><small class="text-muted">這位是皇冠會員（<%= customer.crown_member.label %>）</small><% end %>
           </div>
           <div class="form-group">
             <label>產品</label>

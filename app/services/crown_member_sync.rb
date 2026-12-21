@@ -1,10 +1,9 @@
 # frozen_string_literal: true
 
 # 重算皇冠會員（規則見 CrownMember）。每次匯入訂單後跑（ImportPaidOrdersJob），也可以 rake crown:sync。
-# 看最近 LOOKBACK_MONTHS 個月；同一位客人用 shopline_customer_id 算。
-#   回傳 { active:, added: [id…], removed: [id…] }
+# 看全部訂單歷史；曾經拿過皇冠的人都留一列，取消只把 tier 清空。
+#   回傳 { diamond:, gold:, lapsed:, changes: [[customer_id, 原等級, 新等級]…] }
 class CrownMemberSync
-  LOOKBACK_MONTHS = 13
   TZ = "Asia/Taipei"
 
   def self.call(today: Time.current.in_time_zone(TZ).to_date) = new(today).call
@@ -15,77 +14,120 @@ class CrownMemberSync
   end
 
   def call
-    rows = qualified_rows
-    before = CrownMember.pluck(:shopline_customer_id)
+    before = CrownMember.pluck(:shopline_customer_id, :tier, :previous_tier, :tier_changed_on).to_h { |id, *rest| [id, rest] }
     now = Time.current
-    records = rows.map { |cid, chain| chain.merge(shopline_customer_id: cid, created_at: now, updated_at: now) }
-
-    CrownMember.transaction do
-      CrownMember.where.not(shopline_customer_id: rows.keys).delete_all
-      CrownMember.upsert_all(records, unique_by: :shopline_customer_id, update_only: %i[streak months since_month last_month chain_amount]) if records.any?
+    changes = []
+    records = build_rows.map do |cid, row|
+      old_tier, prev, changed_on = before[cid]
+      if before.key?(cid) ? old_tier != row[:tier] : row[:tier]
+        changes << [cid, old_tier, row[:tier]]
+        prev, changed_on = old_tier, @today
+      end
+      row.merge(shopline_customer_id: cid, previous_tier: prev, tier_changed_on: changed_on, created_at: now, updated_at: now)
     end
-    { active: rows.size, added: rows.keys - before, removed: before - rows.keys }
+
+    if records.any?
+      CrownMember.upsert_all(records, unique_by: :shopline_customer_id,
+                             update_only: records.first.keys - %i[shopline_customer_id created_at updated_at])
+    end
+    counts = CrownMember.group(:tier).count
+    { diamond: counts["diamond"].to_i, gold: counts["gold"].to_i, lapsed: counts[nil].to_i, changes: changes }
   end
 
-  # 每位客人每月消費 ≥ 門檻的月份 → 最新一段（中間沒有連續 GRACE 個整月沒達標）→ 有連續 ≥2 個月才上榜
-  def qualified_rows
-    monthly.group_by(&:first).each_with_object({}) do |(cid, ms), out|
-      months = ms.map { |_, m, amt| [m, amt] }.sort_by(&:first)
-      chain = latest_chain(months)
-      next if chain.empty?
-      next if gap(chain.last.first, @current) >= CrownMember::GRACE_MONTHS
+  # { customer_id => 欄位 }，只回傳曾經拿過皇冠（黃金標準連續 2 個月）的人
+  def build_rows
+    monthly.each_with_object({}) do |(cid, month_amts), out|
+      gold_list = month_amts.map(&:first)
+      diamond_list = month_amts.select { |_, a| a >= CrownMember::DIAMOND_THRESHOLD }.map(&:first)
+      g = status(gold_list)
+      next unless g[:ever]
 
-      runs = consecutive_runs(chain.map(&:first))
-      best = runs.max_by(&:size)
-      next if best.size < CrownMember::MIN_STREAK
+      d = status(diamond_list)
+      tier = if d[:active] then "diamond" elsif g[:active] then "gold" end
+      cur = tier == "diamond" ? d : g
+      missed_from = (tier == "diamond" ? diamond_list : gold_list).last
 
-      first_run = runs.find { |r| r.size >= CrownMember::MIN_STREAK }
       out[cid] = {
-        streak: best.size,
-        months: chain.map { |m, _| m.strftime("%Y-%m") },
-        since_month: first_run.first,
-        last_month: chain.last.first,
-        chain_amount: chain.sum { |_, a| a }
+        tier: tier,
+        streak: tier && cur[:streak],
+        since_month: tier && cur[:since],
+        best_tier: d[:ever] ? "diamond" : "gold",
+        gold_months: gold_list.map { |m| ym(m) },
+        diamond_months: diamond_list.map { |m| ym(m) },
+        gold_longest: g[:longest],
+        diamond_longest: d[:longest].to_i,
+        gold_last_month: gold_list.last,
+        diamond_last_month: diamond_list.last,
+        missed_months: months_after(missed_from).map { |m| ym(m) }
       }
     end
   end
 
   private
 
+  # { customer_id => [[月初, 金額]…] }，只留每月 ≥ 黃金門檻的月份，到本月為止
   def monthly
-    from = (@current << (LOOKBACK_MONTHS - 1))
     sql = <<~SQL
       WITH o AS (
         SELECT shopline_customer_id cid, order_number, MIN(order_date) d, MAX(total_amount) amt
         FROM shopline_orders
         WHERE payment_status = '已付款' AND shopline_customer_id IS NOT NULL
           AND order_number IS NOT NULL AND order_number <> ''
-          AND order_date >= :from
         GROUP BY 1, 2
+      ), m AS (
+        SELECT cid, date_trunc('month', d AT TIME ZONE 'UTC' AT TIME ZONE :tz)::date m, SUM(amt) amt
+        FROM o GROUP BY 1, 2
       )
-      SELECT cid, date_trunc('month', d AT TIME ZONE 'UTC' AT TIME ZONE :tz)::date m, SUM(amt)
-      FROM o GROUP BY 1, 2 HAVING SUM(amt) >= :threshold
+      SELECT cid, m, amt FROM m WHERE amt >= :threshold AND m <= :current ORDER BY cid, m
     SQL
-    ActiveRecord::Base.connection.select_rows(
-      ActiveRecord::Base.sanitize_sql([sql, { from: from.in_time_zone(TZ).beginning_of_day, tz: TZ, threshold: CrownMember::THRESHOLD }])
-    ).map { |cid, m, amt| [cid.to_i, Date.parse(m.to_s), amt.to_f] }
+    rows = ActiveRecord::Base.connection.select_rows(
+      ActiveRecord::Base.sanitize_sql([sql, { tz: TZ, threshold: CrownMember::GOLD_THRESHOLD, current: @current }])
+    )
+    rows.group_by(&:first).transform_keys(&:to_i).transform_values do |rs|
+      rs.map { |_, m, amt| [Date.parse(m.to_s), amt.to_f] }
+    end
+  end
+
+  # 一種等級的狀態：ever 曾經連續 2 個月、active 目前有效、streak 這段最長連續、since 這段起始、longest 全歷史最長
+  def status(months)
+    all_runs = consecutive_runs(months)
+    return { ever: false, active: false, longest: all_runs.map(&:size).max.to_i } unless all_runs.any? { |r| r.size >= CrownMember::MIN_STREAK }
+
+    chain = latest_chain(months)
+    runs = consecutive_runs(chain)
+    best = runs.max_by(&:size)
+    active = best.size >= CrownMember::MIN_STREAK && gap(chain.last, @current) < CrownMember::GRACE_MONTHS
+    { ever: true, active: active, streak: best.size,
+      since: runs.find { |r| r.size >= CrownMember::MIN_STREAK }&.first, longest: all_runs.map(&:size).max }
   end
 
   # 從最新往回找，達標月份之間空了 GRACE 個以上整月就斷開
   def latest_chain(months)
     chain = []
-    months.reverse_each do |m, amt|
-      break if chain.any? && gap(m, chain.first.first) >= CrownMember::GRACE_MONTHS
+    months.reverse_each do |m|
+      break if chain.any? && gap(m, chain.first) >= CrownMember::GRACE_MONTHS
 
-      chain.unshift([m, amt])
+      chain.unshift(m)
     end
     chain
   end
 
-  def consecutive_runs(months)
-    months.slice_when { |a, b| (a >> 1) != b }.to_a
+  def consecutive_runs(months) = months.slice_when { |a, b| (a >> 1) != b }.to_a
+
+  # 最後達標月之後到本月（含）的月份
+  def months_after(last)
+    return [] unless last
+
+    out = []
+    m = last >> 1
+    while m <= @current
+      out << m
+      m >>= 1
+    end
+    out
   end
 
   # a 到 b 中間隔了幾個整月（相鄰＝0）
   def gap(a, b) = (b.year * 12 + b.month) - (a.year * 12 + a.month) - 1
+  def ym(d) = d.strftime("%Y-%m")
 end

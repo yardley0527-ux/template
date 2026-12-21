@@ -1,37 +1,42 @@
 <% content_for :page_title, "皇冠會員" %>
-<% th = CrownMember::THRESHOLD %>
+<% tiers = CrownMember::TIERS %>
 <% q = ->(extra = {}) { crown_members_path({ view: @view, level: @level.presence }.merge(extra).compact) } %>
+<% md = ->(ym) { y, m = ym.split("-").map(&:to_i); y == @today.year ? "#{m}月" : "#{y}/#{m}月" } %>
 
 <style>
   .crown-wrap { font-size: 16px; }
-  .crown-rule { background:#faf6ea; border-left:4px solid #b8963e; padding:10px 14px; margin-bottom:16px; }
-  .crown-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:16px; }
+  .crown-rule { background:#faf6ea; border-left:4px solid #b8963e; padding:10px 14px; margin-bottom:16px; line-height:1.8; }
+  .crown-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:16px; }
   .crown-card { border:1px solid #eee; border-radius:6px; padding:12px 14px; text-decoration:none!important; color:inherit; display:block; }
   .crown-card.active { border-color:#b8963e; background:#faf6ea; }
-  .crown-card .n { font-size:28px; font-weight:700; color:#8a6d1f; line-height:1.1; }
+  .crown-card .n { font-size:28px; font-weight:700; color:#5b4a1d; line-height:1.1; }
   .crown-table td, .crown-table th { vertical-align:top; }
   .crown-months { display:flex; gap:6px; flex-wrap:wrap; }
   .crown-month { font-size:13px; padding:2px 6px; border-radius:4px; background:#f3f3f3; white-space:nowrap; }
-  .crown-month.ok { background:#f3e9c9; color:#6b5416; font-weight:600; }
+  .crown-month.gold { background:<%= tiers["gold"][:bg] %>; color:#6b5416; font-weight:600; }
+  .crown-month.diamond { background:<%= tiers["diamond"][:bg] %>; color:<%= tiers["diamond"][:color] %>; font-weight:600; }
+  .crown-hist { font-size:14px; line-height:1.7; }
   .crown-gift { color:#8a6d1f; font-size:14px; }
 </style>
 
 <div class="subheader">
   <h1 class="subheader-title">
-    <i class="subheader-icon fal fa-crown"></i> 👑 皇冠會員
-    <small>連續 2 個月以上、每月消費滿 $<%= number_with_delimiter(th) %> 的客人</small>
+    <i class="subheader-icon fal fa-crown"></i> 皇冠會員
+    <small>💎 鑽石皇冠／👑 黃金皇冠，額外的動態標記，不影響原本會員卡別</small>
   </h1>
 </div>
 
 <div class="crown-wrap">
   <div class="crown-rule">
-    <strong>規則</strong>：連續 2 個月每月消費（已付款訂單加總）都滿 $<%= number_with_delimiter(th) %> 就上榜；中間 1 個月沒達標照樣保留；
-    最後一次達標後連續 <%= CrownMember::GRACE_MONTHS %> 個整月沒達標自動拿掉。每次匯入訂單後自動更新。
+    <strong>💎 鑽石皇冠</strong>：連續 2 個月，每月消費滿 $<%= number_with_delimiter(CrownMember::DIAMOND_THRESHOLD) %>　
+    <strong>👑 黃金皇冠</strong>：連續 2 個月，每月消費滿 $<%= number_with_delimiter(CrownMember::GOLD_THRESHOLD) %><br>
+    連續 2 個整月沒達鑽石標準、但還符合黃金 → 降為黃金；連續 2 個整月沒達黃金標準 → 取消皇冠（歷史紀錄保留在「已取消」）。
+    每月消費＝當月已付款訂單加總，每次匯入訂單後自動更新。
   </div>
 
   <div class="crown-cards">
     <% CrownMembersController::VIEWS.each do |key, label| %>
-      <%= link_to q.call(view: key, page: nil), class: "crown-card #{'active' if @view == key}" do %>
+      <%= link_to q.call(view: key, level: nil, page: nil), class: "crown-card #{'active' if @view == key}" do %>
         <div class="n"><%= @counts[key] %></div>
         <div><%= label %><%= key == "pending" ? "（#{@current.month} 月）" : "" %></div>
       <% end %>
@@ -47,14 +52,15 @@
     <% end %>
   </div>
 
-  <p class="text-muted">共 <%= @total %> 人，依連續月數、達標月份消費合計排序。</p>
+  <p class="text-muted">共 <%= @total %> 人。<%= @view == "lapsed" ? "依最後達標月份排序（最近取消的在前）。" : "依等級、連續月數排序。" %></p>
 
   <div class="table-responsive">
     <table class="table table-sm crown-table">
       <thead>
         <tr>
           <th>客人</th>
-          <th>近 <%= @month_keys.size %> 個月消費（金色＝滿 $<%= number_with_delimiter(th) %>）</th>
+          <th>近 <%= @month_keys.size %> 個月消費（藍＝滿 3 萬、金＝滿 2 萬）</th>
+          <th>皇冠紀錄</th>
           <th>最近一次購買</th>
           <th>皇冠會員贈品</th>
         </tr>
@@ -64,26 +70,42 @@
           <% c = m.shopline_customer %>
           <% last = @last_orders[m.shopline_customer_id] %>
           <tr>
-            <td style="min-width:180px;">
-              <div class="fw-500"><%= link_to (c&.full_name.presence || "(無名)"), customer_path(m.shopline_customer_id) %><%= crown_badge(m) %></div>
+            <td style="min-width:190px;">
+              <div class="fw-500"><%= link_to (c&.full_name.presence || "(無名)"), customer_path(m.shopline_customer_id) %></div>
+              <div style="color:<%= m.color %>;font-weight:700;font-size:14px;"><%= m.label %></div>
               <div class="small text-muted">
                 <%= c&.membership_level.presence || "一般會員" %>
                 <% if c&.instagram_account.present? %>
                   ・<a href="https://instagram.com/<%= c.instagram_account %>" target="_blank" rel="noopener noreferrer"><%= c.instagram_account %></a>
                 <% end %>
               </div>
-              <div class="small text-muted">達標月份合計 $<%= number_with_delimiter(m.chain_amount.to_i) %></div>
             </td>
             <td>
               <div class="crown-months">
                 <% @month_keys.each do |mk| %>
                   <% amt = @spend.dig(m.shopline_customer_id, mk).to_f %>
-                  <span class="crown-month <%= 'ok' if amt >= th %>"><%= mk.month %>月 $<%= number_with_delimiter(amt.round) %></span>
+                  <% cls = amt >= CrownMember::DIAMOND_THRESHOLD ? "diamond" : (amt >= CrownMember::GOLD_THRESHOLD ? "gold" : "") %>
+                  <span class="crown-month <%= cls %>"><%= mk.month %>月 $<%= number_with_delimiter(amt.round) %></span>
                 <% end %>
               </div>
-              <% cur = @spend.dig(m.shopline_customer_id, @current).to_f %>
-              <% if cur < th %>
-                <div class="small mt-1" style="color:#b45309;"><%= @current.month %> 月還差 $<%= number_with_delimiter((th - cur).round) %> 達標</div>
+              <% if m.active? %>
+                <% cur = @spend.dig(m.shopline_customer_id, @current).to_f %>
+                <% if cur < m.threshold %>
+                  <div class="small mt-1" style="color:#b45309;"><%= @current.month %> 月還差 $<%= number_with_delimiter((m.threshold - cur).round) %> 達<%= tiers[m.tier][:name] %>標準</div>
+                <% elsif m.tier == "gold" && cur < CrownMember::DIAMOND_THRESHOLD %>
+                  <div class="small mt-1 text-muted"><%= @current.month %> 月再 $<%= number_with_delimiter((CrownMember::DIAMOND_THRESHOLD - cur).round) %> 達鑽石標準</div>
+                <% end %>
+              <% end %>
+            </td>
+            <td class="crown-hist" style="min-width:230px;">
+              <div>最高等級：<%= CrownMember.tier_name(m.best_tier) %></div>
+              <div>最長連續：<% if m.diamond_longest >= CrownMember::MIN_STREAK %>💎 <%= m.diamond_longest %> 個月・<% end %>👑 <%= m.gold_longest %> 個月</div>
+              <div>最後達標：<%= m.gold_last_month&.strftime("%Y/%-m") %><% if m.diamond_last_month %>（鑽石 <%= m.diamond_last_month.strftime("%Y/%-m") %>）<% end %></div>
+              <% if m.missed_months.any? %>
+                <div style="color:#b45309;">未達標：<%= m.missed_months.last(6).map { |ym| md.call(ym) }.join("、") %><%= "…共 #{m.missed_months.size} 個月" if m.missed_months.size > 6 %></div>
+              <% end %>
+              <% if m.tier_changed_on && m.previous_tier != m.tier %>
+                <div class="text-muted small"><%= m.tier_changed_on.strftime("%-m/%-d") %> <%= CrownMember.tier_name(m.previous_tier) || "無" %> → <%= CrownMember.tier_name(m.tier) || "取消" %></div>
               <% end %>
             </td>
             <td style="min-width:200px;">
@@ -101,7 +123,7 @@
           </tr>
         <% end %>
         <% if @members.empty? %>
-          <tr><td colspan="4" class="text-center text-muted">沒有符合的客人</td></tr>
+          <tr><td colspan="5" class="text-center text-muted">沒有符合的客人</td></tr>
         <% end %>
       </tbody>
     </table>

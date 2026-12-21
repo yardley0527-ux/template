@@ -1,21 +1,41 @@
 # frozen_string_literal: true
 
-# 皇冠會員（CrownMemberSync 重算，不要手動改）。規則：
-#   上榜：連續 2 個月、每月消費（已付款訂單，同一張訂單取 MAX(total_amount)，台灣時間月份）都 ≥ $20,000
-#   保留：之後只要不是連續 2 個整月沒達標，就繼續保留
-#   拿掉：最後一個達標月之後，連續 2 個整月都沒達標
-# streak＝這段期間最長連續達標月數，畫面上顯示「👑 連續 N 個月」
+# 皇冠會員（CrownMemberSync 從訂單重算，不要手動改；不影響原本會員卡別）。
+#   👑 黃金皇冠：連續 2 個月，每月消費 ≥ $20,000
+#   💎 鑽石皇冠：連續 2 個月，每月消費 ≥ $30,000
+#   每月消費＝已付款訂單加總（同一張訂單取 MAX(total_amount)，台灣時間月份）
+#   降級：連續 2 個整月沒達鑽石標準、但黃金資格還在 → 黃金皇冠
+#   取消：連續 2 個整月沒達黃金標準 → tier 清空（這一列保留，歷史紀錄不消失）
+#   中間只有 1 個月沒達標不影響。
 class CrownMember < ApplicationRecord
-  THRESHOLD = 20_000
+  GOLD_THRESHOLD = 20_000
+  DIAMOND_THRESHOLD = 30_000
   MIN_STREAK = 2
   GRACE_MONTHS = 2
+  TIERS = {
+    "diamond" => { name: "鑽石皇冠", icon: "💎", threshold: DIAMOND_THRESHOLD, color: "#2f5d8a", bg: "#e3ecf6" },
+    "gold"    => { name: "黃金皇冠", icon: "👑", threshold: GOLD_THRESHOLD,    color: "#8a6d1f", bg: "#f3e9c9" }
+  }.freeze
 
   belongs_to :shopline_customer
 
-  def label = "👑 連續 #{streak} 個月"
+  scope :current, -> { where.not(tier: nil) }
+  scope :lapsed,  -> { where(tier: nil) }
+
+  def self.tier_name(t) = t && "#{TIERS.dig(t, :icon)} #{TIERS.dig(t, :name)}"
+
+  def active? = tier.present?
+  def threshold = TIERS.dig(tier || "gold", :threshold)
+  def color = TIERS.dig(tier || best_tier, :color)
+  def label = active? ? "#{self.class.tier_name(tier)}・連續 #{streak} 個月" : "曾為#{self.class.tier_name(best_tier)}"
+  def best_longest = best_tier == "diamond" ? diamond_longest : gold_longest
 
   def tooltip
-    "皇冠會員：#{months.join('、')} 每月消費滿 $20,000" \
-      "（最後達標 #{last_month.strftime('%Y-%m')}，連續 #{GRACE_MONTHS} 個整月沒達標就拿掉）"
+    parts = []
+    parts << "鑽石達標月份：#{diamond_months.last(12).join('、')}" if diamond_months.any?
+    parts << "黃金達標月份：#{gold_months.last(12).join('、')}"
+    parts << "未達標：#{missed_months.join('、')}" if missed_months.any?
+    parts << "連續 #{GRACE_MONTHS} 個整月沒達標就降級／取消"
+    parts.join("\n")
   end
 end
