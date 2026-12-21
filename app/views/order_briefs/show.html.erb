@@ -310,11 +310,17 @@
     </div>
     <div class="panel-container show">
       <div class="panel-content">
-        <div id="sales-all" class="d-none"><%= [@sales_summary, *@sales].compact.join("\n\n") %></div>
+        <div id="sales-all" class="d-none"><%= [@sales_summary, @sales_actions, *@sales].compact.join("\n\n") %></div>
         <% if @sales_summary %>
           <div class="alert alert-info mb-3" style="color: #1f2d3d;">
             <button type="button" class="btn btn-xs btn-outline-primary float-right js-copy" data-target="sales-summary">複製</button>
             <div id="sales-summary" style="white-space: pre-wrap; font-size: 14px; line-height: 1.7;"><%= @sales_summary %></div>
+          </div>
+        <% end %>
+        <% if @sales_actions %>
+          <div class="alert alert-warning mb-3" style="color: #3d2f00;">
+            <button type="button" class="btn btn-xs btn-outline-dark float-right js-copy" data-target="sales-actions">複製</button>
+            <div id="sales-actions" style="white-space: pre-wrap; font-size: 14px; line-height: 1.7;"><%= @sales_actions %></div>
           </div>
         <% end %>
         <% @sales.each_with_index do |section, i| %>
@@ -346,6 +352,7 @@
 <% elsif @parts %>
   <% blocks = [] %>
   <% blocks << [:text, OrderBrief::Highlights.to_text(@report.label, @highlights)] if @highlights %>
+  <% blocks << [:text, OrderBrief::Highlights.to_text(@report.label, @actions, heading: "👉", suffix: "下一步行動")] if @actions %>
   <% blocks.concat(@parts) %>
   <% blocks.each_with_index do |(kind, *args), i| %>
     <div class="panel">

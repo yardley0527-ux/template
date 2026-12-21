@@ -60,6 +60,27 @@ module SalesDaily
       assert_includes text, "・10 月累計 $168,750，日均 $56,250，是日目標的 0.4 倍；照這個速度整月約 $1,743,750"
     end
 
+    test "下一步行動：營收掉＋很久沒傳名單、沒有黑金卡、新客、月目標落後；LINE 不發" do
+      order("#L1", "gold@example.com", DAY - 7, "全能12送1", 1, total: 100_000, checkout: 100_000)
+      MessageList.create!(name: "9/28 全能回購名單", sent_on: Date.new(2026, 9, 28), target_product: "全能", source: "manual")
+      text = LineDigest.new(DAY..DAY, line: FakeLine.new).actions
+
+      assert text.start_with?("👉 10/3 下一步行動\n1. 營收比上週同一天少 91%，最後一份人工名單是 9/28 傳的，已經 5 天沒傳 → 排下一份回購名單")
+      assert_includes text, "\n2. 1 位新客 → 照「CRM 今日待辦」3 天內歡迎"
+      assert_includes text, "\n3. 10 月目標 $4,650,000 還差 $4,481,250，剩 28 天每天要 $160,045（目前日均 $56,250）"
+      assert_not_includes text, "沒有黑卡、金卡下單" # 金卡客有買
+      assert_not_includes LineDigest.new(DAY, line: FakeLine.new).message, "下一步行動"
+    end
+
+    test "下一步行動：某天沒有黑金卡下單，列出黑金卡多久沒買的人數" do
+      ShoplineCustomer.create!(email: "black@example.com", full_name: "黑卡客", membership_level: "黑卡")
+      order("#B0", "black@example.com", Date.new(2026, 6, 1), "全能3", 1, total: 9000, checkout: 9000)
+      order("#N3", "new@example.com", Date.new(2026, 10, 4), "PDRN1", 1, total: 2750, checkout: 2750)
+      text = LineDigest.new(DAY..Date.new(2026, 10, 4), line: FakeLine.new).actions
+
+      assert_includes text, "10/4 沒有黑卡、金卡下單 → 黑金卡有 1 人超過 60 天沒買"
+    end
+
     test "重點摘要：多天時列最高最低的一天、沒有黑金卡的日子；上週沒訂單就不比" do
       order("#N2", "new@example.com", Date.new(2026, 10, 4), "PDRN1", 1, total: 2750, checkout: 2750)
       text = LineDigest.new(DAY..Date.new(2026, 10, 4), line: FakeLine.new).summary

@@ -75,6 +75,7 @@ class OrderBriefsController < ApplicationController
       return if @sales_empty
 
       @sales_summary = digest.summary
+      @sales_actions = digest.actions
       @sales = digest.sections
       @sales_charts = digest.charts
       @sales_title = "#{@report.label} 銷售日報"
@@ -83,6 +84,7 @@ class OrderBriefsController < ApplicationController
 
       # 有手寫重點（AI 暫停時本機寫好存的）就直接用，不打 API
       @highlights = OrderBrief::Highlights.stored(@report) || (OrderBrief::Highlights.call(@report) if params[:ai] == "1")
+      @actions = OrderBrief::Highlights.stored_actions(@report)
       @parts = OrderBrief::Sections.new(@report).parts
     end
   end

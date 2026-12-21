@@ -42,6 +42,13 @@ module OrderBrief
       OrderBriefNote.find_by(report_date: report.day)&.highlights.presence
     end
 
+    # 手寫的下一步行動（同 stored，只有單日）；沒有回 nil
+    def self.stored_actions(report)
+      return nil if report.multi_day?
+
+      OrderBriefNote.find_by(report_date: report.day)&.actions.presence
+    end
+
     # [{ "title" => ..., "details" => [...] }, ...] 或 nil
     def call
       return nil if AiReports.paused? # 暫停時簡報照發，只是沒有 AI 重點
@@ -58,9 +65,9 @@ module OrderBrief
 
     # LINE 純文字，照使用者的格式：「1. 結論」，補充一行一個「- 」
     # start：第一條的編號（分成好幾則發時，後面幾則要接著編號）
-    def self.to_text(day, highlights, start: 1)
+    def self.to_text(day, highlights, start: 1, heading: "📝", suffix: "重點")
       label = day.respond_to?(:month) ? "#{day.month}/#{day.day}" : day # 區間傳字串（Report#label）
-      lines = ["📝 #{label} 重點"]
+      lines = ["#{heading} #{label} #{suffix}"]
       highlights.each.with_index(start) do |h, i|
         lines += ["", "#{i}. #{h['title']}"]
         Array(h["details"]).each { |d| lines << "- #{d}" }

@@ -45,6 +45,8 @@ class OrderBriefsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "月累計"
     assert_includes response.body, "📝 10/22 重點摘要" # 最上面的摘要
     assert_includes response.body, 'data-target="sales-summary"'
+    assert_includes response.body, "👉 10/22 下一步行動"
+    assert_includes response.body, 'data-target="sales-actions"'
     assert_not_includes response.body, "回購 PDRN" # 不是訂單簡報
     assert_not_includes response.body, %(class="js-sales-chart") # 一天不畫圖
 
@@ -128,6 +130,21 @@ class OrderBriefsControllerTest < ActionDispatch::IntegrationTest
 
     get order_briefs_path, params: { date_from: (DAY - 1).iso8601, date: DAY.iso8601 }
     assert_not_includes response.body, "手寫結論" # 區間報告不套單日重點
+  end
+
+  test "有手寫下一步行動的日子，訂單簡報在重點後面顯示「下一步行動」" do
+    OrderBriefNote.create!(report_date: DAY, highlights: [{ "title" => "手寫結論", "details" => [] }],
+                           actions: [{ "title" => "傳全能回購名單", "details" => ["對象：Amy"] }])
+    sign_in @admin
+    get order_briefs_path, params: { date: DAY.iso8601 }
+    assert_includes response.body, "👉 10/22 下一步行動"
+    assert_includes response.body, "1. 傳全能回購名單"
+    assert_includes response.body, "- 對象：Amy"
+    assert_operator response.body.index("手寫結論"), :<, response.body.index("下一步行動")
+
+    OrderBriefNote.find_by(report_date: DAY).update!(actions: [])
+    get order_briefs_path, params: { date: DAY.iso8601 }
+    assert_not_includes response.body, "下一步行動"
   end
 
   test "生日名單可以直接在網頁產生" do

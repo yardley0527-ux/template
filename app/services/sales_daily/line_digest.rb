@@ -71,6 +71,14 @@ module SalesDaily
       [summary_title, *summary_lines.map { |line| "・#{line}" }].join("\n")
     end
 
+    # 摘要下面的「下一步行動」：照數字套固定規則，指出該做什麼、對哪一群人、看哪一頁（不指名到人，
+    # 要點名客人看訂單簡報手寫的行動和 CRM 今日待辦）。依急迫排序，最多 4 條。只放網頁。
+    def actions
+      list = [drop_action, vip_action, new_customer_action, month_action].compact.first(4)
+      list = ["數字都在正常範圍，照原本的名單和活動計畫走"] if list.empty?
+      ["👉 #{short_range} 下一步行動", *list.each_with_index.map { |a, i| "#{i + 1}. #{a}" }].join("\n")
+    end
+
     # 這幾天都沒有訂單（還沒匯入）
     def empty? = @days.all? { |date| totals[date].empty? }
 
@@ -318,6 +326,74 @@ module SalesDaily
       line = "#{@day.month} 月累計 #{money(total)}，日均 #{money(daily)}，是日目標的 #{(daily / DAILY_TARGET).round(1)} 倍"
       line += "；照這個速度整月約 #{money(daily * month_days)}" if @day < @day.end_of_month
       line
+    end
+
+    # ---- 0-1. 下一步行動（規則）----
+
+    DROP_ALERT = 0.15        # 營收比上週同期少超過 15%
+    NEW_SHARE_ALERT = 5      # 新客佔比比上週同期少超過 5 個百分點
+    LIST_GAP_DAYS = 3        # 超過 3 天沒傳人工名單
+    VIP_IDLE_DAYS = 60       # 黑卡、金卡超過 60 天沒買
+
+    def drop_action
+      prev = last_week.sum(&:amount)
+      total = range_amount
+      return unless prev.positive? && total < prev * (1 - DROP_ALERT)
+
+      line = "營收比#{last_week_name}少 #{((prev - total) / prev * 100).round}%"
+      last_sent = MessageList.manual.where("sent_on <= ?", @day).maximum(:sent_on)
+      if last_sent.nil? || (@day - last_sent).to_i >= LIST_GAP_DAYS
+        gap = last_sent ? "最後一份人工名單是 #{md(last_sent)} 傳的，已經 #{(@day - last_sent).to_i} 天沒傳" : "最近沒有傳人工名單"
+        "#{line}，#{gap} → 排下一份回購名單（逾期 30 天內＋14 天內到期的人），到訊息名單頁建好再傳"
+      else
+        "#{line}，#{md(last_sent)} 才傳過名單 → 先到訊息名單頁看那份的回購人數，再決定要不要補傳"
+      end
+    end
+
+    def vip_action
+      no_vip = @days.select { |date| rows_on(date).any? && old_rows(rows_on(date)).none? { |r| %w[黑卡 金卡].include?(level_of(r)) } }
+      return if no_vip.empty?
+
+      idle = idle_vip_count
+      "#{no_vip.map { |d| md(d) }.join('、')} 沒有黑卡、金卡下單 → 黑金卡有 #{idle} 人超過 #{VIP_IDLE_DAYS} 天沒買，從裡面挑回購到期的人傳回購名單（黑金卡回購率最高，先顧住）"
+    end
+
+    def new_customer_action
+      new_rows = rows.select(&:new_customer?)
+      count = new_rows.map(&:email).uniq.size
+      prev_total = last_week.sum(&:amount)
+      now_share = amount(rows).positive? ? amount(new_rows) / amount(rows) * 100 : 0
+      prev_share = prev_total.positive? ? last_week.sum(&:new_amount) / prev_total * 100 : nil
+
+      if count.zero?
+        "沒有新客 → 看廣告後台這幾天有沒有停投或素材疲乏"
+      elsif prev_share && prev_share - now_share > NEW_SHARE_ALERT
+        "新客佔比從 #{prev_share.round}% 掉到 #{now_share.round}% → 看廣告後台這幾天的新客成本和素材；#{count} 位新客照「CRM 今日待辦」3 天內歡迎＋說明怎麼吃，讓第一單吃完會回來"
+      else
+        "#{count} 位新客 → 照「CRM 今日待辦」3 天內歡迎＋說明怎麼吃，讓第一單吃完會回來"
+      end
+    end
+
+    def month_action
+      days = (@day.beginning_of_month..@day).map { |date| totals[date] }
+      total = days.sum(&:amount)
+      target = DAILY_TARGET * @day.end_of_month.day
+      left = (@day.end_of_month - @day).to_i
+      return if total >= target || left.zero?
+      return if (target - total) / left <= total / days.size # 照目前日均就會達標，不用提醒
+
+      "#{@day.month} 月目標 #{money(target)} 還差 #{money(target - total)}，剩 #{left} 天每天要 #{money((target - total) / left)}（目前日均 #{money(total / days.size)}）→ 剩下的天數優先推大組數方案、補傳回購名單"
+    end
+
+    # 黑卡、金卡（目前卡別）裡，最後一張已付款單在 VIP_IDLE_DAYS 天以前的人數
+    def idle_vip_count
+      emails = ShoplineCustomer.where(membership_level: %w[黑卡 金卡]).where.not(email: [nil, ""]).distinct.pluck(Arel.sql("lower(trim(email))"))
+      return 0 if emails.empty?
+
+      last = ShoplineOrder.where(payment_status: "已付款").where("order_date::date <= ?", @day)
+                          .where("lower(trim(email)) IN (?)", emails)
+                          .group(Arel.sql("lower(trim(email))")).maximum(Arel.sql("order_date::date"))
+      emails.count { |em| (d = last[em]) && d.to_date < @day - VIP_IDLE_DAYS }
     end
 
     def last_week_name = multi_day? ? "上週同期" : "上週同一天"
