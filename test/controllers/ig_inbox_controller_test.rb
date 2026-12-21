@@ -37,4 +37,19 @@ class IgInboxControllerTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_includes response.body, "找不到 chloechao0527 的 Meta 設定"
   end
+
+  test "分帳號：每個帳號的待回覆數，選帳號只看那個帳號；每則標客人傳給哪個帳號" do
+    other = IgConversation.create!(account_key: "shengting_official", conversation_id: "c2", customer_igsid: "U2", customer_username: "amy.wu")
+    other.ig_messages.create!(message_id: "m2", from_customer: true, text: "請問怎麼買", sent_at: 2.hours.ago)
+    other.refresh_state!
+
+    get ig_inbox_index_path
+    assert_includes response.body, "全部帳號"
+    assert_includes response.body, "→ @shengting_official"
+    assert_includes response.body, "@may.lin"
+
+    get ig_inbox_index_path(account: "shengting_official")
+    assert_includes response.body, "@amy.wu"
+    assert_not_includes response.body, "@may.lin"
+  end
 end

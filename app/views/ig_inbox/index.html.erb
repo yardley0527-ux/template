@@ -33,12 +33,25 @@
   <%= button_to "立即同步", sync_ig_inbox_index_path, method: :post, class: "btn btn-sm btn-outline-primary", form: { class: "mb-0" } %>
 </div>
 
+<% if @account_keys.size > 1 %>
+  <div class="d-flex flex-wrap mb-3" style="gap:8px;" id="ig-accounts">
+    <%= link_to ig_inbox_index_path(tab: @tab), class: "btn btn-sm #{@account ? 'btn-outline-primary' : 'btn-primary'}" do %>
+      全部帳號 <span class="badge badge-light"><%= @account_waiting.values.sum %></span>
+    <% end %>
+    <% @account_keys.each do |k| %>
+      <%= link_to ig_inbox_index_path(tab: @tab, account: k), class: "btn btn-sm #{@account == k ? 'btn-primary' : 'btn-outline-primary'}" do %>
+        @<%= k %> <span class="badge badge-<%= @account_waiting[k].to_i.positive? ? 'danger' : 'light' %>"><%= @account_waiting[k].to_i %></span>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>
+
 <div class="row">
   <div class="col-lg-8">
     <ul class="nav nav-tabs mb-3">
       <% IgInboxController::TABS.each do |key, label| %>
         <li class="nav-item">
-          <%= link_to ig_inbox_index_path(tab: key), class: "nav-link #{'active' if @tab == key}" do %>
+          <%= link_to ig_inbox_index_path(tab: key, account: @account), class: "nav-link #{'active' if @tab == key}" do %>
             <%= label %><% if @counts[key] %> <span class="badge badge-<%= key == 'waiting' ? 'danger' : 'secondary' %>"><%= @counts[key] %></span><% end %>
           <% end %>
         </li>
@@ -46,7 +59,7 @@
     </ul>
 
     <% if params[:category].present? %>
-      <p class="small">只看「<%= params[:category] %>」 <%= link_to "顯示全部", ig_inbox_index_path(tab: @tab) %></p>
+      <p class="small">只看「<%= params[:category] %>」 <%= link_to "顯示全部", ig_inbox_index_path(tab: @tab, account: @account) %></p>
     <% end %>
 
     <% @conversations.each do |c| %>
@@ -55,6 +68,7 @@
         <div class="panel-hdr">
           <h2>
             <a href="https://www.instagram.com/<%= c.customer_username %>/" target="_blank" rel="noopener"><%= c.display_name %></a>
+            <span class="badge badge-info ml-2" title="客人傳給哪個 IG 帳號">→ @<%= c.account_key %></span>
             <% if c.category %><span class="badge badge-light ml-2"><%= c.category %></span><% end %>
             <% if c.sensitive %><span class="badge badge-danger ml-1">⚠️ <%= c.sensitive_reason || "敏感" %></span><% end %>
           </h2>
@@ -109,7 +123,7 @@
         <table class="table table-sm mb-0">
           <% @category_counts.each do |category, n| %>
             <tr>
-              <td><%= category ? link_to(category, ig_inbox_index_path(tab: "waiting", category: category)) : "還沒分類" %></td>
+              <td><%= category ? link_to(category, ig_inbox_index_path(tab: "waiting", category: category, account: @account)) : "還沒分類" %></td>
               <td class="text-right fw-700"><%= n %></td>
             </tr>
           <% end %>

@@ -9,7 +9,12 @@ class IgInboxController < ApplicationController
     IgInboxSyncJob.perform_later if @configured && stale?
 
     @tab = params[:tab].presence_in(TABS.keys) || "waiting"
-    scope = IgConversation.includes(:ig_messages)
+    # 分帳號看：每個 IG 帳號各自的待回覆數；選了帳號就只看那個帳號（分類、數字都跟著篩）
+    @account_keys = (IgInbox::Client.accounts.map(&:key) + IgConversation.distinct.pluck(:account_key)).uniq.sort
+    @account = params[:account].presence_in(@account_keys)
+    @account_waiting = IgConversation.waiting.group(:account_key).count
+    base = @account ? IgConversation.where(account_key: @account) : IgConversation.all
+    scope = base.includes(:ig_messages)
     @conversations =
       case @tab
       when "waiting" then scope.waiting.order(sensitive: :desc, last_customer_message_at: :asc)
@@ -19,8 +24,8 @@ class IgInboxController < ApplicationController
     @conversations = @conversations.where(category: params[:category]) if params[:category].present?
     @conversations = @conversations.limit(100)
 
-    @counts = { "waiting" => IgConversation.waiting.count, "ignored" => IgConversation.where(status: "ignored").count }
-    @category_counts = IgConversation.waiting.group(:category).count.sort_by { |_, n| -n }
+    @counts = { "waiting" => base.waiting.count, "ignored" => base.where(status: "ignored").count }
+    @category_counts = base.waiting.group(:category).count.sort_by { |_, n| -n }
     @digest = IgInboxDigest.where(status: %w[done pending failed]).order(day: :desc).first
   end
 
