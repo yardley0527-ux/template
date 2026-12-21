@@ -190,6 +190,7 @@ Rails.application.routes.draw do
   get  '/muse/notices', to: 'muse_notice_feed#index', as: :muse_notice_feed
   post '/muse/notices/ack', to: 'muse_notice_feed#ack', as: :muse_notice_ack
   resources :muse_notices, only: [:index, :create, :update, :destroy]
+  resources :ig_insights, only: [:index]
   resources :seo_reports, only: [:index]
   post '/line_bot/webhook', to: 'line_bot#webhook'
   get '/order_briefs', to: 'order_briefs#show', as: :order_briefs

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_21_140000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_21_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -763,6 +763,23 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_140000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["day"], name: "index_ig_inbox_digests_on_day", unique: true
+  end
+
+  create_table "ig_insight_snapshots", force: :cascade do |t|
+    t.string "account_key", null: false
+    t.string "kind", null: false
+    t.string "external_id", null: false
+    t.date "day", null: false
+    t.datetime "posted_at"
+    t.string "media_type"
+    t.string "permalink"
+    t.text "caption"
+    t.jsonb "metrics", default: {}, null: false
+    t.datetime "fetched_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_key", "kind", "day"], name: "index_ig_insight_snapshots_on_account_key_and_kind_and_day"
+    t.index ["account_key", "kind", "external_id"], name: "idx_ig_insight_snapshots_unique", unique: true
   end
 
   create_table "ig_messages", force: :cascade do |t|

@@ -47,6 +47,11 @@ module IgInbox
     end
 
     # 回覆客人；human_agent: true 時加「真人客服」標記（客人最後一則訊息超過 24 小時、7 天內）
+    # 一般 GET（IG 成效數據用）：path 例如 "17841.../insights"
+    def get_path(path, params = {})
+      get("#{base}/#{path}?#{URI.encode_www_form(params.merge(access_token: @account.token))}")
+    end
+
     def send_text(igsid, text, human_agent: false)
       payload = { recipient: { id: igsid }, message: { text: text } }
       payload.merge!(messaging_type: "MESSAGE_TAG", tag: "HUMAN_AGENT") if human_agent

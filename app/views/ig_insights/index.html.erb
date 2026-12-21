@@ -1,0 +1,111 @@
+<%# app/views/ig_insights/index.html.erb %>
+<% content_for :page_title, "IG 官方成效" %>
+<% n = ->(v) { v.nil? ? "—" : number_with_delimiter(v) } %>
+<% diff = ->(a, b) { (a.is_a?(Numeric) && b.is_a?(Numeric) && b.positive?) ? "#{((a - b) * 100.0 / b).round}%" : "" } %>
+<style>
+  .igi-page { font-size: 19px; }
+  .igi-page h4 { font-size: 26px; }
+  .igi-page .muted { color: #6c757d; font-size: 17px; }
+  .igi-page table { font-size: 19px; }
+  .igi-page th { font-size: 18px; white-space: nowrap; }
+  .igi-page td { vertical-align: top; }
+  .igi-page .muse { color: #8a6d00; font-size: 17px; }
+  .igi-page .btn { font-size: 17px; }
+  .igi-cap { max-width: none; font-size: 17px; }
+  @media (max-width: 767px) {
+    .igi-page thead { display: none; }
+    .igi-page tr { display: block; border-bottom: 1px solid #e6e9ee; padding: 8px 0; }
+    .igi-page td { display: block; border: 0 !important; padding: 2px 8px; }
+    .igi-page td[data-label]::before { content: attr(data-label) "："; color: #6c757d; }
+  }
+</style>
+
+<div class="igi-page">
+  <h4 class="mb-2">IG 官方成效（Meta 官方數據）</h4>
+  <p class="muted mb-3">
+    每天 10:00 自動抓（帳號每日重抓最近 3 天、貼文最近 25 則、目前還在的限動）。日期一律台灣時間。
+    帳號每日表的<span class="muse">黃色小字</span>是 Muse 送的同一天數字（Muse 用 IG 的日期標籤，日界可能跟台灣時間不同，差距大多來自這裡）。
+    <% if @last_fetched %>最後抓取：<%= @last_fetched.in_time_zone("Asia/Taipei").strftime("%-m/%-d %H:%M") %><% end %>
+  </p>
+
+  <% if @key.nil? %>
+    <div class="alert alert-info">還沒有資料。明天 10:00 會自動抓第一次。</div>
+  <% else %>
+    <div class="mb-3">
+      <% @keys.each do |k| %>
+        <%= link_to "@#{k}", ig_insights_path(account: k, tab: @tab), class: "btn btn-sm #{k == @key ? 'btn-primary' : 'btn-outline-primary'} mr-1 mb-1" %>
+      <% end %>
+    </div>
+    <ul class="nav nav-tabs mb-3">
+      <% IgInsightsController::TABS.each do |t, label| %>
+        <li class="nav-item"><%= link_to label, ig_insights_path(account: @key, tab: t), class: "nav-link #{'active' if t == @tab}" %></li>
+      <% end %>
+    </ul>
+
+    <% if @tab == "days" %>
+      <div class="table-responsive">
+      <table class="table table-sm">
+        <thead><tr><th>日期</th><th>觸及</th><th>觀看</th><th>主頁瀏覽</th><th>互動</th><th>讚／留言／分享／收藏</th><th>網站點擊</th><th>粉絲數</th></tr></thead>
+        <tbody>
+        <% @rows.each do |r| %>
+          <% mu = @muse_days[r.day.iso8601]&.payload || {} %>
+          <tr>
+            <td data-label="日期" class="text-nowrap"><%= r.day.strftime("%-m/%-d") %>（<%= %w[日 一 二 三 四 五 六][r.day.wday] %>）</td>
+            <td data-label="觸及"><%= n.(r.m(:reach)) %><% if mu["account_reach"] %><div class="muse">Muse <%= n.(mu["account_reach"]) %> <%= diff.(r.m(:reach), mu["account_reach"]) %></div><% end %></td>
+            <td data-label="觀看"><%= n.(r.m(:views)) %><% if mu["views"] %><div class="muse">Muse <%= n.(mu["views"]) %> <%= diff.(r.m(:views), mu["views"]) %></div><% end %></td>
+            <td data-label="主頁瀏覽"><%= n.(r.m(:profile_views)) %><% if mu["profile_visits"] %><div class="muse">Muse <%= n.(mu["profile_visits"]) %></div><% end %></td>
+            <td data-label="互動"><%= n.(r.m(:total_interactions)) %></td>
+            <td data-label="讚／留言／分享／收藏" class="text-nowrap"><%= [r.m(:likes), r.m(:comments), r.m(:shares), r.m(:saves)].map { |v| n.(v) }.join(" / ") %></td>
+            <td data-label="網站點擊"><%= n.(r.m(:website_clicks)) %><% if mu.key?("bio_link_taps") %><div class="muse">Muse <%= n.(mu["bio_link_taps"]) %></div><% end %></td>
+            <td data-label="粉絲數"><%= n.(r.m(:followers)) %><% if mu["followers"] %><div class="muse">Muse <%= n.(mu["followers"]) %></div><% end %></td>
+          </tr>
+        <% end %>
+        </tbody>
+      </table>
+      </div>
+    <% else %>
+      <div class="table-responsive">
+      <table class="table table-sm">
+        <thead><tr><th>發布</th><th>內容</th><th>觸及</th><th>觀看</th>
+          <% if @tab == "stories" %><th>回覆</th><th>分享</th><th>互動</th><th>點擊動作</th>
+          <% else %><th>讚</th><th>留言</th><th>分享</th><th>收藏</th><% end %></tr></thead>
+        <tbody>
+        <% @rows.each do |r| %>
+          <tr>
+            <td data-label="發布" class="text-nowrap"><%= r.posted_at&.in_time_zone("Asia/Taipei")&.strftime("%-m/%-d %H:%M") %><div class="muted"><%= r.media_type %></div></td>
+            <td data-label="內容" class="igi-cap">
+              <% title = @muse_titles[r.external_id] %>
+              <% label = title.presence || r.caption.to_s.truncate(60).presence || "（沒有文字）" %>
+              <%= r.permalink.present? ? link_to(label, r.permalink, target: "_blank", rel: "noopener") : label %>
+              <% if title %><div class="muted">Muse 標題</div><% end %>
+            </td>
+            <td data-label="觸及"><%= n.(r.m(:reach)) %></td>
+            <td data-label="觀看"><%= n.(r.m(:views)) %></td>
+            <% if @tab == "stories" %>
+              <td data-label="回覆"><%= n.(r.m(:replies)) %></td>
+              <td data-label="分享"><%= n.(r.m(:shares)) %></td>
+              <td data-label="互動"><%= n.(r.m(:total_interactions)) %></td>
+              <td data-label="點擊動作"><%= n.(r.m(:navigation)) %></td>
+            <% else %>
+              <td data-label="讚"><%= n.(r.m(:likes)) %></td>
+              <td data-label="留言"><%= n.(r.m(:comments)) %></td>
+              <td data-label="分享"><%= n.(r.m(:shares)) %></td>
+              <td data-label="收藏"><%= n.(r.m(:saved)) %></td>
+            <% end %>
+          </tr>
+        <% end %>
+        </tbody>
+      </table>
+      </div>
+      <% if @tab == "stories" %><p class="muted">限動數字是抓取當下的累計（IG 限動 24 小時後就抓不到，會停在最後一次抓到的數字）。</p><% end %>
+    <% end %>
+
+    <% if @pages > 1 %>
+      <nav><ul class="pagination">
+        <% (1..@pages).each do |pg| %>
+          <li class="page-item <%= 'active' if pg == @page %>"><%= link_to pg, ig_insights_path(account: @key, tab: @tab, page: pg), class: "page-link" %></li>
+        <% end %>
+      </ul></nav>
+    <% end %>
+  <% end %>
+</div>

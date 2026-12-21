@@ -19,6 +19,11 @@ namespace :ig_inbox do
     end
   end
 
+  desc "抓 IG 官方成效數據（帳號每日／貼文／限動）存 ig_insight_snapshots；seo:daily 每天 10:00 會自動跑"
+  task insights: :environment do
+    puts IgInbox::Insights.call.inspect
+  end
+
   desc "整理某天的 IG 私訊（DATE=2026-11-01，預設昨天；FORCE=1 重做）"
   task digest: :environment do
     day = ENV["DATE"].present? ? Date.parse(ENV["DATE"]) : Date.current - 1
