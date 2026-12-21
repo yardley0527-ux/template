@@ -12,7 +12,7 @@
         <%= @customer.full_name&.first(1)&.upcase || "?" %>
       </div>
       <div class="customer-details">
-        <h1><%= @customer.full_name.presence || "（無姓名）" %></h1>
+        <h1><%= @customer.full_name.presence || "（無姓名）" %><%= crown_badge(@customer.crown_member) %></h1>
         <div class="customer-meta">
           <span>📧 <%= @customer.email.presence || "—" %></span>
           <span>📱 <%= @customer.mobile_phone.presence || @customer.phone.presence || "—" %></span>

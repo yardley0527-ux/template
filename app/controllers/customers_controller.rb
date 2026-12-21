@@ -86,6 +86,8 @@ class CustomersController < ApplicationController
     @first_big_set    = params[:first_big_set].to_s.strip
     @pr_gift          = params[:pr_gift].to_s.strip
     @negative_tag     = params[:negative_tag].to_s.strip
+    @crown            = params[:crown].to_s.strip
+    @crown_counts     = { "2" => CrownMember.count, "3" => CrownMember.where("streak >= 3").count }
     @pr_gift_options  = PrGift.group(:product_name).order(Arel.sql("COUNT(*) DESC")).count
 
     @membership_order = %w[黑卡 金卡 銀卡 白卡 一般會員 非會員]
@@ -167,6 +169,11 @@ class CustomersController < ApplicationController
     if @pr_gift.present?
       gifts = @pr_gift == PR_GIFT_ANY ? PrGift.all : PrGift.where(product_name: @pr_gift)
       scope = scope.where(id: gifts.select(:shopline_customer_id))
+    end
+
+    # 皇冠會員：2＝連續 2 個月以上（全部皇冠）、3＝連續 3 個月以上
+    if %w[2 3].include?(@crown)
+      scope = scope.where(id: CrownMember.where("streak >= ?", @crown.to_i).select(:shopline_customer_id))
     end
 
     if CustomerProfile::NEGATIVE_TAG_OPTIONS.include?(@negative_tag)
@@ -261,6 +268,7 @@ class CustomersController < ApplicationController
     gift_scope = PrGift.where(shopline_customer_id: @customers.map(&:id)).recent_first
     gift_scope = gift_scope.where(product_name: @pr_gift) if @pr_gift.present? && @pr_gift != PR_GIFT_ANY
     @pr_gifts_by_customer = gift_scope.group_by(&:shopline_customer_id)
+    @crowns = CrownMember.where(shopline_customer_id: @customers.map(&:id)).index_by(&:shopline_customer_id)
 
     # 首購來源：customer_purchase_summaries 每次匯入訂單後自動重算（第一筆已付款訂單），
     # 身份跟該表一致用 手機 > email 合併

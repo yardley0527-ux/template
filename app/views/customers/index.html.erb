@@ -94,6 +94,15 @@
             </div>
 
             <div class="col-sm-6 col-md-2 mt-md-2">
+              <label class="form-label">皇冠會員</label>
+              <%= select_tag :crown,
+                options_for_select([["全部", ""],
+                                    ["👑 連續 2 個月以上（#{@crown_counts['2']} 人）", "2"],
+                                    ["👑 連續 3 個月以上（#{@crown_counts['3']} 人）", "3"]], @crown),
+                class: "form-control", title: "每月消費滿 $20,000；連續 2 個整月沒達標就拿掉" %>
+            </div>
+
+            <div class="col-sm-6 col-md-2 mt-md-2">
               <label class="form-label">負向標籤</label>
               <%= select_tag :negative_tag,
                 options_for_select([["全部", ""]] + CustomerProfile::NEGATIVE_TAG_OPTIONS, @negative_tag),
@@ -195,7 +204,7 @@
                     </td>
                     <td data-label="姓名">
                       <div class="fw-500">
-                        <%= link_to (c.full_name.presence || "(無名)"), customer_path(c) %>
+                        <%= link_to (c.full_name.presence || "(無名)"), customer_path(c) %><%= crown_badge(@crowns[c.id]) %>
                         <% if @inactive_info[c.email] %>
                           <% warn_color = @inactive_info[c.email][:days] >= 180 ? "#c0392b" : "#2980b9" %>
                           <span style="color:<%= warn_color %>; font-size:0.75em;" title="未購警示">⚠</span>
@@ -205,7 +214,7 @@
                         <div class="small" style="color:#b91c1c;">⛔ <%= c.customer_profile.negative_tags.join("、") %>｜不主動聯絡</div>
                       <% end %>
                       <% Array(@pr_gifts_by_customer[c.id]).each do |g| %>
-                        <div class="small" style="color:#8f6340;" title="<%= g.note %>">🎁 <%= g.summary %>（<%= g.given_on.strftime("%-m/%-d") %>）</div>
+                        <div class="small" style="color:<%= g.crown? ? '#c0392b' : '#8f6340' %>;" title="<%= g.note %>"><%= g.crown? ? "👑🎁" : "🎁" %> <%= g.summary %>（<%= g.given_on.strftime("%-m/%-d") %>）</div>
                       <% end %>
                       <div class="small text-muted">
                         <% if c.instagram_account.present? %>

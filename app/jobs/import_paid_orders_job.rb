@@ -49,6 +49,14 @@ class ImportPaidOrdersJob < ApplicationJob
       Rails.logger.warn "[ImportPaidOrdersJob] negative tag sync failed: #{e.class} - #{e.message}"
     end
 
+    # 皇冠會員（連續 2 個月每月消費滿 $20,000）重算。失敗只記 log。
+    begin
+      crown = CrownMemberSync.call
+      Rails.logger.info "[ImportPaidOrdersJob] crown members: #{crown[:active]} (+#{crown[:added].size} / -#{crown[:removed].size})"
+    rescue => e
+      Rails.logger.warn "[ImportPaidOrdersJob] crown member sync failed: #{e.class} - #{e.message}"
+    end
+
     # 傳訊名單自動標「已買」：近 7 天買了名單目標商品、但名單還沒傳的人（原本要手動跑 message_lists:mark_purchased）。失敗只記 log。
     begin
       marked = MessageLists::MarkPurchased.recent

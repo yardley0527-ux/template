@@ -18,6 +18,12 @@
         </div>
         <div class="modal-body">
           <div class="form-group">
+            <label>類別</label>
+            <%= f.select :kind, PrGift::KINDS, { selected: gift.kind.presence || (customer.crown_member ? PrGift::CROWN_KIND : "公關品") },
+                  { class: "form-control" } %>
+            <% if customer.crown_member %><small class="text-muted">這位是皇冠會員（<%= customer.crown_member.label %>）</small><% end %>
+          </div>
+          <div class="form-group">
             <label>產品</label>
             <%= f.select :product_name, options_for_select(options, selected),
                   { include_blank: "選擇產品" }, { class: "form-control pr-gift-product", required: true } %>

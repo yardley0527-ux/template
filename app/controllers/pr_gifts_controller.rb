@@ -49,7 +49,7 @@ class PrGiftsController < ApplicationController
 
   # 下拉選「其他」時，產品名稱改用自己輸入的那格
   def gift_attributes
-    raw = params.require(:pr_gift).permit(:product_name, :product_other, :quantity, :unit, :given_on, :note)
+    raw = params.require(:pr_gift).permit(:kind, :product_name, :product_other, :quantity, :unit, :given_on, :note)
     attrs = raw.except(:product_other).to_h
     attrs["product_name"] = raw[:product_other].to_s.strip if raw[:product_name] == OTHER_PRODUCT
     attrs["given_on"] = Date.current if attrs["given_on"].blank?

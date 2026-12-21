@@ -13,6 +13,7 @@
       <% @pr_gifts.each do |gift| %>
         <li class="mb-2">
           <span class="text-muted"><%= gift.given_on.strftime("%Y/%m/%d") %></span>
+          <% if gift.crown? %><span style="color:#c0392b;font-weight:700;">👑 皇冠會員贈品</span><% end %>
           <strong><%= gift.summary %></strong>
           <% if gift.note.present? %><span class="text-muted small">（<%= gift.note %>）</span><% end %>
 

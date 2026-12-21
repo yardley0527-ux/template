@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_15_110000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_21_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -422,6 +422,19 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_15_110000) do
     t.index ["health_tags"], name: "index_customer_profiles_on_health_tags", using: :gin
     t.index ["product_tags"], name: "index_customer_profiles_on_product_tags", using: :gin
     t.index ["shopline_customer_id"], name: "index_customer_profiles_on_shopline_customer_id"
+  end
+
+  create_table "crown_members", force: :cascade do |t|
+    t.bigint "shopline_customer_id", null: false
+    t.integer "streak", null: false
+    t.string "months", default: [], null: false, array: true
+    t.date "since_month", null: false
+    t.date "last_month", null: false
+    t.decimal "chain_amount", precision: 12, scale: 2, default: "0.0", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["shopline_customer_id"], name: "index_crown_members_on_shopline_customer_id", unique: true
+    t.index ["streak"], name: "index_crown_members_on_streak"
   end
 
   create_table "customer_cohort_stats", force: :cascade do |t|
@@ -1612,6 +1625,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_15_110000) do
     t.string "created_by"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "kind", default: "公關品", null: false
     t.index ["shopline_customer_id", "given_on"], name: "index_pr_gifts_on_shopline_customer_id_and_given_on"
     t.index ["shopline_customer_id"], name: "index_pr_gifts_on_shopline_customer_id"
   end
