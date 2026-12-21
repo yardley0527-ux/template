@@ -13,7 +13,7 @@ namespace :ig_inbox do
 
     IgInboxSyncJob.perform_now
     puts "[ig_inbox:sync] #{SyncRun.where(source: 'ig_inbox').order(:id).last&.meta}"
-    if Time.current.hour >= 8
+    if Time.current.hour >= 8 && !AiReports.paused?
       digest = IgInbox::Digest.call(Date.current - 1)
       puts "[ig_inbox:sync] #{digest.day} 每日整理 #{digest.status} #{digest.error_message}"
     end
