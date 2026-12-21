@@ -3,6 +3,7 @@
 class MuseAccount < ApplicationRecord
   has_many :muse_records, dependent: :destroy
   has_many :muse_member_queries, dependent: :delete_all
+  has_many :muse_notice_acks, dependent: :delete_all
 
   validates :product_name, presence: true
   default_scope { order(:position, :id) }

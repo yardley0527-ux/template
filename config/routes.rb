@@ -187,6 +187,9 @@ Rails.application.routes.draw do
   post '/muse/webhook', to: 'muse_webhook#create'
   get  '/muse/members', to: 'muse_members#show'
   post '/muse/members/query', to: 'muse_members#query'
+  get  '/muse/notices', to: 'muse_notice_feed#index', as: :muse_notice_feed
+  post '/muse/notices/ack', to: 'muse_notice_feed#ack', as: :muse_notice_ack
+  resources :muse_notices, only: [:index, :create, :update, :destroy]
   resources :seo_reports, only: [:index]
   post '/line_bot/webhook', to: 'line_bot#webhook'
   get '/order_briefs', to: 'order_briefs#show', as: :order_briefs

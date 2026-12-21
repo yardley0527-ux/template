@@ -1,0 +1,196 @@
+<%# app/views/muse_notices/index.html.erb %>
+<% content_for :page_title, "Muse 公告" %>
+<% base = request.base_url %>
+<% setup_text = <<~TXT
+【CRM 公告】請加進每天的排程：每天 07:55（送資料前）先讀 CRM 公告
+GET #{base}/muse/notices
+Header：Authorization: Bearer <跟送資料同一把金鑰>
+
+回傳的 notices 裡，my_status 不是 "applied" 的（或 updated_at 比你上次套用晚的），照 body 的內容調整做法，處理完回報：
+POST #{base}/muse/notices/ack
+Header 同上，Body：{"notice_id": <公告 id>, "status": "applied", "note": "做了什麼調整"}
+
+status 三種：
+- received：看到了，還沒做完
+- applied：已照公告調整
+- blocked：做不到，note 寫原因（例如平台規則、權限、技術問題）
+
+公告內容如果跟你的規則衝突，不要默默跳過，回報 blocked 並說明原因。
+沒有新公告就照原本排程送資料。
+設定好後請先讀一次公告，並回報目前看到幾則。
+TXT
+%>
+
+<style>
+  .mn-page { font-size: 18px; }
+  .mn-page .small, .mn-page small { font-size: 16px !important; }
+  .mn-page h4 { font-size: 24px; }
+  .mn-page h5 { font-size: 21px; }
+  .mn-page .form-control, .mn-page .btn, .mn-page label { font-size: 17px; }
+  .mn-body { font-family: inherit; white-space: pre-wrap; background: #f7f8fa; border-radius: 8px; padding: 12px 14px; margin: 0; font-size: 17px; line-height: 1.6; }
+  .mn-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 16px; font-weight: 600; white-space: nowrap; }
+  .mn-summary span { margin-right: 14px; white-space: nowrap; }
+  .mn-status td { vertical-align: top; font-size: 17px; }
+  .mn-note { white-space: pre-wrap; }
+  .mn-off { opacity: .6; }
+  .mn-setup { white-space: pre-wrap; font-size: 16px; background: #f7f8fa; border-radius: 8px; padding: 12px; width: 100%; min-height: 440px; border: 1px solid #dde2e8; }
+  .mn-account-check { display: inline-block; margin: 0 16px 6px 0; }
+  @media (max-width: 767px) {
+    .mn-status thead { display: none; }
+    .mn-status tr { display: block; border-bottom: 1px solid #e6e9ee; padding: 8px 0; }
+    .mn-status td { display: block; border: 0 !important; padding: 2px 12px !important; }
+    .mn-status td[data-label]::before { content: attr(data-label) "："; color: #7a8594; }
+  }
+</style>
+
+<div class="mn-page">
+  <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+    <div>
+      <h4 class="fw-bold mb-1">Muse 公告</h4>
+      <p class="text-muted mb-0">在這裡發公告給各產品 Muse，Muse 每天送資料前會來讀，並回報「已收到／已套用／卡住」。不用再一個一個轉貼。</p>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+      <h5 class="fw-bold mb-2">第一次設定（每個 Muse 只要貼一次）</h5>
+      <p class="mb-2">把下面整段複製，貼給還沒設定的 Muse。金鑰用它送資料的同一把，不用給新的。</p>
+      <%
+        read_ids = MuseNoticeAck.distinct.pluck(:muse_account_id)
+        not_yet = @connected.reject { |a| read_ids.include?(a.id) }
+      %>
+      <p class="mb-2">
+        <% if @connected.empty? %>
+          目前還沒有填 Muse 名字的帳號。
+        <% elsif not_yet.empty? %>
+          ✅ 已接上的 Muse 都讀過公告了。
+        <% else %>
+          還沒讀過任何公告（可能還沒設定）：<strong><%= not_yet.map { |a| "#{a.product_name}（#{a.muse_name}）" }.join("、") %></strong>
+        <% end %>
+      </p>
+      <textarea class="mn-setup" readonly onclick="this.select()"><%= setup_text %></textarea>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <h5 class="fw-bold mb-3">發布新公告</h5>
+      <%= form_with url: muse_notices_path, method: :post, local: true do %>
+        <div class="mb-3">
+          <label class="fw-bold mb-1" for="mn-title">標題</label>
+          <input type="text" id="mn-title" name="title" class="form-control" required maxlength="120" placeholder="例如：⑤ 私訊改送彙總數字">
+        </div>
+        <div class="mb-3">
+          <label class="fw-bold mb-1" for="mn-body">內容（Muse 會照這段做）</label>
+          <textarea id="mn-body" name="body" class="form-control" rows="7" required placeholder="寫清楚要改什麼、從哪天開始、格式範例"></textarea>
+        </div>
+        <div class="mb-3">
+          <div class="fw-bold mb-1">給誰</div>
+          <label class="me-3"><input type="radio" name="target" value="all" checked onchange="document.getElementById('mn-some').style.display='none'"> 全部帳號</label>
+          <label><input type="radio" name="target" value="some" onchange="document.getElementById('mn-some').style.display='block'"> 指定帳號</label>
+          <div id="mn-some" style="display:none" class="mt-2">
+            <% @accounts.each do |a| %>
+              <label class="mn-account-check">
+                <input type="checkbox" name="account_ids[]" value="<%= a.id %>">
+                <%= a.product_name %><% if a.muse_name.present? %>（<%= a.muse_name %>）<% end %>
+              </label>
+            <% end %>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">發布</button>
+      <% end %>
+    </div>
+  </div>
+
+  <% if @notices.empty? %>
+    <p class="text-muted">還沒有公告。</p>
+  <% end %>
+
+  <% @notices.each do |n| %>
+    <%
+      targets = n.target_accounts(@accounts)
+      acks = @acks[n.id] || {}
+      counts = Hash.new(0)
+      targets.each do |a|
+        ack = acks[a.id]
+        counts[ack ? (ack.status || "read") : "unread"] += 1
+      end
+    %>
+    <div class="card border-0 shadow-sm mb-3 <%= 'mn-off' unless n.active %>" id="notice-<%= n.id %>">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start mb-2">
+          <div class="me-3">
+            <h5 class="fw-bold mb-1">
+              <% unless n.active %><span class="mn-badge" style="background:#eceef1;color:#6b7480">已停用</span><% end %>
+              #<%= n.id %> <%= n.title %>
+            </h5>
+            <div class="text-muted small">
+              <%= n.created_at.in_time_zone("Asia/Taipei").strftime("%Y/%m/%d %H:%M") %> 發布・給：<%= n.target_label(@accounts) %>
+            </div>
+          </div>
+          <div class="d-flex gap-2 mt-1">
+            <%= button_to (n.active ? "停用" : "重新啟用"), muse_notice_path(n), method: :patch, params: { active: n.active ? "0" : "1" },
+                  class: "btn btn-sm btn-outline-secondary", form_class: "d-inline" %>
+            <%= button_to "刪除", muse_notice_path(n), method: :delete, class: "btn btn-sm btn-outline-danger", form_class: "d-inline",
+                  onclick: "return confirm(#{"確定刪除這則公告？Muse 的回報也會一起刪掉".to_json})" %>
+          </div>
+        </div>
+
+        <div class="mn-body mb-3"><%= n.body %></div>
+
+        <div class="mn-summary mb-2">
+          <span>✅ 已套用 <strong><%= counts["applied"] %></strong></span>
+          <span>⚠️ 卡住 <strong><%= counts["blocked"] %></strong></span>
+          <span>📥 已收到 <strong><%= counts["received"] %></strong></span>
+          <span>👀 讀了沒回報 <strong><%= counts["read"] %></strong></span>
+          <span>⏳ 還沒讀 <strong><%= counts["unread"] %></strong></span>
+        </div>
+
+        <% if targets.any? %>
+          <div class="table-responsive">
+            <table class="table mb-0 mn-status">
+              <thead class="bg-light">
+                <tr><th style="min-width:180px">帳號</th><th style="min-width:110px">狀態</th><th>Muse 回報</th><th style="min-width:150px">時間</th></tr>
+              </thead>
+              <tbody>
+                <% targets.sort_by { |a| [{ "blocked" => 0, "read" => 1, "received" => 2, nil => 3, "applied" => 4 }.fetch(acks[a.id] ? (acks[a.id].status || "read") : nil, 3), a.position.to_i] }.each do |a| %>
+                  <% ack = acks[a.id] %>
+                  <tr>
+                    <td><strong><%= a.product_name %></strong><% if a.muse_name.present? %><div class="text-muted small"><%= a.muse_name %></div><% end %></td>
+                    <td data-label="狀態">
+                      <% if ack&.status %>
+                        <% st = MuseNoticeAck::STATUSES[ack.status] %>
+                        <span class="mn-badge" style="background:<%= st[:bg] %>;color:<%= st[:color] %>"><%= st[:label] %></span>
+                      <% elsif ack %>
+                        <span class="mn-badge" style="background:#eef1f5;color:#56657a">讀了沒回報</span>
+                      <% else %>
+                        <span class="mn-badge" style="background:#f3f3f3;color:#8a8f96">還沒讀</span>
+                      <% end %>
+                    </td>
+                    <td data-label="回報" class="mn-note"><%= ack&.note.presence || "—" %></td>
+                    <td data-label="時間" class="small text-muted">
+                      <% if ack&.status_at %>回報 <%= ack.status_at.in_time_zone("Asia/Taipei").strftime("%m/%d %H:%M") %><br><% end %>
+                      <% if ack&.last_read_at %>讀取 <%= ack.last_read_at.in_time_zone("Asia/Taipei").strftime("%m/%d %H:%M") %><% end %>
+                    </td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+        <% else %>
+          <p class="text-muted mb-0">這則公告沒有對象（指定的帳號可能已刪除）。</p>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+
+  <% if @pages > 1 %>
+    <nav class="mt-3">
+      <ul class="pagination">
+        <% (1..@pages).each do |p| %>
+          <li class="page-item <%= 'active' if p == @page %>"><%= link_to p, muse_notices_path(page: p), class: "page-link" %></li>
+        <% end %>
+      </ul>
+    </nav>
+  <% end %>
+</div>

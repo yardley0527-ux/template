@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_21_130000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_21_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -1467,6 +1467,31 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_130000) do
     t.index ["muse_account_id"], name: "index_muse_member_queries_on_muse_account_id"
   end
 
+  create_table "muse_notice_acks", force: :cascade do |t|
+    t.bigint "muse_notice_id", null: false
+    t.bigint "muse_account_id", null: false
+    t.string "status"
+    t.text "note"
+    t.datetime "first_read_at"
+    t.datetime "last_read_at"
+    t.datetime "status_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["muse_account_id"], name: "index_muse_notice_acks_on_muse_account_id"
+    t.index ["muse_notice_id", "muse_account_id"], name: "index_muse_notice_acks_on_muse_notice_id_and_muse_account_id", unique: true
+    t.index ["muse_notice_id"], name: "index_muse_notice_acks_on_muse_notice_id"
+  end
+
+  create_table "muse_notices", force: :cascade do |t|
+    t.string "title", null: false
+    t.text "body", null: false
+    t.integer "target_account_ids", default: [], null: false, array: true
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["active"], name: "index_muse_notices_on_active"
+  end
+
   create_table "muse_records", force: :cascade do |t|
     t.bigint "muse_account_id", null: false
     t.string "external_id"
@@ -2274,6 +2299,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_130000) do
   add_foreign_key "message_template_blocks", "message_templates"
   add_foreign_key "message_template_images", "message_template_blocks"
   add_foreign_key "muse_member_queries", "muse_accounts", on_delete: :cascade
+  add_foreign_key "muse_notice_acks", "muse_accounts", on_delete: :cascade
+  add_foreign_key "muse_notice_acks", "muse_notices", on_delete: :cascade
   add_foreign_key "muse_records", "muse_accounts"
   add_foreign_key "notifications", "users", column: "owner_user_id"
   add_foreign_key "page_permissions", "roles"
