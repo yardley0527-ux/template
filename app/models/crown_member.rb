@@ -28,6 +28,11 @@ class CrownMember < ApplicationRecord
   def threshold = TIERS.dig(tier || "gold", :threshold)
   def color = TIERS.dig(tier || best_tier, :color)
   def label = active? ? "#{self.class.tier_name(tier)}・連續 #{streak} 個月" : "曾為#{self.class.tier_name(best_tier)}"
+  # 目前等級：本月已達標（missed_months 是同步時算的，含本月）
+  def met_this_month? = active? && missed_months.empty?
+  # 上個月已經沒達標、本月是最後機會（本月沒達標，下個月就降級／取消）
+  def last_chance? = active? && missed_months.size >= GRACE_MONTHS
+
   def best_longest = best_tier == "diamond" ? diamond_longest : gold_longest
 
   def tooltip

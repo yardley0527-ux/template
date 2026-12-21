@@ -8,7 +8,7 @@ class CrownMembersController < ApplicationController
   VIEWS = {
     "diamond" => "💎 鑽石皇冠",
     "gold"    => "👑 黃金皇冠",
-    "pending" => "本月還沒達標",
+    "urgent"  => "⚠️ 本月沒達標就降級／取消",
     "lapsed"  => "已取消（歷史紀錄）"
   }.freeze
 
@@ -18,15 +18,12 @@ class CrownMembersController < ApplicationController
     @view = VIEWS.key?(params[:view]) ? params[:view] : "diamond"
     @level = params[:level].to_s.strip
 
-    current = CrownMember.current.to_a
-    current_spend = monthly_spend(current.map(&:shopline_customer_id), [@current])
-    pending_ids = current.reject { |m| current_spend.dig(m.shopline_customer_id, @current).to_f >= m.threshold }.map(&:shopline_customer_id)
-
+    urgent = CrownMember.current.where("cardinality(missed_months) >= ?", CrownMember::GRACE_MONTHS)
     tiers = CrownMember.group(:tier).count
-    @counts = { "diamond" => tiers["diamond"].to_i, "gold" => tiers["gold"].to_i, "pending" => pending_ids.size, "lapsed" => tiers[nil].to_i }
+    @counts = { "diamond" => tiers["diamond"].to_i, "gold" => tiers["gold"].to_i, "urgent" => urgent.count, "lapsed" => tiers[nil].to_i }
 
     scope = case @view
-            when "pending" then CrownMember.where(shopline_customer_id: pending_ids)
+            when "urgent"  then urgent
             when "lapsed"  then CrownMember.lapsed
             else CrownMember.where(tier: @view)
             end
@@ -35,7 +32,7 @@ class CrownMembersController < ApplicationController
       scope = scope.joins(:shopline_customer)
       scope = @level == "一般會員" ? scope.where(shopline_customers: { membership_level: [nil, "", "一般會員"] }) : scope.where(shopline_customers: { membership_level: @level })
     end
-    scope = @view == "lapsed" ? scope.order(gold_last_month: :desc, gold_longest: :desc) : scope.order(Arel.sql("tier = 'diamond' DESC"), streak: :desc, gold_longest: :desc)
+    scope = @view == "lapsed" ? scope.order(gold_last_month: :desc, gold_longest: :desc) : scope.order(Arel.sql("tier = 'diamond' DESC, cardinality(missed_months) DESC"), streak: :desc, gold_longest: :desc)
 
     @total = scope.count
     @total_pages = [(@total / PER_PAGE.to_f).ceil, 1].max
