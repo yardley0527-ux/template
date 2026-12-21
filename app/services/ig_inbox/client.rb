@@ -6,6 +6,7 @@ module IgInbox
   # Meta Graph API（Instagram API with Facebook Login）：用粉專的 Page access token 讀 IG 私訊對話、從官方帳號回訊息。
   # 帳號設定在 ENV["META_IG_ACCOUNTS"]，JSON 陣列，每個 IG 帳號一筆：
   #   [{"key": "chloechao0527", "page_id": "粉專 ID", "ig_user_id": "IG 專業帳號 ID", "token": "Page access token"}]
+  # 沒連粉專的 IG（加進商家資產、用系統用戶權杖）：不填 page_id，token 填系統用戶權杖，私訊改走 /{ig_user_id}/conversations
   # token 用 rake ig_inbox:page_tokens 從 Graph API Explorer 的使用者權杖換成不會過期的 Page token。
   class Client
     class Error < StandardError; end
@@ -32,7 +33,7 @@ module IgInbox
     # 最近更新的對話（新到舊），每個對話附最近 limit 則訊息；遇到比 since 舊的對話就停
     def conversations(since:, messages_limit: 10)
       fields = "id,updated_time,participants,messages.limit(#{messages_limit}){id,message,from,created_time}"
-      url = "#{base}/#{@account.page_id}/conversations?#{URI.encode_www_form(platform: 'instagram', fields: fields, limit: 25, access_token: @account.token)}"
+      url = "#{base}/#{node}/conversations?#{URI.encode_www_form(platform: 'instagram', fields: fields, limit: 25, access_token: @account.token)}"
       results = []
       while url
         body = get(url)
@@ -55,12 +56,15 @@ module IgInbox
     def send_text(igsid, text, human_agent: false)
       payload = { recipient: { id: igsid }, message: { text: text } }
       payload.merge!(messaging_type: "MESSAGE_TAG", tag: "HUMAN_AGENT") if human_agent
-      post("#{base}/#{@account.page_id}/messages", payload)
+      post("#{base}/#{node}/messages", payload)
     end
 
     private
 
     def base = "https://graph.facebook.com/#{self.class.version}"
+
+    # 有粉專走粉專（Page token），沒有就走 IG 帳號本身（系統用戶權杖）
+    def node = @account.page_id.presence || @account.ig_user_id
 
     def get(url)
       request(Net::HTTP::Get.new(URI(url)))

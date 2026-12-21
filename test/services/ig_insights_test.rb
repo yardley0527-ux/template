@@ -34,4 +34,11 @@ class IgInsightsTest < ActiveSupport::TestCase
     story = IgInsightSnapshot.find_by!(kind: "story", external_id: "s1")
     assert_equal [Date.new(2026, 12, 20), 120, 3], [story.day, story.m(:reach), story.m(:replies)]
   end
+
+  test "沒連粉專的 IG（系統用戶權杖）：私訊走 IG 帳號本身" do
+    with_page = IgInbox::Client.new(IgInbox::Client::Account.new(key: "a", page_id: "p1", ig_user_id: "ig1", token: "t"))
+    no_page = IgInbox::Client.new(IgInbox::Client::Account.new(key: "b", page_id: "", ig_user_id: "ig2", token: "t"))
+    assert_equal "p1", with_page.send(:node)
+    assert_equal "ig2", no_page.send(:node)
+  end
 end
