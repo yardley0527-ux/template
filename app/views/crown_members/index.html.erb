@@ -27,11 +27,40 @@
   .crown-status.warn { color:#b45309; font-weight:600; }
   .crown-status.off { color:#777; }
   .crown-months { display:grid; grid-template-columns:repeat(4, auto); gap:6px; justify-content:start; }
-  .crown-month { font-size:15px; padding:3px 8px; border-radius:4px; background:#f4f4f4; color:#999; white-space:nowrap; text-align:center; }
+  .crown-month { font-size:15px; padding:3px 6px; border-radius:4px; background:#f4f4f4; color:#999; white-space:nowrap; text-align:center; }
   .crown-month b { display:block; font-weight:600; color:inherit; }
   .crown-month.gold { background:<%= tiers["gold"][:bg] %>; color:#6b5416; }
   .crown-month.diamond { background:<%= tiers["diamond"][:bg] %>; color:<%= tiers["diamond"][:color] %>; }
   .crown-gift { color:#8a6d1f; }
+  .nw { white-space:nowrap; }
+
+  /* 平板、小筆電、手機：表格改成一人一張卡片（平板兩欄、手機一欄） */
+  @media (max-width: 1199px) {
+    .crown-table thead { display:none; }
+    .crown-table, .crown-table tr, .crown-table td { display:block; width:100%; }
+    .crown-table tbody { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
+    .crown-table tr { border:1px solid #e5e5e5; border-radius:8px; padding:4px 14px; background:#fff; }
+    .crown-table td { border-top:none; padding:8px 0; min-width:0 !important; max-width:none !important; }
+    .crown-table td + td { border-top:1px dashed #eee; }
+    .crown-table td[data-label]::before { content:attr(data-label); display:block; font-size:14px; color:#999; margin-bottom:2px; }
+    .crown-months { grid-template-columns:repeat(4, 1fr); }
+    .crown-month { padding:3px 4px; }
+  }
+  @media (max-width: 991px) {
+    .crown-cards { grid-template-columns:repeat(2, 1fr); }
+    .crown-sep { display:none; }
+    .crown-gold-rule::before { content:""; display:block; }
+  }
+  @media (max-width: 767px) {
+    .crown-wrap { font-size:17px; }
+    .crown-rule { font-size:16px; padding:10px 12px; }
+    .crown-card { padding:10px 12px; font-size:15px; }
+    .crown-card .n { font-size:26px; }
+    .crown-levels .btn { margin-bottom:6px; }
+    .crown-levels .text-muted { display:block; margin:4px 0 0 0 !important; }
+    .crown-table tbody { grid-template-columns:minmax(0, 1fr); }
+    .crown-month { font-size:14px; }
+  }
 </style>
 
 <div class="subheader">
@@ -43,8 +72,8 @@
 
 <div class="crown-wrap">
   <div class="crown-rule">
-    <strong>💎 鑽石皇冠</strong>：連續 2 個月，每月買滿 <%= money.(CrownMember::DIAMOND_THRESHOLD) %>　｜　
-    <strong>👑 黃金皇冠</strong>：連續 2 個月，每月買滿 <%= money.(CrownMember::GOLD_THRESHOLD) %><br>
+    <strong>💎 鑽石皇冠</strong>：連續 2 個月，每月買滿 <%= money.(CrownMember::DIAMOND_THRESHOLD) %><span class="crown-sep">　｜　</span>
+    <strong class="crown-gold-rule">👑 黃金皇冠</strong>：連續 2 個月，每月買滿 <%= money.(CrownMember::GOLD_THRESHOLD) %><br>
     連續 2 個整月沒達標 → 鑽石降黃金、黃金取消（取消後紀錄保留在「已取消」）。只差 1 個月沒達標不影響。
   </div>
 
@@ -83,7 +112,7 @@
           <% last = @last_orders[m.shopline_customer_id] %>
           <% cur = @spend.dig(m.shopline_customer_id, @current).to_f %>
           <tr>
-            <td style="min-width:200px;">
+            <td style="min-width:170px;">
               <div class="crown-name"><%= link_to (c&.full_name.presence || "(無名)"), customer_path(m.shopline_customer_id) %></div>
               <div class="crown-tier" style="color:<%= m.color %>;"><%= m.label %></div>
               <div class="crown-sub">
@@ -92,7 +121,7 @@
               </div>
             </td>
 
-            <td style="min-width:240px;max-width:300px;">
+            <td style="min-width:210px;max-width:280px;" data-label="<%= @view == "lapsed" ? "狀態" : "#{cm} 月狀態" %>">
               <% if !m.active? %>
                 <div class="crown-status off">
                   已取消，最後達標 <%= m.gold_last_month.strftime("%Y/%-m") %> 月<br>
@@ -106,11 +135,11 @@
               <% elsif m.last_chance? %>
                 <% falls_to_gold = m.tier == "diamond" && (cur >= CrownMember::GOLD_THRESHOLD || m.gold_last_month == (@current << 1)) %>
                 <div class="crown-status warn">
-                  ⚠️ 還差 <%= money.(m.threshold - cur) %><br>
-                  沒買到的話，<%= nm %> 月<%= falls_to_gold ? "降為黃金皇冠" : "取消皇冠" %>
+                  <span class="nw">⚠️ 還差 <%= money.(m.threshold - cur) %></span><br>
+                  <span class="nw">沒買到的話，</span><span class="nw"><%= nm %> 月<%= falls_to_gold ? "降為黃金皇冠" : "取消皇冠" %></span>
                 </div>
                 <% if m.tier == "diamond" && !falls_to_gold %>
-                  <div class="crown-sub">買滿 <%= money.(CrownMember::GOLD_THRESHOLD) %> 可以保留黃金</div>
+                  <div class="crown-sub"><span class="nw">買滿 <%= money.(CrownMember::GOLD_THRESHOLD) %></span><span class="nw">&nbsp;可以保留黃金</span></div>
                 <% end %>
               <% else %>
                 <div class="crown-status wait">還差 <%= money.(m.threshold - cur) %> 達<%= tiers[m.tier][:name] %>標準</div>
@@ -118,7 +147,7 @@
               <% end %>
             </td>
 
-            <td>
+            <td data-label="近 <%= @month_keys.size %> 個月消費">
               <div class="crown-months">
                 <% @month_keys.each do |mk| %>
                   <% amt = @spend.dig(m.shopline_customer_id, mk).to_f %>
@@ -128,13 +157,13 @@
               </div>
             </td>
 
-            <td style="min-width:200px;">
+            <td style="min-width:170px;" data-label="皇冠紀錄・贈品">
               <div>最長連續 <%= m.gold_longest %> 個月<% if m.diamond_longest >= CrownMember::MIN_STREAK && m.diamond_longest != m.gold_longest %>（鑽石 <%= m.diamond_longest %> 個月）<% end %></div>
               <% if m.best_tier != m.tier %>
                 <div class="crown-sub">曾經是<%= CrownMember.tier_name(m.best_tier) %></div>
               <% end %>
               <% if m.tier_changed_on && m.previous_tier != m.tier %>
-                <div class="crown-sub"><%= m.tier_changed_on.strftime("%-m/%-d") %> 從<%= CrownMember.tier_name(m.previous_tier) || "無" %>變成<%= CrownMember.tier_name(m.tier) || "取消" %></div>
+                <div class="crown-sub"><span class="nw"><%= m.tier_changed_on.strftime("%-m/%-d") %> 從<%= CrownMember.tier_name(m.previous_tier) || "無" %></span><span class="nw">變成<%= CrownMember.tier_name(m.tier) || "取消" %></span></div>
               <% end %>
               <% Array(@crown_gifts[m.shopline_customer_id]).each do |g| %>
                 <div class="crown-gift">🎁 <%= g.summary %>（<%= g.given_on.strftime("%-m/%-d") %>）</div>
@@ -142,7 +171,7 @@
               <div><%= link_to "＋記贈品", customer_path(m.shopline_customer_id, anchor: "pr-gifts"), class: "crown-sub" %></div>
             </td>
 
-            <td style="min-width:200px;">
+            <td style="min-width:150px;" data-label="最近一次購買">
               <% if last %>
                 <div><%= last[:date].strftime(last[:date].year == @today.year ? "%-m/%-d" : "%Y/%-m/%-d") %>　<%= money.(last[:amount]) %></div>
                 <div class="crown-sub"><%= last[:items].truncate(50) %></div>
