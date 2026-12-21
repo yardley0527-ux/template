@@ -29,6 +29,16 @@ namespace :seo do
       end
     end
 
+    # IG 官方私訊（/ig_inbox，有設 META_IG_ACCOUNTS 才跑）：發 Muse 日報前先同步，日報的私訊成交率才是最新的。
+    # 只抓訊息，不跑 AI 分類（AI 暫停期間也照跑）；失敗不影響日報。
+    if IgInbox::Client.accounts.any?
+      begin
+        puts "[seo:daily] IG 私訊同步 #{IgInbox::Sync.call.inspect}"
+      rescue StandardError => e
+        puts "[seo:daily] IG 私訊同步失敗：#{e.class}: #{e.message}"
+      end
+    end
+
     # Muse IG 日報（前一天）：每天都發，不用 AI；放在全站健檢（約 30 分鐘）之前
     begin
       puts "[seo:daily] Muse IG 日報 #{Muse::DailyReportDigest.call.inspect}"

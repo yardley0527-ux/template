@@ -61,4 +61,28 @@ class MuseMultiIgTest < ActiveSupport::TestCase
     text = Muse::DailyReport.new(kim, @day).text
     assert_includes text, "【私訊】昨日無私訊"
   end
+
+  test "有接 IG 官方私訊的帳號：日報私訊改用官方資料，算得出成交率" do
+    conv = IgConversation.create!(account_key: "chloechao0527", conversation_id: "c1", customer_igsid: "111", customer_username: "Gina282189",
+                                  last_message_at: Time.zone.parse("2026-12-21 15:00"), awaiting_reply: false)
+    conv.ig_messages.create!(message_id: "m1", from_customer: true, text: "請問怎麼吃", sent_at: Time.zone.parse("2026-12-21 14:00"))
+    conv.ig_messages.create!(message_id: "m2", from_customer: false, text: "一天兩顆", sent_at: Time.zone.parse("2026-12-21 15:00"))
+    other = IgConversation.create!(account_key: "chloechao0527", conversation_id: "c2", customer_igsid: "222", customer_username: "nobody",
+                                   last_message_at: Time.zone.parse("2026-12-20 10:00"), awaiting_reply: true)
+    other.ig_messages.create!(message_id: "m3", from_customer: true, text: "前一天", sent_at: Time.zone.parse("2026-12-20 10:00"))
+    cust = ShoplineCustomer.create!(full_name: "許小姐", instagram_account: "@gina282189", membership_level: "黑卡")
+    ShoplineOrder.create!(shopline_customer: cust, order_number: "X1", order_date: Time.zone.parse("2026-12-21 20:00"), total_amount: 3960, payment_status: "已付款")
+
+    perf = Muse::IgPerformance.new(@account, from: @day, to: @day, ig: "chloechao0527")
+    assert_equal :ig_api, perf.dm_source
+    assert_equal %w[gina282189], perf.dms.map { |d| d[:handle] }
+
+    text = Muse::DailyReport.new(@account, @day, ig: "chloechao0527").text
+    assert_includes text, "【私訊】1 人（客人主動 1・帳號先傳 0・對到會員 1）"
+    assert_includes text, "私訊後已下單 1 人（成交率 100.0%）・$3,960"
+    assert_not_includes text, "@amy"
+
+    # 公司 IG 沒接官方私訊：照舊用 Muse 送的
+    assert_equal :muse, Muse::IgPerformance.new(@account, from: @day, to: @day, ig: "shengting_official").dm_source
+  end
 end

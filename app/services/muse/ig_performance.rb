@@ -61,7 +61,61 @@ module Muse
 
     # 期間內的新私訊（新到舊），附 CRM 會員與私訊後訂單
     def dms
-      @dms ||= begin
+      @dms ||= api_dms || muse_dms
+    end
+
+    # 私訊來源：CRM 有直接接 IG 官方私訊（/ig_inbox，META_IG_ACCOUNTS）的帳號用官方資料，
+    # 不靠 Muse 送（有些 Muse 依 Instagram 規則不逐筆送私訊）；沒接的帳號照舊用 Muse 送的 IG私訊。
+    def dm_source = api_dm_key ? :ig_api : :muse
+
+    def api_dm_key
+      return @api_dm_key if defined?(@api_dm_key)
+
+      key = @ig || @primary_ig
+      @api_dm_key = key && IgConversation.where(account_key: key).exists? ? key : nil
+    end
+
+    # 期間內（台北時間）有訊息往來的每一位客人一筆：誰先傳看整段對話的第一則、回覆狀態看現在最後一句是誰講的
+    def api_dms
+      key = api_dm_key
+      return nil unless key
+
+      range = from.in_time_zone(TZ).beginning_of_day..to.in_time_zone(TZ).end_of_day
+      msgs = IgMessage.joins(:ig_conversation).where(ig_conversations: { account_key: key }, sent_at: range)
+                      .order(:sent_at).to_a
+      convs = IgConversation.where(id: msgs.map(&:ig_conversation_id).uniq).index_by(&:id)
+      firsts = IgMessage.where(ig_conversation_id: convs.keys).group(:ig_conversation_id).minimum(:sent_at)
+      first_from = IgMessage.where(ig_conversation_id: convs.keys).order(:ig_conversation_id, :sent_at)
+                            .select("DISTINCT ON (ig_conversation_id) ig_conversation_id, from_customer").to_h { |m| [m.ig_conversation_id, m.from_customer] }
+      list = msgs.group_by(&:ig_conversation_id).filter_map do |cid, ms|
+        c = convs[cid]
+        next unless c
+
+        at = ms.first.sent_at.in_time_zone(TZ)
+        last_customer = ms.reverse.find(&:from_customer)
+        payload = {
+          "started_by" => first_from[cid] == false ? "account" : "customer",
+          "last_message_from" => c.awaiting_reply ? "customer" : "account",
+          "status" => c.awaiting_reply ? "未回覆" : "已回覆",
+          "ig_account" => c.customer_username,
+        }
+        record = ApiDmRecord.new(payload, "ig_api_#{c.conversation_id}", c.last_message_at || at, firsts[cid])
+        {
+          record: record, handle: Muse::MemberLookup.normalize(c.customer_username), raw_handle: c.customer_username || c.display_name,
+          at: at, date: at.to_date, source_type: nil, source_basis: nil, source: nil, source_permalink: nil,
+          intent: c.category.presence, products_asked: [],
+          summary: (last_customer || ms.last).text.to_s.truncate(120), status: payload["status"],
+          member: nil, orders: [], revenue: 0
+        }
+      end
+      attach_orders(list)
+      list.sort_by { |d| d[:at] || Time.at(0) }.reverse
+    end
+
+    ApiDmRecord = Struct.new(:payload, :external_id, :received_at, :first_message_at)
+
+    def muse_dms
+      begin
         # 同一位客人只留最後收到的一筆（12/21 起 Muse 私訊 id 改成「帳號_dm_客人」，舊 id 的紀錄不再更新）
         list = @records.select { |r| r.record_type == DM_TYPE }.map { |r| build_dm(r) }
                        .group_by { |d| [ig_of(d[:record]), d[:handle] || d[:record].external_id] }
