@@ -41,4 +41,43 @@ class IgInsightsTest < ActiveSupport::TestCase
     assert_equal "p1", with_page.send(:node)
     assert_equal "ig2", no_page.send(:node)
   end
+
+  class LiveClient
+    CALLS = []
+
+    def initialize(*) = nil
+
+    def get_path(path, params = {})
+      CALLS << path
+      case path
+      when "ig1/media" then { "data" => [
+        { "id" => "new1", "media_product_type" => "FEED", "media_type" => "IMAGE", "timestamp" => "2026-12-22T02:00:00+0000", "permalink" => "https://ig/p/new1", "caption" => "今天的貼文" },
+        { "id" => "old1", "media_product_type" => "FEED", "media_type" => "IMAGE", "timestamp" => "2026-12-10T02:00:00+0000" }
+      ] }
+      when "ig1/stories" then { "data" => [] }
+      when "new1/insights" then { "data" => [{ "name" => "views", "values" => [{ "value" => @views || 100 }] }] }
+      else raise "不該呼叫 #{path}"
+      end
+    end
+  end
+
+  test "live 模式：不抓帳號每日、只抓 48 小時內的貼文，每次抓存一筆成效歷程（5 分鐘內重抓改寫上一筆）" do
+    LiveClient::CALLS.clear
+    account = IgInbox::Client::Account.new(key: "chloechao0527", page_id: "p1", ig_user_id: "ig1", token: "t")
+    t0 = Time.zone.parse("2026-12-22T03:00:00+0000")
+    IgInbox::Insights.call(accounts: [account], client_class: LiveClient, live: true, now: t0)
+
+    assert_not_includes LiveClient::CALLS, "ig1/insights"
+    assert_not_includes LiveClient::CALLS, "old1/insights"
+    assert_nil IgInsightSnapshot.find_by(external_id: "old1")
+    assert_equal 100, IgInsightSnapshot.find_by!(external_id: "new1").m(:views)
+    assert_equal 1, IgInsightPoint.where(external_id: "new1").count
+
+    IgInbox::Insights.call(accounts: [account], client_class: LiveClient, live: true, now: t0 + 2.minutes)
+    assert_equal 1, IgInsightPoint.where(external_id: "new1").count
+    IgInbox::Insights.call(accounts: [account], client_class: LiveClient, live: true, now: t0 + 1.hour)
+    points = IgInsightPoint.where(external_id: "new1").order(:captured_at)
+    assert_equal 2, points.count
+    assert_in_delta 2.0, points.last.hours_after_post, 0.01
+  end
 end

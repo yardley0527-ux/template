@@ -2,15 +2,23 @@
 #
 # IG 收件匣（/ig_inbox）：用 Meta 對話 API 抓 IG 私訊，老闆在 CRM 直接回。
 # 需要 ENV：META_IG_ACCOUNTS（見 IgInbox::Client）、ANTHROPIC_API_KEY（分類與每日總結）。
-# 沒有另外的 Render Cron：每小時的 manychat:sync 最後會呼叫 ig_inbox:sync。
+# 每小時跑 ig_inbox:sync（私訊＋今天的貼文／限動成效）：Render Cron「bundle exec rake ig_inbox:sync」"0 * * * *"；
+# manychat:sync 最後也會呼叫（兩個都開也沒關係，10 分鐘內重複的會跳過）。
 namespace :ig_inbox do
-  desc "同步 IG 私訊、分類新訊息；早上 8 點後順便整理前一天"
+  desc "同步 IG 私訊、抓今天的貼文／限動成效；早上 8 點後順便整理前一天"
   task sync: :environment do
     if IgInbox::Client.accounts.empty?
       puts "[ig_inbox:sync] META_IG_ACCOUNTS 未設定，略過"
       next
     end
 
+    # 成效先跑（失敗只印出來）；私訊同步失敗會讓整個 task 失敗
+    begin
+      IgInsightsLiveJob.perform_now
+      puts "[ig_inbox:sync] 今天成效 #{SyncRun.where(source: 'ig_insights_live').order(:id).last&.meta}"
+    rescue StandardError => e
+      puts "[ig_inbox:sync] 今天成效失敗：#{e.class}: #{e.message}"
+    end
     IgInboxSyncJob.perform_now
     puts "[ig_inbox:sync] #{SyncRun.where(source: 'ig_inbox').order(:id).last&.meta}"
     if Time.current.hour >= 8 && !AiReports.paused?

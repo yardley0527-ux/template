@@ -12,6 +12,14 @@
   .igi-page .muse { color: #8a6d00; font-size: 17px; }
   .igi-page .btn { font-size: 17px; }
   .igi-cap { max-width: none; font-size: 17px; }
+  .igi-today { border: 1px solid #e6e9ee; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; background: #fff; }
+  .igi-today h5 { font-size: 21px; margin-bottom: 6px; }
+  .igi-item { border-top: 1px dashed #e6e9ee; padding: 8px 0; }
+  .igi-item:first-of-type { border-top: 0; }
+  .igi-nums span { margin-right: 14px; white-space: nowrap; }
+  .igi-curve { font-size: 16px; color: #495057; }
+  .igi-curve span { margin-right: 12px; white-space: nowrap; }
+  .igi-none { color: #b02a37; font-weight: 600; }
   @media (max-width: 767px) {
     .igi-page thead { display: none; }
     .igi-page tr { display: block; border-bottom: 1px solid #e6e9ee; padding: 8px 0; }
@@ -23,10 +31,67 @@
 <div class="igi-page">
   <h4 class="mb-2">IG 官方成效（Meta 官方數據）</h4>
   <p class="muted mb-3">
-    每天 10:00 自動抓（帳號每日重抓最近 3 天、貼文最近 25 則、目前還在的限動）。日期一律台灣時間。
+    下面的歷史表每天 10:00 自動抓（帳號每日重抓最近 3 天、貼文最近 25 則、目前還在的限動）。日期一律台灣時間。
     帳號每日表的<span class="muse">黃色小字</span>是 Muse 送的同一天數字（Muse 用 IG 的日期標籤，日界可能跟台灣時間不同，差距大多來自這裡）。
     <% if @last_fetched %>最後抓取：<%= @last_fetched.in_time_zone("Asia/Taipei").strftime("%-m/%-d %H:%M") %><% end %>
   </p>
+
+  <div class="d-flex align-items-center justify-content-between flex-wrap mb-2">
+    <h5 class="fw-bold mb-0" style="font-size:22px">今天 <%= @today.strftime("%-m/%-d") %>（<%= %w[日 一 二 三 四 五 六][@today.wday] %>）發了什麼</h5>
+    <div class="d-flex align-items-center gap-2">
+      <span class="muted">
+        <% if @live_run %>
+          最後更新 <%= @live_run.started_at.in_time_zone("Asia/Taipei").strftime("%H:%M") %>（<%= time_ago_in_words(@live_run.started_at) %>前<%= "・更新中" if @live_run.status == "running" %><%= "・有帳號失敗" if @live_run.status.in?(%w[partial failed]) %>）
+        <% else %>每小時自動更新<% end %>
+      </span>
+      <%= button_to "立即更新", refresh_ig_insights_path(account: @key, tab: @tab), method: :post, class: "btn btn-sm btn-primary", form_class: "d-inline" %>
+    </div>
+  </div>
+  <p class="muted mb-2">每小時抓一次最近 48 小時的貼文／Reels 和目前的限動。數字是抓取當下的累計；「發布後」是每小時記一筆，取最接近那個時間點的數字。</p>
+  <% if @today_accounts.empty? %>
+    <div class="alert alert-info">還沒有接 Meta 的帳號。</div>
+  <% end %>
+  <% @today_accounts.each do |acc| %>
+    <div class="igi-today">
+      <h5>
+        @<%= acc[:key] %>
+        <% if acc[:items].empty? %>
+          <span class="igi-none">今天還沒發</span>
+        <% else %>
+          <span class="muted"><%= [("貼文 #{acc[:posts]}" if acc[:posts].positive?), ("Reels #{acc[:reels]}" if acc[:reels].positive?), ("限動 #{acc[:stories]}" if acc[:stories].positive?)].compact.join("・") %></span>
+        <% end %>
+      </h5>
+      <% acc[:items].each do |it| %>
+        <% r = it[:snap] %>
+        <% story = r.kind == "story" %>
+        <div class="igi-item">
+          <div>
+            <strong><%= r.posted_at&.in_time_zone("Asia/Taipei")&.strftime("%H:%M") %></strong>
+            <span class="muted"><%= story ? "限動" : r.media_type %></span>
+            <% label = r.caption.to_s.truncate(40).presence || "（沒有文字）" %>
+            <%= r.permalink.present? ? link_to(label, r.permalink, target: "_blank", rel: "noopener") : label %>
+          </div>
+          <div class="igi-nums">
+            <span>觀看 <%= n.(r.m(:views)) %></span><span>觸及 <%= n.(r.m(:reach)) %></span>
+            <% if story %>
+              <span>回覆 <%= n.(r.m(:replies)) %></span><span>分享 <%= n.(r.m(:shares)) %></span><span>點擊動作 <%= n.(r.m(:navigation)) %></span>
+            <% else %>
+              <span>讚 <%= n.(r.m(:likes)) %></span><span>留言 <%= n.(r.m(:comments)) %></span><span>分享 <%= n.(r.m(:shares)) %></span><span>收藏 <%= n.(r.m(:saved)) %></span>
+            <% end %>
+            <span class="muted">（<%= r.fetched_at.in_time_zone("Asia/Taipei").strftime("%H:%M") %> 抓）</span>
+          </div>
+          <div class="igi-curve">
+            發布後觀看：
+            <% IgInsightsController::MILESTONES.each do |h| %>
+              <% pt = IgInsightsController.milestone(it[:points], h) %>
+              <span><%= h %> 小時 <%= pt ? n.(pt.m(:views)) : "—" %></span>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+  <hr class="my-4">
 
   <% if @key.nil? %>
     <div class="alert alert-info">還沒有資料。明天 10:00 會自動抓第一次。</div>

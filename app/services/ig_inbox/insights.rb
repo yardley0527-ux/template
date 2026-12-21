@@ -6,6 +6,8 @@ module IgInbox
   # - 貼文／Reels：最近 MEDIA_LIMIT 則的累計數據（每天更新到最新）
   # - 限動：目前還在的限動（IG 只保留 24 小時，之後就抓不到，所以要每天抓）
   # 跟 Muse 送的 ①–④ 並排比對用；不打 AI。
+  # live: true（每小時＋「立即更新」）：只抓最近 LIVE_HOURS 小時發的貼文和目前的限動，不抓帳號每日，API 次數少。
+  # 每次抓到的貼文／限動數字另存一筆 ig_insight_points（發布 POINT_DAYS 天內的），看發布後幾小時的成長。
   class Insights
     TZ = "Asia/Taipei"
     DAYS = 3
@@ -15,19 +17,26 @@ module IgInbox
     MEDIA_FALLBACK = %w[reach saved shares total_interactions].freeze
     STORY_METRICS = %w[reach views replies shares total_interactions navigation follows profile_visits].freeze
     STORY_FALLBACK = %w[reach views replies shares total_interactions navigation].freeze
+    LIVE_HOURS = 48
+    LIVE_MEDIA_LIMIT = 10
+    POINT_DAYS = 7
+    POINT_MIN_GAP = 5.minutes
 
     def self.call(**opts) = new(**opts).call
 
-    def initialize(accounts: Client.accounts, today: Time.current.in_time_zone(TZ).to_date, client_class: Client)
+    def initialize(accounts: Client.accounts, today: Time.current.in_time_zone(TZ).to_date, client_class: Client, live: false, now: Time.current)
       @accounts = accounts
       @client_class = client_class
       @today = today
+      @live = live
+      @now = now
     end
 
     def call
       @accounts.each_with_object({}) do |account, result|
         client = @client_class.new(account)
-        result[account.key] = { days: fetch_days(account, client), media: fetch_media(account, client), stories: fetch_stories(account, client) }
+        days = @live ? nil : fetch_days(account, client)
+        result[account.key] = { days: days, media: fetch_media(account, client), stories: fetch_stories(account, client) }.compact
       rescue Client::Error => e
         result[account.key] = { error: e.message }
       end
@@ -52,8 +61,11 @@ module IgInbox
     end
 
     def fetch_media(account, client)
-      body = client.get_path("#{account.ig_user_id}/media", fields: "id,caption,media_type,media_product_type,timestamp,permalink,like_count,comments_count", limit: MEDIA_LIMIT)
-      Array(body["data"]).count do |m|
+      body = client.get_path("#{account.ig_user_id}/media", fields: "id,caption,media_type,media_product_type,timestamp,permalink,like_count,comments_count",
+                                                            limit: @live ? LIVE_MEDIA_LIMIT : MEDIA_LIMIT)
+      list = Array(body["data"])
+      list = list.select { |m| (t = Time.zone.parse(m["timestamp"].to_s)) && t > @now - LIVE_HOURS.hours } if @live
+      list.count do |m|
         metrics = insights(client, m["id"], MEDIA_METRICS, MEDIA_FALLBACK)
         metrics["likes"] ||= m["like_count"]
         metrics["comments"] ||= m["comments_count"]
@@ -84,11 +96,24 @@ module IgInbox
       posted = Time.zone.parse(m["timestamp"].to_s)
       save(account, kind, m["id"], day: posted.in_time_zone(TZ).to_date, posted_at: posted, media_type: type,
                                    permalink: m["permalink"], caption: m["caption"].to_s.truncate(500), metrics: metrics)
+      record_point(account, kind, m["id"], posted, metrics)
+    end
+
+    # 成效歷程：發布 POINT_DAYS 天內才記；離上一筆不到 POINT_MIN_GAP（連按「立即更新」）就改寫上一筆，不多存
+    def record_point(account, kind, external_id, posted, metrics)
+      return if posted.nil? || posted < @now - POINT_DAYS.days || metrics.blank?
+
+      last = IgInsightPoint.where(account_key: account.key, external_id: external_id).order(:captured_at).last
+      if last && last.captured_at > @now - POINT_MIN_GAP
+        last.update!(metrics: metrics, captured_at: @now)
+      else
+        IgInsightPoint.create!(account_key: account.key, kind: kind, external_id: external_id, posted_at: posted, captured_at: @now, metrics: metrics)
+      end
     end
 
     def save(account, kind, external_id, **attrs)
       row = IgInsightSnapshot.find_or_initialize_by(account_key: account.key, kind: kind, external_id: external_id)
-      row.update!(**attrs, fetched_at: Time.current)
+      row.update!(**attrs, fetched_at: @now)
       true
     end
   end
