@@ -65,6 +65,12 @@ module SalesDaily
       [day_section, month_section, level_section, age_section, product_section]
     end
 
+    # 網頁最上面的「重點摘要」：從下面各段的數字用固定規則整理（不打 AI，AI 暫停時也能看）。
+    # 只放網頁，不發 LINE（sections 不變，charts 的位置編號也不受影響）。
+    def summary
+      [summary_title, *summary_lines.map { |line| "・#{line}" }].join("\n")
+    end
+
     # 這幾天都沒有訂單（還沒匯入）
     def empty? = @days.all? { |date| totals[date].empty? }
 
@@ -210,6 +216,122 @@ module SalesDaily
       product_stats.each { |date, list| list.each { |name, q, *| qty[name][date] = q.to_i } }
       names = @days.flat_map { |date| top_products(date).map(&:first) }.uniq
       names.sort_by { |n| -qty[n].values.sum }.first(8).map { |n| { name: n, data: @days.map { |d| qty[n][d] } } }
+    end
+
+    # ---- 0. 重點摘要 ----
+
+    def summary_title = "📝 #{short_range} 重點摘要"
+
+    def summary_lines
+      [revenue_line, extremes_line, customer_mix_line, level_line, age_line, product_line, month_line].compact
+    end
+
+    def range_amount(days = @days) = days.sum { |date| amount(rows_on(date)) }
+
+    # 上週同一段（每天往前 7 天），星期幾對得上，週末跟週末比
+    def last_week_days = (@days.first - 7)..(@days.last - 7)
+
+    def last_week
+      @last_week ||= OrderBrief::DailyTotals.new(last_week_days).then { |t| last_week_days.map { |d| t[d] } }
+    end
+
+    def revenue_line
+      total = range_amount
+      met = @days.count { |date| amount(rows_on(date)) >= DAILY_TARGET }
+      head = if multi_day?
+               "#{@days.count} 天營收 #{money(total)}，#{met} 天達標，日均 #{money(total / @days.count)}（日目標 #{money(DAILY_TARGET)}）"
+             else
+               gap = DAILY_TARGET - total
+               "營收 #{money(total)}，#{gap.positive? ? "差 #{money(gap)} 沒達標" : '有達標'}（日目標 #{money(DAILY_TARGET)}）"
+             end
+      prev = last_week.sum(&:amount)
+      return head unless prev.positive?
+
+      "#{head}；比#{last_week_name}（#{last_week_label}）#{money(prev)}#{change(total, prev)}"
+    end
+
+    def extremes_line
+      return unless multi_day?
+
+      by_day = @days.map { |date| [date, amount(rows_on(date))] }
+      high, low = by_day.max_by(&:last), by_day.min_by(&:last)
+      return if high.last == low.last
+
+      "最高 #{day_label(high.first)} #{money(high.last)}，最低 #{day_label(low.first)} #{money(low.last)}"
+    end
+
+    def customer_mix_line
+      new_rows, old = rows.partition(&:new_customer?)
+      total = amount(rows)
+      return unless total.positive?
+
+      line = "新客 #{new_rows.map(&:email).uniq.size} 人 #{money(amount(new_rows))}，佔 #{pct(amount(new_rows), total)}"
+      prev_total = last_week.sum(&:amount)
+      line += "（#{last_week_name} #{pct(last_week.sum(&:new_amount), prev_total)}）" if prev_total.positive?
+      if order_count(new_rows).positive? && order_count(old).positive?
+        line += "；客單價新客 #{money(amount(new_rows) / order_count(new_rows))}、舊客 #{money(amount(old) / order_count(old))}"
+      end
+      line
+    end
+
+    def level_line
+      total = amount(rows)
+      by_level = old_rows(rows).group_by { |r| level_of(r) }.transform_values { |rs| amount(rs) }
+      top = by_level.max_by(&:last)
+      return unless top && total.positive?
+
+      line = "舊客裡#{top.first}營收最多，#{money(top.last)}，佔總營收 #{pct(top.last, total)}"
+      no_vip = @days.select { |date| old_rows(rows_on(date)).none? { |r| %w[黑卡 金卡].include?(level_of(r)) } && rows_on(date).any? }
+      line += "；#{no_vip.map { |d| md(d) }.join('、')} 沒有黑卡、金卡下單" if no_vip.any?
+      line
+    end
+
+    def age_line
+      total = amount(rows)
+      by_band = rows.group_by { |r| age_band(customer(r.email)[:birthdate]) }.except("未知").transform_values { |rs| amount(rs) }
+      return if by_band.empty? || !total.positive?
+
+      first, second = by_band.sort_by { |_, v| -v }.first(2)
+      line = "#{first.first} 歲營收最多，佔 #{pct(first.last, total)}"
+      line += "，其次 #{second.first} 歲 #{pct(second.last, total)}" if second
+      line
+    end
+
+    # 依營收（不是個數）排：熱銷段是看個數，這裡補「哪個商品賺最多」
+    def product_line
+      revenue = Hash.new(0.0)
+      @days.each { |date| (product_stats[date] || []).each { |name, _, _, rev| revenue[name] += rev.to_f } }
+      total = revenue.values.sum
+      return unless total.positive?
+
+      top = revenue.sort_by { |_, v| -v }.first(3).map { |name, v| "#{name} #{money(v)}（#{pct(v, total)}）" }
+      "營收最高的商品：#{top.join('、')}"
+    end
+
+    def month_line
+      days = (@day.beginning_of_month..@day).map { |date| totals[date] }
+      total = days.sum(&:amount)
+      return unless total.positive?
+
+      daily = total / days.size
+      month_days = @day.end_of_month.day
+      line = "#{@day.month} 月累計 #{money(total)}，日均 #{money(daily)}，是日目標的 #{(daily / DAILY_TARGET).round(1)} 倍"
+      line += "；照這個速度整月約 #{money(daily * month_days)}" if @day < @day.end_of_month
+      line
+    end
+
+    def last_week_name = multi_day? ? "上週同期" : "上週同一天"
+
+    def last_week_label
+      d = last_week_days
+      d.count > 1 ? "#{md(d.first)}–#{md(d.last)}" : md(d.first)
+    end
+
+    def pct(part, total) = total.to_f.positive? ? "#{(part.to_f / total * 100).round}%" : "0%"
+
+    def change(now, before)
+      diff = ((now - before) / before * 100).round
+      diff.zero? ? "，差不多" : "，#{diff.positive? ? '多' : '少'} #{diff.abs}%"
     end
 
     # ---- 共用 ----

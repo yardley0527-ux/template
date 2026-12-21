@@ -310,7 +310,13 @@
     </div>
     <div class="panel-container show">
       <div class="panel-content">
-        <div id="sales-all" class="d-none"><%= @sales.join("\n\n") %></div>
+        <div id="sales-all" class="d-none"><%= [@sales_summary, *@sales].compact.join("\n\n") %></div>
+        <% if @sales_summary %>
+          <div class="alert alert-info mb-3" style="color: #1f2d3d;">
+            <button type="button" class="btn btn-xs btn-outline-primary float-right js-copy" data-target="sales-summary">複製</button>
+            <div id="sales-summary" style="white-space: pre-wrap; font-size: 14px; line-height: 1.7;"><%= @sales_summary %></div>
+          </div>
+        <% end %>
         <% @sales.each_with_index do |section, i| %>
           <div class="<%= 'border-top pt-3 mt-3' if i.positive? %>">
             <button type="button" class="btn btn-xs btn-outline-success float-right js-copy" data-target="sales-<%= i %>">複製</button>

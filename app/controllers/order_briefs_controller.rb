@@ -74,6 +74,7 @@ class OrderBriefsController < ApplicationController
       @sales_empty = digest.empty?
       return if @sales_empty
 
+      @sales_summary = digest.summary
       @sales = digest.sections
       @sales_charts = digest.charts
       @sales_title = "#{@report.label} 銷售日報"

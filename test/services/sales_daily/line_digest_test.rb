@@ -47,6 +47,30 @@ module SalesDaily
       assert_includes text, "1. PDRN1\n  3 個／2 單｜$7,750（88.6%）\n2. 全能2\n  1 個／1 單｜$1,000（11.4%）"
     end
 
+    test "重點摘要：營收和上週同一天比、新舊客佔比、卡別、年齡層、營收最高商品、月累計" do
+      order("#L1", "gold@example.com", DAY - 7, "全能2", 1, total: 5000, checkout: 5000)
+      text = LineDigest.new(DAY, line: FakeLine.new).summary
+
+      assert text.start_with?("📝 10/3 重點摘要\n")
+      assert_includes text, "・營收 $8,750，差 $141,250 沒達標（日目標 $150,000）；比上週同一天（9/26）$5,000，多 75%"
+      assert_includes text, "・新客 1 人 $2,750，佔 31%（上週同一天 0%）；客單價新客 $2,750、舊客 $6,000"
+      assert_includes text, "・舊客裡金卡營收最多，$6,000，佔總營收 69%"
+      assert_includes text, "・30-39 歲營收最多，佔 69%，其次 40-49 歲 31%"
+      assert_includes text, "・營收最高的商品：PDRN1 $7,750（89%）、全能2 $1,000（11%）"
+      assert_includes text, "・10 月累計 $168,750，日均 $56,250，是日目標的 0.4 倍；照這個速度整月約 $1,743,750"
+    end
+
+    test "重點摘要：多天時列最高最低的一天、沒有黑金卡的日子；上週沒訂單就不比" do
+      order("#N2", "new@example.com", Date.new(2026, 10, 4), "PDRN1", 1, total: 2750, checkout: 2750)
+      text = LineDigest.new(DAY..Date.new(2026, 10, 4), line: FakeLine.new).summary
+
+      assert_includes text, "・2 天營收 $11,500，0 天達標，日均 $5,750（日目標 $150,000）\n"
+      assert_includes text, "・最高 10/3（六） $8,750，最低 10/4（日） $2,750"
+      assert_includes text, "10/4 沒有黑卡、金卡下單"
+      assert_not_includes text, "上週同期"
+      assert_not_includes LineDigest.new(DAY, line: FakeLine.new).message, "重點摘要" # LINE 不發
+    end
+
     test "好幾天不加總：每一段都每天各一塊，網頁另有每天的直條圖資料" do
       order("#G3", "gold@example.com", Date.new(2026, 10, 4), "PDRN1", 1, total: 2750, checkout: 2750)
       digest = LineDigest.new(DAY..Date.new(2026, 10, 4), line: FakeLine.new)

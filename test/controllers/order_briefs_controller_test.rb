@@ -43,6 +43,8 @@ class OrderBriefsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "全部複製"
     assert_includes response.body, "SL 訂單"
     assert_includes response.body, "月累計"
+    assert_includes response.body, "📝 10/22 重點摘要" # 最上面的摘要
+    assert_includes response.body, 'data-target="sales-summary"'
     assert_not_includes response.body, "回購 PDRN" # 不是訂單簡報
     assert_not_includes response.body, %(class="js-sales-chart") # 一天不畫圖
 
