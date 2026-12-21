@@ -40,4 +40,18 @@ class CustomerProductTagSyncTest < ActiveSupport::TestCase
     assert_equal 0, second.values.sum { |r| r[:tags_added] + r[:profiles_created] }
     assert_equal 1, @profile.reload.shengting_product_tags.count("PDRN")
   end
+
+  test "所有產品都會補，組合品每個產品都算，惡意退貨處理過的客人不補" do
+    combo = ShoplineCustomer.create!(email: "combo@example.com")
+    order(email: "combo@example.com", number: "D1", product: "肉鹼1代謝錠1薑黃1清纖粉1")
+    order(email: "combo@example.com", number: "D2", product: "維DK鈣3")
+    bad = ShoplineCustomer.create!(email: "bad@example.com")
+    order(email: "bad@example.com", number: "E1", product: "全能10送2")
+    CustomerEditLog.create!(customer_id: bad.id, section: MaliciousReturnSync::LOG_SECTION, changes_json: {})
+
+    CustomerProductTagSync.call
+
+    assert_equal %w[代謝錠 清纖粉 維DK鈣 肉鹼 薑黃].sort, CustomerProfile.find_by!(shopline_customer_id: combo.id).shengting_product_tags.sort
+    assert_nil CustomerProfile.find_by(shopline_customer_id: bad.id)
+  end
 end
