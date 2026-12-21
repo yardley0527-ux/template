@@ -7,6 +7,9 @@
 #   IG貼文數據            → 每則的成效，post_id 對到貼文/限動的 id；7d 優先、其次 24h、再其次最新 measured_at
 #   IG私訊               → 誰因為哪一則來私訊；IG 對 CRM 會員（含分身），列私訊日（含當天）之後的已付款訂單，每天匯入訂單後自動更新
 #   IG帳號每日數據         → 追蹤數等（date 是 IG 實際的日期，會落後 1–2 天）
+# 一把金鑰可以送多個 IG（例：公司 Chloe IG 送 @chloechao0527＋@shengting_official）：每筆用最外層 "account" 標是哪個 IG，
+# 私訊的 "account" 是客人傳給哪個 IG（客人帳號在 ig_account）。沒填 account 的舊資料算這把金鑰最早出現的那個 IG。
+# 傳 ig: 只看那個 IG；IG貼文數據 靠 post_id 對到貼文，不另外篩。
 # 數字欄位 Muse 填 null＝IG 沒給（例如限動觀看太少被 IG 隱藏），畫面顯示「IG 未提供」，不當 0。
 module Muse
   class IgPerformance
@@ -21,16 +24,30 @@ module Muse
 
     attr_reader :from, :to
 
-    def initialize(account, from:, to:)
+    def initialize(account, from:, to:, ig: nil)
       @account = account
       @from = from
       @to = to
-      @records = MuseRecord.where(muse_account_id: account.id,
-                                  record_type: CONTENT_TYPES.keys + [METRICS_TYPE, DM_TYPE, DAILY_TYPE]).to_a
+      @ig = self.class.norm(ig)
+      records = MuseRecord.where(muse_account_id: account.id,
+                                 record_type: CONTENT_TYPES.keys + [METRICS_TYPE, DM_TYPE, DAILY_TYPE]).to_a
+      @primary_ig = self.class.ig_handles(account).first
+      records = records.select { |r| r.record_type == METRICS_TYPE || ig_of(r) == @ig } if @ig
+      @records = records
     end
 
     def self.ig_types
       CONTENT_TYPES.keys + [METRICS_TYPE, DM_TYPE, DAILY_TYPE]
+    end
+
+    def self.norm(v) = v.to_s.delete_prefix("@").strip.downcase.presence
+
+    # 這把金鑰送過哪些 IG（依第一次出現的順序）；只有一個或都沒填 account 就是 0–1 個
+    def self.ig_handles(account)
+      MuseRecord.where(muse_account_id: account.id, record_type: ig_types - [METRICS_TYPE])
+                .where("payload->>'account' IS NOT NULL AND payload->>'account' <> ''")
+                .group("lower(trim(both '@' from payload->>'account'))").order(Arel.sql("MIN(received_at)"))
+                .pluck(Arel.sql("lower(trim(both '@' from payload->>'account'))"))
     end
 
     # 期間內每一則貼文／限動（新到舊）
@@ -45,7 +62,10 @@ module Muse
     # 期間內的新私訊（新到舊），附 CRM 會員與私訊後訂單
     def dms
       @dms ||= begin
+        # 同一位客人只留最後收到的一筆（12/21 起 Muse 私訊 id 改成「帳號_dm_客人」，舊 id 的紀錄不再更新）
         list = @records.select { |r| r.record_type == DM_TYPE }.map { |r| build_dm(r) }
+                       .group_by { |d| [ig_of(d[:record]), d[:handle] || d[:record].external_id] }
+                       .map { |_, ds| ds.max_by { |d| d[:record].received_at } }
                        .select { |d| d[:date] && d[:date].between?(from, to) }
         attach_orders(list)
         list.sort_by { |d| d[:at] || Time.at(0) }.reverse
@@ -99,6 +119,9 @@ module Muse
     end
 
     private
+
+    # 這筆屬於哪個 IG：最外層 account，沒填＝這把金鑰第一個 IG
+    def ig_of(r) = self.class.norm(p(r)["account"]) || @primary_ig
 
     def p(r)
       r.payload.is_a?(Hash) ? r.payload : {}

@@ -3,7 +3,7 @@
 <%
   num = ->(v) { v.is_a?(Numeric) ? number_with_delimiter(v.to_i) : nil }
   money = ->(v) { "$#{number_with_delimiter(v.to_i)}" }
-  base = { account_id: @account.id, range: @range, tab: @tab }
+  base = { account_id: @account.id, range: @range, tab: @tab, ig: @ig }
   s = @summary
 %>
 <style>
@@ -37,12 +37,21 @@
   <% end %>
   <span class="ms-3">
     <% { "7" => "近 7 天", "30" => "近 30 天", "90" => "近 90 天" }.each do |k, label| %>
-      <%= link_to label, performance_muse_records_path(account_id: @account.id, range: k, tab: @tab),
+      <%= link_to label, performance_muse_records_path(account_id: @account.id, range: k, tab: @tab, ig: @ig),
             class: "btn btn-sm #{@range == k ? 'btn-dark' : 'btn-outline-dark'} mb-1" %>
     <% end %>
   </span>
   <span class="muted ms-2"><%= @perf.from.strftime("%-m/%-d") %>–<%= @perf.to.strftime("%-m/%-d") %></span>
 </div>
+<% if @ig %>
+  <div class="mb-2">
+    <span class="fw-bold mr-1">IG：</span>
+    <% @ig_handles.each do |h| %>
+      <%= link_to "@#{h}", performance_muse_records_path(account_id: @account.id, range: @range, tab: @tab, ig: h),
+            class: "btn btn-sm #{h == @ig ? 'btn-primary' : 'btn-outline-secondary'} mb-1" %>
+    <% end %>
+  </div>
+<% end %>
 
 <div class="row g-3 mb-4">
   <div class="col-6 col-lg-2"><div class="card border-0 shadow-sm h-100"><div class="card-body">
@@ -79,7 +88,7 @@
 <ul class="nav nav-tabs mb-3" style="font-size:19px">
   <% MuseRecordsController::PERF_TABS.each do |key, label| %>
     <li class="nav-item">
-      <%= link_to performance_muse_records_path(account_id: @account.id, range: @range, tab: key), class: "nav-link #{'active fw-bold' if @tab == key}" do %>
+      <%= link_to performance_muse_records_path(account_id: @account.id, range: @range, tab: key, ig: @ig), class: "nav-link #{'active fw-bold' if @tab == key}" do %>
         <%= label %><% if @tab_counts[key] %> <span class="badge bg-light text-dark border"><%= @tab_counts[key] %></span><% end %>
       <% end %>
     </li>
@@ -190,6 +199,7 @@
     <%= form_with url: send_report_muse_records_path, method: :post, local: true, class: "d-flex align-items-center flex-wrap mb-3" do %>
       <%= hidden_field_tag :account_id, @account.id %>
       <%= hidden_field_tag :day, @report_day.iso8601 %>
+      <%= hidden_field_tag :ig, @ig if @ig %>
       <span class="mr-2 fw-bold">發到 LINE</span>
       <%= select_tag :group_id, options_from_collection_for_select(@line_groups, :id, :name, @line_groups.find { |g| g.name.to_s.start_with?("個人") }&.id), class: "form-control form-control-sm mr-2", style: "max-width:240px" %>
       <%= submit_tag "發這份報告", class: "btn btn-sm btn-success", data: { disable_with: "發送中…" } %>

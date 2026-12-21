@@ -79,7 +79,10 @@ class MuseRecordsController < ApplicationController
     @ig_accounts = @accounts.select { |a| with_ig.include?(a.id) }
     @range = RANGES.key?(params[:range]) ? params[:range] : "30"
     today = Time.current.in_time_zone("Asia/Taipei").to_date
-    @perf = Muse::IgPerformance.new(@account, from: today - (RANGES[@range] - 1), to: today)
+    # 一把金鑰送多個 IG 時，用 ig 參數切換（預設第一個）
+    @ig_handles = Muse::IgPerformance.ig_handles(@account)
+    @ig = @ig_handles.size > 1 ? (@ig_handles.find { |h| h == Muse::IgPerformance.norm(params[:ig]) } || @ig_handles.first) : nil
+    @perf = Muse::IgPerformance.new(@account, from: today - (RANGES[@range] - 1), to: today, ig: @ig)
     @summary = @perf.summary
     @daily_rows = @perf.daily_rows
 
@@ -102,7 +105,7 @@ class MuseRecordsController < ApplicationController
     @report_days = (0..6).map { |i| today - i }
     @report_day = (Date.parse(params[:day].to_s) rescue nil)
     @report_day = today - 1 unless @report_day && @report_days.include?(@report_day)
-    @daily_report = Muse::DailyReport.new(@account, @report_day).text if @tab == "report"
+    @daily_report = Muse::DailyReport.new(@account, @report_day, ig: @ig).text if @tab == "report"
     @line_groups = LineBotGroup.active.order(:id) if @tab == "report"
 
     dms = @perf.dms
@@ -120,10 +123,11 @@ class MuseRecordsController < ApplicationController
     account = MuseAccount.find(params[:account_id])
     day = Date.parse(params[:day].to_s)
     group = LineBotGroup.active.find(params[:group_id])
-    back = performance_muse_records_path(account_id: account.id, tab: "report", day: day.iso8601)
+    ig = Muse::IgPerformance.norm(params[:ig])
+    back = performance_muse_records_path(account_id: account.id, tab: "report", day: day.iso8601, ig: ig)
     return redirect_to(back, alert: "LINE 小幫手還沒設定") unless LineBot::Client.configured?
 
-    texts = LineBot::Client.pack(Muse::DailyReport.new(account, day).sections)
+    texts = LineBot::Client.pack(Muse::DailyReport.new(account, day, ig: ig).sections)
     LineBot::Client.new.push_texts(group.group_id, texts)
     redirect_to back, notice: "已發到「#{group.name}」（#{texts.size} 則）"
   rescue Date::Error, ActiveRecord::RecordNotFound

@@ -10,10 +10,11 @@ module Muse
     MISSING = "還沒收到"
     TZ = "Asia/Taipei"
 
-    def initialize(account, day)
+    def initialize(account, day, ig: nil)
       @account = account
       @day = day
-      @perf = IgPerformance.new(account, from: day, to: day)
+      @ig = ig
+      @perf = IgPerformance.new(account, from: day, to: day, ig: ig)
     end
 
     def text = sections.join("\n\n")
@@ -47,7 +48,7 @@ module Muse
     def field(key) = daily.key?(key) ? daily[key] : :missing
 
     def header
-      name = [@account.product_name, @account.muse_name].compact_blank.join("・")
+      name = [@account.product_name, @account.muse_name, (@ig && "@#{@ig}")].compact_blank.join("・")
       "📊 #{name} IG 日報｜#{@day.month}/#{@day.day}（#{WD[@day.wday]}）"
     end
 
@@ -109,7 +110,8 @@ module Muse
       by_account = dms.count { |d| starter(d) == "account" }
       head = "【私訊】#{dms.size} 人（客人主動 #{by_customer}・帳號先傳 #{by_account}・對到會員 #{dms.count { |d| d[:member] }}）"
       head += "\n⚠️ 未回覆 #{unreplied} 人" if unreplied.positive?
-      [head, *blocks, "私訊後已下單 #{buyers.size} 人・$#{n(buyers.sum { |d| d[:revenue].to_i })}"].join("\n\n")
+      rate = dms.any? ? "（成交率 #{(buyers.size * 100.0 / dms.size).round(1)}%）" : ""
+      [head, *blocks, "私訊後已下單 #{buyers.size} 人#{rate}・$#{n(buyers.sum { |d| d[:revenue].to_i })}"].join("\n\n")
     end
 
     # 一人一行：・@帳號（意圖・卡別・累積 $X）＋IG 連結
