@@ -61,7 +61,7 @@
                 <td>
                   <% if r.ready? %>
                     <span class="badge badge-success">可以發</span>
-                    <% if r.replied %><span class="badge badge-warning">之後已經回過他，預設不勾</span><% end %>
+                    <% if r.replied %><span class="badge badge-warning">回 +1 後 Chloe 已私訊過他（預設不勾）</span><% end %>
                     <span class="muted"><%= l(r.expires_at, format: "%m/%d %H:%M") %> 前</span>
                   <% else %>
                     <span class="badge badge-secondary"><%= IgBroadcasts::Candidates::STATE_LABELS[r.state] %></span>
