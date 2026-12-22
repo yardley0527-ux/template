@@ -3,7 +3,7 @@
 <div class="igb">
 <div class="subheader">
   <h1 class="subheader-title"><i class="fal fa-paper-plane mr-2 text-primary"></i> <%= @template.new_record? ? "新增模板" : "編輯模板「#{@template.name}」" %>
-    <small>每一格是一則訊息，依序發出；超過 1,000 字的會在換行處自動拆開</small></h1>
+    <small>每一格是一則訊息，依序發出；按「↑ 往上／↓ 往下」調整順序，記得按儲存；超過 1,000 字的會在換行處自動拆開</small></h1>
 </div>
 <% if flash[:alert] %><div class="alert alert-danger"><%= flash[:alert] %></div><% end %>
 
@@ -14,9 +14,14 @@
     <%= text_field_tag :name, @template.name, class: "form-control", style: "max-width:420px", placeholder: "例如：ROOTON 團購 12/22", required: true %>
   </div>
   <% slots = Array(@template.parts) + Array.new(IgBroadcastsController::TEMPLATE_SLOTS) { { "type" => "text", "text" => "" } } %>
+  <div id="slots">
   <% slots.each_with_index do |p, i| %>
-    <div class="form-group">
-      <label>第 <%= i + 1 %> 則</label>
+    <div class="form-group slot">
+      <div class="d-flex align-items-center mb-1" style="gap:8px;">
+        <label class="mb-0 slot-label">第 <%= i + 1 %> 則</label>
+        <button type="button" class="btn btn-sm btn-outline-secondary move-up" title="往上移">↑ 往上</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary move-down" title="往下移">↓ 往下</button>
+      </div>
       <% if p["type"] == "image" %>
         <div class="mb-1"><img src="<%= p["url"] %>" alt="圖片" style="max-width:160px;border-radius:8px;"></div>
         <%= text_field_tag "texts[]", "[圖片] #{p['url']}", class: "form-control" %>
@@ -26,6 +31,7 @@
       <% end %>
     </div>
   <% end %>
+  </div>
   <div class="form-group">
     <label>加圖片（會接在最後面發）</label>
     <%= file_field_tag "images[]", multiple: true, accept: "image/*", class: "form-control-file" %>
@@ -40,3 +46,27 @@
                 data: { confirm: "確定刪除？發送紀錄會保留。" } %>
 <% end %>
 </div>
+
+<% content_for :scripts_block do %>
+<script>
+  (function () {
+    var box = document.getElementById("slots");
+    if (!box) return;
+    function renumber() {
+      box.querySelectorAll(".slot-label").forEach(function (l, i) { l.textContent = "第 " + (i + 1) + " 則"; });
+    }
+    box.addEventListener("click", function (e) {
+      var btn = e.target.closest(".move-up, .move-down");
+      if (!btn) return;
+      var slot = btn.closest(".slot");
+      if (btn.classList.contains("move-up") && slot.previousElementSibling) {
+        box.insertBefore(slot, slot.previousElementSibling);
+      } else if (btn.classList.contains("move-down") && slot.nextElementSibling) {
+        box.insertBefore(slot.nextElementSibling, slot);
+      }
+      renumber();
+      slot.scrollIntoView({ block: "center" });
+    });
+  })();
+</script>
+<% end %>

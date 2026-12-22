@@ -61,6 +61,7 @@ class IgBroadcastsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [{ "type" => "text", "text" => "改過" }], t.reload.parts
     get edit_template_ig_broadcast_path(t)
     assert_response :success
+    assert_includes response.body, "↑ 往上"
   end
 
   test "非 admin 沒權限不能進" do
