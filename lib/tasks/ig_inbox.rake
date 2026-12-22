@@ -63,10 +63,17 @@ namespace :ig_inbox do
 
       { key: ig["username"], page_id: p["id"], ig_user_id: ig["id"], token: p["access_token"] }
     end
-    # ONLY=chloechao0527：只留這個帳號（逗號分隔可多個）
+    # ONLY=chloechao0527：只留這個帳號（逗號分隔可多個）；MERGE=1 跟現有 META_IG_ACCOUNTS 合併後輸出整串
     only = ENV["ONLY"].to_s.split(",").map { |k| k.strip.delete_prefix("@").downcase }.compact_blank
     accounts.select! { |a| only.include?(a[:key].downcase) } if only.any?
     puts "\n找到 #{accounts.size} 個 IG 帳號：#{accounts.map { |a| "@#{a[:key]}" }.join('、')}"
-    puts "只留要用的帳號，整串貼到 Render 的 META_IG_ACCOUNTS：\n\n#{accounts.to_json}"
+    if ENV["MERGE"].present?
+      # MERGE=1：跟目前的 META_IG_ACCOUNTS 合併（同 key 換成新的粉專權杖、新的加在後面、其他不動），輸出整串直接取代
+      merged = IgInbox::Client.merge_accounts(ENV["META_IG_ACCOUNTS"], accounts)
+      puts "合併後共 #{merged.size} 個：#{merged.map { |a| "@#{a['key']}#{a['page_id'].present? ? '' : '（沒粉專）'}" }.join('、')}"
+      puts "整串取代 Render 的 META_IG_ACCOUNTS（網站 st-crm-v2 和 Environment Group meta-ig 兩處）：\n\n#{merged.to_json}"
+    else
+      puts "只留要用的帳號，整串貼到 Render 的 META_IG_ACCOUNTS：\n\n#{accounts.to_json}"
+    end
   end
 end

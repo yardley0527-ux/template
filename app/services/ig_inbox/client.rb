@@ -15,6 +15,16 @@ module IgInbox
 
     def self.version = ENV["META_GRAPH_VERSION"].presence || "v23.0"
 
+    # 現有 META_IG_ACCOUNTS（JSON 字串）＋新抓到的帳號：同 key（不分大小寫、去 @）用新的取代，原順序不變，新的加在後面
+    def self.merge_accounts(current_json, fresh)
+      current = JSON.parse(current_json.presence || "[]")
+      norm = ->(k) { k.to_s.delete_prefix("@").downcase }
+      fresh = fresh.map { |h| h.transform_keys(&:to_s) }
+      by_key = fresh.index_by { |h| norm.call(h["key"]) }
+      merged = current.map { |h| by_key.delete(norm.call(h["key"])) || h }
+      merged + by_key.values
+    end
+
     def self.accounts
       JSON.parse(ENV["META_IG_ACCOUNTS"].presence || "[]").map do |h|
         Account.new(key: h["key"].to_s.delete_prefix("@").downcase, page_id: h["page_id"].to_s,
