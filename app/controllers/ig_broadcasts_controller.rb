@@ -3,6 +3,7 @@
 class IgBroadcastsController < ApplicationController
   ACCOUNT = "chloechao0527"
   HOUR_OPTIONS = [24, 48, 72].freeze
+  PER_PAGE = 50
   TEMPLATE_SLOTS = 3 # 編輯模板時，多給幾格空白可以加新的一則
 
   before_action :load_template, only: %i[edit_template update_template destroy_template]
@@ -16,6 +17,14 @@ class IgBroadcastsController < ApplicationController
     @story_only = params[:story_only] != "0"
     @rows = IgBroadcasts::Candidates.new(account_key: ACCOUNT, keywords: @keyword, since: @hours.hours.ago,
                                          story_only: @story_only, template: @template).call
+    # 預設只列「可以發」的人；要看已發過／超過 24 小時的切到「全部」。每頁 50 位
+    @ready_count = @rows.count(&:ready?)
+    @view = params[:view] == "all" ? "all" : "ready"
+    list = @view == "all" ? @rows : @rows.select(&:ready?)
+    @total_pages = [(list.size / PER_PAGE.to_f).ceil, 1].max
+    @page = params[:page].to_i.clamp(1, @total_pages)
+    @page_rows = list.slice((@page - 1) * PER_PAGE, PER_PAGE) || []
+    @list_size = list.size
     @last_sync = SyncRun.where(source: "ig_inbox").order(:id).last
     @broadcasts = IgBroadcast.where(account_key: ACCOUNT).order(id: :desc).limit(10).includes(:created_by)
   end
@@ -107,7 +116,7 @@ class IgBroadcastsController < ApplicationController
   private
 
   def filter_params
-    params.permit(:template_id, :keyword, :hours, :story_only).to_h
+    params.permit(:template_id, :keyword, :hours, :story_only, :view).to_h
   end
 
   def load_template

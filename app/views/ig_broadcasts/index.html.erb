@@ -37,8 +37,13 @@
                     method: :post, class: "btn btn-outline-primary mt-2", form: { class: "mb-0" } %>
     </div></div></div>
 
-    <div class="panel"><div class="panel-hdr"><h2>② 勾選要發的人（<%= @rows.count(&:ready?) %> 位可以發／共 <%= @rows.size %> 位）</h2></div>
+    <div class="panel"><div class="panel-hdr"><h2>② 勾選要發的人（<%= @ready_count %> 位可以發／共 <%= @rows.size %> 位）</h2></div>
     <div class="panel-container show"><div class="panel-content">
+      <% base = { keyword: @keyword, hours: @hours, story_only: @story_only ? "1" : "0", template_id: @template&.id } %>
+      <ul class="nav nav-pills mb-2">
+        <li class="nav-item"><%= link_to "可以發（#{@ready_count}）", ig_broadcasts_path(base.merge(view: "ready")), class: "nav-link #{'active' if @view == 'ready'}" %></li>
+        <li class="nav-item"><%= link_to "全部（#{@rows.size}）", ig_broadcasts_path(base.merge(view: "all")), class: "nav-link #{'active' if @view == 'all'}" %></li>
+      </ul>
       <% if @rows.empty? %>
         <p class="muted">最近 <%= @hours %> 小時沒有人回「<%= @keyword %>」。剛回的話，按上面「現在重抓最新回覆」。</p>
       <% else %>
@@ -47,12 +52,16 @@
           <%= hidden_field_tag :hours, @hours %>
           <%= hidden_field_tag :story_only, @story_only ? "1" : "0" %>
           <%= hidden_field_tag :template_id, @template&.id %>
+          <% if @total_pages > 1 %>
+            <div class="alert alert-warning py-2">一次只會發「這一頁」勾選的人（第 <%= @page %>／<%= @total_pages %> 頁，每頁 <%= IgBroadcastsController::PER_PAGE %> 位）。發完再到下一頁。</div>
+          <% end %>
+          <% if @page_rows.empty? %><p class="muted">這裡沒有可以發的人，已經發過或超過 24 小時的人在「全部」。</p><% end %>
           <table class="table table-sm">
             <thead><tr>
               <th><input type="checkbox" id="check-all" title="全選／全不選"></th><th>客人</th><th>回了什麼</th><th>什麼時候</th><th>狀態</th>
             </tr></thead>
             <tbody>
-            <% @rows.each do |r| %>
+            <% @page_rows.each do |r| %>
               <tr class="<%= 'text-muted' unless r.ready? %>">
                 <td><% if r.ready? %><%= check_box_tag "igsids[]", r.igsid, !r.replied, class: "pick" %><% end %></td>
                 <td><a href="https://www.instagram.com/<%= r.username %>/" target="_blank" rel="noopener"><%= r.conversation.display_name %></a></td>
@@ -71,7 +80,14 @@
             <% end %>
             </tbody>
           </table>
-          <% if @template && @rows.any?(&:ready?) %>
+          <% if @total_pages > 1 %>
+            <nav class="mb-3"><ul class="pagination flex-wrap mb-0">
+              <% (1..@total_pages).each do |pg| %>
+                <li class="page-item <%= 'active' if pg == @page %>"><%= link_to pg, ig_broadcasts_path(base.merge(view: @view, page: pg)), class: "page-link" %></li>
+              <% end %>
+            </ul></nav>
+          <% end %>
+          <% if @template && @page_rows.any?(&:ready?) %>
             <button type="submit" class="btn btn-lg btn-danger" id="send-btn"
                     data-template="<%= @template.name %>" data-count="<%= @template.message_count %>">
               用「<%= @template.name %>」發給勾選的人

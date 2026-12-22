@@ -48,6 +48,25 @@ class IgBroadcastsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "可以發"
   end
 
+  test "預設只列可以發的人、每頁 50 位，已發過的在「全部」" do
+    60.times do |i|
+      c = IgConversation.create!(account_key: "chloechao0527", conversation_id: "p#{i}", customer_igsid: "P#{i}", customer_username: "pp#{i}")
+      c.ig_messages.create!(message_id: "pm#{i}", from_customer: true, text: "+1", sent_at: 30.minutes.ago, story_reply: true)
+      c.refresh_state!
+    end
+    b = IgBroadcast.create!(account_key: "chloechao0527", ig_broadcast_template: @tpl, template_name: "ROOTON", parts: @tpl.parts, keyword: "+1", created_by: @user)
+    b.recipients.create!(ig_conversation: @c, igsid: "U1", username: "katrina", status: "sent", sent_at: Time.current)
+    get ig_broadcasts_path
+    assert_includes response.body, "可以發（60）"
+    assert_includes response.body, "第 1／2 頁"
+    assert_equal 50, response.body.scan('class="pick"').size
+    assert_not_includes response.body, "@katrina"
+    get ig_broadcasts_path(page: 2)
+    assert_equal 10, response.body.scan('class="pick"').size
+    get ig_broadcasts_path(view: "all", page: 2)
+    assert_includes response.body, "@katrina"
+  end
+
   test "沒勾人不會發" do
     post ig_broadcasts_path, params: { template_id: @tpl.id, keyword: "+1", igsids: [] }
     assert_equal 0, IgBroadcast.count
