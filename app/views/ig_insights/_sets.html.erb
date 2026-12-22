@@ -1,0 +1,40 @@
+<% n = ->(v) { v.nil? ? "—" : number_with_delimiter(v) } %>
+<% hm = ->(t) { t ? t.in_time_zone("Asia/Taipei").strftime("%H:%M") : "—" } %>
+<% state_label = { clicked: "有點擊", zero: "有放連結・0 點擊", no_data: "有放連結・沒有點擊資料", none: "沒放連結", unknown: "不知道有沒有放連結" } %>
+<% if sets.empty? %><p class="igb-note">這天沒有限動資料。</p><% end %>
+<% sets.each do |s| %>
+  <details class="igb-set" id="set-<%= s.key.parameterize %>" <%= "open" if open_all || @open == s.key %>>
+    <summary>
+      <div><b><%= s.product %></b><small>@<%= s.key %>・粉絲 <%= n.(s.followers) %></small></div>
+      <div><span class="k">發布</span><%= hm.(s.first.posted_at) %>–<%= hm.(s.last.posted_at) %></div>
+      <div><span class="k">張數</span><%= s.cards.size %> 張</div>
+      <div><span class="k">首張觸及</span><span class="igb-num"><%= n.(s.first.reach) %></span><%= " (#{s.reach_pct}%)" if s.reach_pct %></div>
+      <div><span class="k">末張觸及</span><%= n.(s.last.reach) %><%= "（剩 #{s.keep_pct}%）" if s.keep_pct %></div>
+      <div><span class="k">連結點擊</span><%= s.clicks.nil? ? "沒有資料" : s.clicks %><small><%= s.source_note %></small></div>
+    </summary>
+    <div class="igb-strip">
+      <% s.cards.each_with_index do |c, i| %>
+        <% if i.positive? %>
+          <% prev = s.cards[i - 1] %>
+          <% drop = prev.reach.to_i.positive? && c.reach ? ((c.reach - prev.reach) * 100.0 / prev.reach).round : nil %>
+          <% back = prev.views && c.views && c.views > prev.views %>
+          <div class="igb-gap <%= 'big' if drop && drop <= -15 %>"><%= drop ? "#{drop.positive? ? '+' : ''}#{drop}%" : "—" %><% if back %><br>觀看回升<% end %></div>
+        <% end %>
+        <div class="igb-card">
+          <%= render "thumb", card: c, css: "img" %>
+          <div class="meta">第 <%= c.index %> 張・<%= hm.(c.posted_at) %><%= "・#{c.role}" if c.role %></div>
+          <div class="topic"><%= c.topic.truncate(30) %></div>
+          <div class="r">觸及 <b><%= n.(c.reach) %></b></div>
+          <div class="muted">觀看 <%= n.(c.views) %></div>
+          <% if c.has_link || c.link_state == :zero %>
+            <div class="link">
+              <span class="igb-state <%= c.link_state %>"><%= state_label[c.link_state] %></span>
+              <% if c.link_text %><q><%= c.link_text.truncate(28) %></q><% end %>
+              點擊 <b><%= c.link_clicks.nil? ? "—" : c.link_clicks %></b><%= "・#{c.ctr.round(1)}%" if c.ctr %>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  </details>
+<% end %>

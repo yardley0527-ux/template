@@ -1,0 +1,64 @@
+<% n = ->(v) { v.nil? ? "—" : number_with_delimiter(v) } %>
+<% hm = ->(t) { t ? t.in_time_zone("Asia/Taipei").strftime("%H:%M") : "—" } %>
+<% state_label = { clicked: "有點擊", zero: "有放連結・0 點擊", no_data: "有放連結・沒有點擊資料", none: "沒放連結", unknown: "不知道有沒有放連結" } %>
+<% total_cards = @sets.sum { |s| s.cards.size } %>
+
+<details class="igb-status igb-sec">
+  <summary><%= fmt_day.(@day) %> 發布狀態：<%= @sets.size %> 個帳號發了限動（共 <%= total_cards %> 張）<% if @not_posted.any? %>，<span class="igb-grey"><%= @not_posted.map { |k| @products[k].presence || "@#{k}" }.join("、") %> 沒發</span><% end %></summary>
+  <ul>
+    <% @sets.each do |s| %><li><%= s.product %>：<%= hm.(s.first.posted_at) %>–<%= hm.(s.last.posted_at) %>，<%= s.cards.size %> 張（<%= s.source_note %>）</li><% end %>
+    <% @not_posted.each do |k| %><li class="igb-grey"><%= @products[k].presence || "@#{k}" %>：<%= @day == @today ? "今天還沒發" : "這天沒發" %></li><% end %>
+  </ul>
+</details>
+
+<% if @sets.empty? %>
+  <p class="igb-note">這天沒有限動資料。</p>
+<% else %>
+<section class="igb-sec">
+  <h5>今晚怎麼改（依 <%= fmt_day.(@day) %> 的數據，每個帳號一列）</h5>
+  <div class="igb-row igb-row-head"><div>帳號</div><div>開場（第 1 張）</div><div>哪張有人點</div><div>今晚怎麼改</div><div>明天看</div></div>
+  <% acts = @actions.index_by(&:key) %>
+  <% @sets.each do |s| %>
+    <% a = acts[s.key] %>
+    <% f = s.first %>
+    <% comp = @board.comparable(s) %>
+    <% lc = s.link_cards.max_by { |c| c.link_clicks.to_i } %>
+    <div class="igb-row">
+      <div class="who"><b><%= s.product %></b><small>@<%= s.key %></small><small><%= hm.(f.posted_at) %> 發・<%= s.cards.size %> 張</small></div>
+      <div class="ev">
+        <%= render "thumb", card: f, css: "igb-th" %>
+        <div>
+          <div>觸及 <span class="igb-num"><%= n.(f.reach) %></span></div>
+          <div class="s"><%= s.reach_pct ? "佔粉絲 #{s.reach_pct}%" : "粉絲數未知" %></div>
+          <div class="s"><% if comp %><% d, cs = comp %>可比：<%= "#{d.month}/#{d.day}" %> 首張 <%= n.(cs.first.reach) %><% else %>沒有可比素材<% end %></div>
+        </div>
+      </div>
+      <div class="ev">
+        <% if lc %>
+          <%= render "thumb", card: lc, css: "igb-th" %>
+          <div>
+            <div>第 <%= lc.index %> 張 點擊 <span class="igb-num"><%= lc.link_clicks.nil? ? "—" : lc.link_clicks %></span></div>
+            <div class="s">觸及 <%= n.(lc.reach) %>・點擊率 <span class="<%= 'igb-hl' if lc.ctr && lc.ctr >= 8 %>"><%= lc.ctr ? "#{lc.ctr.round(1)}%" : "—" %></span></div>
+            <div class="s"><span class="igb-state <%= lc.link_state %>"><%= state_label[lc.link_state] %></span></div>
+            <% if lc.link_text %><div class="s q">「<%= lc.link_text.truncate(18) %>」</div><% end %>
+          </div>
+        <% else %>
+          <div class="igb-th"><%= s.cards.any?(&:link_known) ? "沒放連結" : "不知道" %></div>
+          <div class="s"><%= s.cards.any?(&:link_known) ? "這組都沒有連結貼紙" : "Muse 沒回報哪張有連結，點擊也沒有資料" %></div>
+        <% end %>
+      </div>
+      <div class="what">
+        <b><%= a.title %></b>
+        <div class="how"><%= a.how %></div>
+        <div class="why">依據：<%= a.why %> <%= link_to "看這組 ↓", ig_insights_path(tab: "home", day: @day.iso8601, account: @account, open: a.key, anchor: "set-#{a.key.parameterize}") %></div>
+      </div>
+      <div class="judge"><%= a.judge %></div>
+    </div>
+  <% end %>
+</section>
+
+<section class="igb-sec">
+  <h5>限動組（依發布順序，點開看每一張）</h5>
+  <%= render "sets", fmt_day: fmt_day, sets: @sets, open_all: false %>
+</section>
+<% end %>

@@ -1,0 +1,11 @@
+<%# 限動縮圖：有圖就顯示（點了放大），沒圖就寫目前狀態。locals: card, css %>
+<% if card.image_url.present? %>
+  <a href="#lb-<%= card.id %>"><%= image_tag card.image_url, class: css, alt: card.topic.to_s.truncate(20), loading: "lazy" %></a>
+  <div id="lb-<%= card.id %>" class="igb-lb">
+    <%= image_tag card.image_url, alt: "", loading: "lazy" %>
+    <% if card.permalink.present? && card.posted_at && card.posted_at > Time.current - 24.hours %><%= link_to "到 IG 看原文 ↗", card.permalink, target: "_blank", rel: "noopener" %><% end %>
+    <a href="#close">關閉</a>
+  </div>
+<% else %>
+  <div class="<%= css %>"><%= card.posted_at && card.posted_at < Time.current - 24.hours ? "限動已過期，沒存到圖" : "尚未取得縮圖" %></div>
+<% end %>

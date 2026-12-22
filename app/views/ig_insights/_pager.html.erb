@@ -1,0 +1,7 @@
+<% if @pages.to_i > 1 %>
+  <nav><ul class="pagination">
+    <% (1..@pages).each do |pg| %>
+      <li class="page-item <%= 'active' if pg == @page %>"><%= link_to pg, ig_insights_path(tab: @tab, account: @account, focus: @focus, page: pg), class: "page-link" %></li>
+    <% end %>
+  </ul></nav>
+<% end %>

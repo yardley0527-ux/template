@@ -1,263 +1,66 @@
 <%# app/views/ig_insights/index.html.erb %>
 <% content_for :page_title, "IG 官方成效" %>
-<% n = ->(v) { v.nil? ? "—" : number_with_delimiter(v) } %>
-<% diff = ->(a, b) { (a.is_a?(Numeric) && b.is_a?(Numeric) && b.positive?) ? "#{((a - b) * 100.0 / b).round}%" : "" } %>
-<style>
-  .igi-page { font-size: 19px; }
-  .igi-page h4 { font-size: 26px; }
-  .igi-page .muted { color: #6c757d; font-size: 17px; }
-  .igi-page table { font-size: 19px; }
-  .igi-page th { font-size: 18px; white-space: nowrap; }
-  .igi-page td { vertical-align: top; }
-  .igi-page .muse { color: #8a6d00; font-size: 17px; }
-  .igi-page .btn { font-size: 17px; }
-  .igi-cap { max-width: none; font-size: 17px; }
-  .igi-today { border: 1px solid #e6e9ee; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; background: #fff; }
-  .igi-today h5 { font-size: 21px; margin-bottom: 6px; }
-  .igi-item { border-top: 1px dashed #e6e9ee; padding: 8px 0; }
-  .igi-item:first-of-type { border-top: 0; }
-  .igi-nums span { margin-right: 14px; white-space: nowrap; }
-  .igi-curve { font-size: 16px; color: #495057; }
-  .igi-curve span { margin-right: 12px; white-space: nowrap; }
-  .igi-none { color: #b02a37; font-weight: 600; }
-  .igi-daynav { font-size: 17px; font-weight: 400; margin-left: 12px; }
-  .igi-daynav a { margin-right: 10px; }
-  .igi-compare { border-color: #c9d6ea; background: #f7faff; }
-  .igi-warn { color: #b02a37; font-size: 18px; margin-bottom: 4px; }
-  .igi-row { display: flex; gap: 12px; align-items: flex-start; }
-  .igi-row > div { min-width: 0; flex: 1; }
-  .igi-thumb { width: 64px; height: 114px; object-fit: cover; border-radius: 6px; border: 1px solid #e6e9ee; background: #f1f3f5; flex: none; }
-  .igi-thumb.sq { height: 64px; }
-  .igi-sortbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 18px; }
-  .igi-sort { padding: 4px 14px; border: 1px solid #c9ced6; border-radius: 999px; color: #495057; }
-  .igi-sort.on { background: #343a40; color: #fff; border-color: #343a40; }
-  .igi-list { border-top: 1px solid #e6e9ee; }
-  .igi-post { display: grid; grid-template-columns: 80px minmax(0, 1fr) minmax(0, 420px); gap: 16px; padding: 14px 6px; border-bottom: 1px solid #e6e9ee; align-items: center; }
-  .igi-post.hot { background: #fff8ec; }
-  .igi-post-meta { font-size: 17px; color: #6c757d; }
-  .igi-type { display: inline-block; font-size: 16px; padding: 0 8px; border: 1px solid #ced4da; border-radius: 4px; margin-left: 6px; }
-  .igi-hot { color: #c2410c; font-weight: 700; margin-left: 8px; }
-  .igi-low { color: #6c757d; margin-left: 8px; }
-  .igi-post-title { font-size: 20px; color: #212529; font-weight: 600; line-height: 1.4; margin: 2px 0; }
-  .igi-open { font-size: 17px; }
-  .igi-big { display: flex; align-items: baseline; gap: 8px; }
-  .igi-big span { font-size: 17px; color: #6c757d; }
-  .igi-big b { font-size: 28px; line-height: 1.1; }
-  .igi-bar { height: 8px; background: #eef0f3; border-radius: 4px; margin: 4px 0 6px; }
-  .igi-bar i { display: block; height: 100%; background: #8a5a2b; border-radius: 4px; }
-  .igi-small { font-size: 17px; color: #495057; }
-  .igi-small span { margin-right: 12px; white-space: nowrap; }
-  .igi-small b { color: #212529; }
-  .igi-noimg { display: flex; align-items: center; justify-content: center; color: #868e96; font-size: 15px; }
-  @media (max-width: 767px) { .igi-post { grid-template-columns: 64px minmax(0, 1fr); } .igi-post-nums { grid-column: 1 / -1; } }
-  @media (max-width: 767px) {
-    .igi-page thead { display: none; }
-    .igi-page tr { display: block; border-bottom: 1px solid #e6e9ee; padding: 8px 0; }
-    .igi-page td { display: block; border: 0 !important; padding: 2px 8px; }
-    .igi-page td[data-label]::before { content: attr(data-label) "："; color: #6c757d; }
-  }
-</style>
+<% wd = %w[日 一 二 三 四 五 六] %>
+<% fmt_day = ->(d) { "#{d.month}/#{d.day}（#{wd[d.wday]}）" } %>
+<% keep = ->(extra = {}) { { tab: @tab, day: (@day.iso8601 unless @fallback_day), account: @account }.merge(extra).compact } %>
+<%= render "styles" %>
 
-<div class="igi-page">
-  <h4 class="mb-2">IG 官方成效（Meta 官方數據）</h4>
-  <p class="muted mb-3">
-    下面的歷史表每天 10:00 自動抓（帳號每日重抓最近 3 天、貼文最近 25 則、目前還在的限動）。日期一律台灣時間。
-    帳號每日表的<span class="muse">黃色小字</span>是 Muse 送的同一天數字（Muse 用 IG 的日期標籤，日界可能跟台灣時間不同，差距大多來自這裡）。
-    <% if @last_fetched %>最後抓取：<%= @last_fetched.in_time_zone("Asia/Taipei").strftime("%-m/%-d %H:%M") %><% end %>
-  </p>
-
-  <div class="d-flex align-items-center justify-content-between flex-wrap mb-2">
-    <h5 class="fw-bold mb-0" style="font-size:22px">
-      <%= @day == @today ? "今天" : "" %> <%= @day.strftime("%-m/%-d") %>（<%= %w[日 一 二 三 四 五 六][@day.wday] %>）發了什麼
-      <span class="igi-daynav">
-        <%= link_to "← 前一天", ig_insights_path(account: @key, tab: @tab, day: (@day - 1).iso8601) %>
-        <% if @day < @today %><%= link_to "後一天 →", ig_insights_path(account: @key, tab: @tab, day: (@day + 1).iso8601) %><%= link_to "今天", ig_insights_path(account: @key, tab: @tab) %><% end %>
-      </span>
-    </h5>
-    <div class="d-flex align-items-center gap-2">
-      <span class="muted">
-        <% if @live_run %>
-          最後更新 <%= @live_run.started_at.in_time_zone("Asia/Taipei").strftime("%H:%M") %>（<%= time_ago_in_words(@live_run.started_at) %>前<%= "・更新中" if @live_run.status == "running" %><%= "・有帳號失敗" if @live_run.status.in?(%w[partial failed]) %>）
-        <% else %>每小時自動更新<% end %>
-      </span>
-      <%= button_to "立即更新", refresh_ig_insights_path(account: @key, tab: @tab), method: :post, class: "btn btn-sm btn-primary", form_class: "d-inline" %>
+<div class="igb">
+  <header class="igb-head">
+    <div class="igb-title">
+      <h4>IG 官方成效</h4>
+      <% if @tab.in?(%w[home stories]) %>
+        <nav class="igb-days">
+          <%= link_to "‹ #{fmt_day.(@day - 1)}", ig_insights_path(keep.(day: (@day - 1).iso8601)) %>
+          <strong><%= fmt_day.(@day) %></strong>
+          <% if @day < @today %><%= link_to "#{fmt_day.(@day + 1)} ›", ig_insights_path(keep.(day: (@day + 1).iso8601)) %><% end %>
+        </nav>
+      <% end %>
     </div>
+    <div class="igb-update">
+      <span>最後更新 <%= (@live_run&.started_at || @last_fetched)&.in_time_zone("Asia/Taipei")&.strftime("%-m/%-d %H:%M") || "—" %><%= "・更新中" if @live_run&.status == "running" %></span>
+      <%= button_to "立即更新", refresh_ig_insights_path(keep.()), method: :post, class: "igb-btn", form_class: "d-inline" %>
+    </div>
+  </header>
+
+  <% if @fallback_day && @tab.in?(%w[home stories]) %>
+    <p class="igb-note">今天（<%= fmt_day.(@today) %>）還沒抓到限動，先顯示最近有資料的 <strong><%= fmt_day.(@day) %></strong>。</p>
+  <% end %>
+
+  <div class="igb-accounts">
+    <% unless @tab.in?(%w[media days]) %>
+      <%= link_to "全部", ig_insights_path(keep.(account: nil)), class: "igb-chip #{'on' if @account.nil?}" %>
+    <% end %>
+    <% current = @account %>
+    <% @keys.each do |k| %>
+      <%= link_to ig_insights_path(keep.(account: k)), class: "igb-chip #{'on' if k == current}", title: "@#{k}" do %>
+        <%= @products[k].presence || "@#{k}" %><% if @products[k].present? %><small><%= k.delete_prefix("shengting.").delete_prefix("shengting_") %></small><% end %>
+      <% end %>
+    <% end %>
   </div>
-  <p class="muted mb-2">每小時抓一次最近 48 小時的貼文／Reels 和目前的限動。數字是抓取當下的累計；「發布後」是每小時記一筆，取最接近那個時間點的數字。</p>
-  <% if @compare.any? %>
-    <div class="igi-today igi-compare">
-      <h5>各帳號限動比較（<%= @day.strftime("%-m/%-d") %>）</h5>
-      <% times = @compare.flat_map { |r| [r[:first_at], r[:last_at]] }.compact.map { |t| t.in_time_zone("Asia/Taipei") } %>
-      <% if times.any? && (times.max - times.min) > 1.hour %>
-        <p class="igi-warn">發布時間沒有同步：最早 <%= times.min.strftime("%H:%M") %>、最晚 <%= times.max.strftime("%H:%M") %>，比較會受時段影響</p>
-      <% end %>
-      <% @compare.each_with_index do |r, i| %>
-        <div class="igi-item">
-          <div><strong><%= i + 1 %>. <%= r[:product].presence || "@#{r[:key]}" %></strong> <span class="muted">@<%= r[:key] %>・粉絲 <%= n.(r[:followers]) %></span></div>
-          <div class="igi-nums">
-            <span>發布 <%= r[:first_at]&.in_time_zone("Asia/Taipei")&.strftime("%H:%M") %><%= "–#{r[:last_at].in_time_zone('Asia/Taipei').strftime('%H:%M')}" if r[:last_at] && r[:last_at] != r[:first_at] %>（<%= r[:count] %> 張）</span>
-            <span>第一張觀看 <%= n.(r[:first_views]) %>・觸及 <%= n.(r[:first_reach]) %></span>
-            <span>觸及佔粉絲 <strong><%= r[:reach_pct] ? "#{r[:reach_pct]}%" : "—" %></strong></span>
-            <span>最後一張觀看 <%= n.(r[:last_views]) %><%= "（剩 #{r[:keep_pct]}%）" if r[:keep_pct] %></span>
-          </div>
-        </div>
-      <% end %>
-      <p class="muted mb-0 mt-1">數字是最後一次抓到的累計（限動 24 小時後就停在最後一次）。觸及佔粉絲＝最高一張的觸及 ÷ 粉絲數，粉絲數不同的帳號用這個比較公平。IG 官方 API 不給限動連結點擊。</p>
-      <% if @muse_only.any? %><p class="muted mb-0">還沒接 Meta 官方數據、這天有發限動的：<%= @muse_only.join("、") %>（數字看 Muse 回報）</p><% end %>
-    </div>
-  <% end %>
-  <% if @today_accounts.empty? %>
-    <div class="alert alert-info">還沒有接 Meta 的帳號。</div>
-  <% end %>
-  <% @today_accounts.each do |acc| %>
-    <div class="igi-today">
-      <h5>
-        @<%= acc[:key] %><% if @products[acc[:key]].present? %><span class="muted">（<%= @products[acc[:key]] %>）</span><% end %>
-        <% if acc[:items].empty? %>
-          <span class="igi-none"><%= @day == @today ? "今天還沒發" : "這天沒發" %></span>
-        <% else %>
-          <span class="muted"><%= [("貼文 #{acc[:posts]}" if acc[:posts].positive?), ("Reels #{acc[:reels]}" if acc[:reels].positive?), ("限動 #{acc[:stories]}" if acc[:stories].positive?)].compact.join("・") %></span>
-        <% end %>
-      </h5>
-      <% acc[:items].each do |it| %>
-        <% r = it[:snap] %>
-        <% story = r.kind == "story" %>
-        <div class="igi-item igi-row">
-          <% if r.image_url.present? %>
-            <%= link_to image_tag(r.image_url, class: "igi-thumb#{' sq' unless story}", alt: "", loading: "lazy"), r.permalink.presence || r.image_url, target: "_blank", rel: "noopener" %>
-          <% end %>
-          <div>
-          <div>
-            <strong><%= r.posted_at&.in_time_zone("Asia/Taipei")&.strftime("%H:%M") %></strong>
-            <span class="muted"><%= story ? "限動" : r.media_type %></span>
-            <% label = @item_titles[r.external_id].presence || r.caption.to_s.truncate(40).presence || "（沒有文字）" %>
-            <%= r.permalink.present? ? link_to(label, r.permalink, target: "_blank", rel: "noopener") : label %>
-          </div>
-          <div class="igi-nums">
-            <span>觀看 <%= n.(r.m(:views)) %></span><span>觸及 <%= n.(r.m(:reach)) %></span>
-            <% if story %>
-              <span>回覆 <%= n.(r.m(:replies)) %></span><span>分享 <%= n.(r.m(:shares)) %></span><span>點擊動作 <%= n.(r.m(:navigation)) %></span>
-            <% else %>
-              <span>讚 <%= n.(r.m(:likes)) %></span><span>留言 <%= n.(r.m(:comments)) %></span><span>分享 <%= n.(r.m(:shares)) %></span><span>收藏 <%= n.(r.m(:saved)) %></span>
-            <% end %>
-            <span class="muted">（<%= r.fetched_at.in_time_zone("Asia/Taipei").strftime("%H:%M") %> 抓）</span>
-          </div>
-          <div class="igi-curve">
-            發布後觀看：
-            <% IgInsightsController::MILESTONES.each do |h| %>
-              <% pt = IgInsightsController.milestone(it[:points], h) %>
-              <span><%= h %> 小時 <%= pt ? n.(pt.m(:views)) : "—" %></span>
-            <% end %>
-          </div>
-          </div>
-        </div>
-      <% end %>
-    </div>
-  <% end %>
-  <hr class="my-4">
 
-  <% if @tab == "ads" %>
-    <ul class="nav nav-tabs mb-3">
-      <% IgInsightsController::TABS.each do |t, label| %>
-        <li class="nav-item"><%= link_to label, ig_insights_path(account: @key, tab: t), class: "nav-link #{'active' if t == @tab}" %></li>
-      <% end %>
-    </ul>
-    <%= render "ads" %>
-  <% elsif @key.nil? %>
-    <div class="alert alert-info">還沒有資料。明天 10:00 會自動抓第一次。</div>
-  <% else %>
-    <div class="mb-3">
-      <% @keys.each do |k| %>
-        <%= link_to(@products[k].present? ? "#{@products[k]}｜@#{k}" : "@#{k}", ig_insights_path(account: k, tab: @tab), class: "btn btn-sm #{k == @key ? 'btn-primary' : 'btn-outline-primary'} mr-1 mb-1") %>
-      <% end %>
-    </div>
-    <ul class="nav nav-tabs mb-3">
-      <% IgInsightsController::TABS.each do |t, label| %>
-        <li class="nav-item"><%= link_to label, ig_insights_path(account: @key, tab: t), class: "nav-link #{'active' if t == @tab}" %></li>
-      <% end %>
-    </ul>
-
-    <% if @tab == "days" %>
-      <div class="table-responsive">
-      <table class="table table-sm">
-        <thead><tr><th>日期</th><th>觸及</th><th>觀看</th><th>主頁瀏覽</th><th>互動</th><th>讚／留言／分享／收藏</th><th>網站點擊</th><th>粉絲數</th></tr></thead>
-        <tbody>
-        <% @rows.each do |r| %>
-          <% mu = @muse_days[r.day.iso8601]&.payload || {} %>
-          <tr>
-            <td data-label="日期" class="text-nowrap"><%= r.day.strftime("%-m/%-d") %>（<%= %w[日 一 二 三 四 五 六][r.day.wday] %>）</td>
-            <td data-label="觸及"><%= n.(r.m(:reach)) %><% if mu["account_reach"] %><div class="muse">Muse <%= n.(mu["account_reach"]) %> <%= diff.(r.m(:reach), mu["account_reach"]) %></div><% end %></td>
-            <td data-label="觀看"><%= n.(r.m(:views)) %><% if mu["views"] %><div class="muse">Muse <%= n.(mu["views"]) %> <%= diff.(r.m(:views), mu["views"]) %></div><% end %></td>
-            <td data-label="主頁瀏覽"><%= n.(r.m(:profile_views)) %><% if mu["profile_visits"] %><div class="muse">Muse <%= n.(mu["profile_visits"]) %></div><% end %></td>
-            <td data-label="互動"><%= n.(r.m(:total_interactions)) %></td>
-            <td data-label="讚／留言／分享／收藏" class="text-nowrap"><%= [r.m(:likes), r.m(:comments), r.m(:shares), r.m(:saves)].map { |v| n.(v) }.join(" / ") %></td>
-            <td data-label="網站點擊"><%= n.(r.m(:website_clicks)) %><% if mu.key?("bio_link_taps") %><div class="muse">Muse <%= n.(mu["bio_link_taps"]) %></div><% end %></td>
-            <td data-label="粉絲數"><%= n.(r.m(:followers)) %><% if mu["followers"] %><div class="muse">Muse <%= n.(mu["followers"]) %></div><% end %></td>
-          </tr>
-        <% end %>
-        </tbody>
-      </table>
-      </div>
-    <% else %>
-      <% story_tab = @tab == "stories" %>
-      <div class="igi-sortbar">
-        <span class="muted">排序：</span>
-        <% IgInsightsController::SORTS.each do |k, label| %>
-          <% next if story_tab && k == "saved" %>
-          <%= link_to label, ig_insights_path(account: @key, tab: @tab, sort: k), class: "igi-sort #{'on' if k == @sort}" %>
-        <% end %>
-        <% if @median_views %><span class="muted ml-3">這個帳號一般一則觀看約 <b><%= n.(@median_views) %></b>（中位數）；🔥＝超過 2 倍、⬇＝不到一半</span><% end %>
-      </div>
-      <div class="igi-list">
-        <% @rows.each do |r| %>
-          <% views = r.m(:views) %>
-          <% rate = IgInsightsController.rate(r) %>
-          <% hot = @median_views.to_i.positive? && views.to_i >= @median_views * 2 %>
-          <% low = @median_views.to_i.positive? && views && views < @median_views * 0.5 %>
-          <% title = @muse_titles[r.external_id].presence %>
-          <% text = title || r.caption.to_s.squish.presence %>
-          <div class="igi-post <%= 'hot' if hot %>">
-            <div class="igi-post-img">
-              <% if r.image_url.present? %>
-                <%= link_to image_tag(r.image_url, class: "igi-thumb#{' sq' unless story_tab}", alt: "", loading: "lazy"), r.permalink.presence || r.image_url, target: "_blank", rel: "noopener" %>
-              <% else %>
-                <div class="igi-thumb igi-noimg<%= ' sq' unless story_tab %>"><%= r.media_type == "Reels" ? "Reels" : (story_tab ? "限動" : "貼文") %></div>
-              <% end %>
-            </div>
-            <div class="igi-post-main">
-              <div class="igi-post-meta">
-                <%= r.posted_at&.in_time_zone("Asia/Taipei")&.strftime("%-m/%-d（#{%w[日 一 二 三 四 五 六][r.posted_at.in_time_zone('Asia/Taipei').wday]}）%H:%M") %>
-                <span class="igi-type"><%= story_tab ? "限動" : r.media_type %></span>
-                <% if hot %><span class="igi-hot">🔥 一般的 <%= (views.to_f / @median_views).round(1) %> 倍</span><% elsif low %><span class="igi-low">⬇ 不到一般的一半</span><% end %>
-              </div>
-              <div class="igi-post-title"><%= text ? text.truncate(46) : "（沒有文字）" %></div>
-              <% if r.permalink.present? %><%= link_to "開 IG ↗", r.permalink, target: "_blank", rel: "noopener", class: "igi-open" %><% end %>
-            </div>
-            <div class="igi-post-nums">
-              <div class="igi-big"><span>觀看</span><b><%= n.(views) %></b></div>
-              <div class="igi-bar"><i style="width: <%= @max_views.to_i.positive? && views ? [(views * 100.0 / @max_views).round, 2].max : 0 %>%"></i></div>
-              <div class="igi-small">
-                <span>觸及 <b><%= n.(r.m(:reach)) %></b></span>
-                <span>互動率 <b><%= rate ? "#{(rate * 100).round(1)}%" : "—" %></b></span>
-                <% if story_tab %>
-                  <span>回覆 <%= n.(r.m(:replies)) %></span><span>分享 <%= n.(r.m(:shares)) %></span>
-                <% else %>
-                  <span>收藏 <%= n.(r.m(:saved)) %></span><span>分享 <%= n.(r.m(:shares)) %></span><span>留言 <%= n.(r.m(:comments)) %></span><span>讚 <%= n.(r.m(:likes)) %></span>
-                <% end %>
-              </div>
-            </div>
-          </div>
-        <% end %>
-      </div>
-      <p class="muted">互動率＝（讚＋留言＋分享＋收藏）÷ 觸及（限動用 IG 的互動數 ÷ 觸及）。<%= "限動數字是抓取當下的累計（IG 限動 24 小時後就抓不到，會停在最後一次抓到的數字）。" if story_tab %></p>
+  <nav class="igb-tabs">
+    <% IgInsightsController::TABS.each do |t, label| %>
+      <%= link_to label, ig_insights_path(tab: t, day: (@day.iso8601 unless @fallback_day), account: @account), class: ("on" if t == @tab) %>
     <% end %>
+  </nav>
 
-    <% if @pages > 1 %>
-      <nav><ul class="pagination">
-        <% (1..@pages).each do |pg| %>
-          <li class="page-item <%= 'active' if pg == @page %>"><%= link_to pg, ig_insights_path(account: @key, tab: @tab, sort: @sort, page: pg), class: "page-link" %></li>
-        <% end %>
-      </ul></nav>
-    <% end %>
+  <% if @tab == "home" %><%= render "home", fmt_day: fmt_day %>
+  <% elsif @tab == "stories" %><%= render "sets", fmt_day: fmt_day, sets: @sets, open_all: true %>
+  <% elsif @tab == "media" %><%= render "media" %>
+  <% elsif @tab == "days" %><%= render "days" %>
+  <% else %><%= render "ads" %>
   <% end %>
+
+  <details class="igb-help">
+    <summary>資料說明（更新排程、Meta／Muse 核對、指標定義）</summary>
+    <ul>
+      <li><b>更新排程</b>：每小時抓最近 48 小時的貼文／Reels 和目前還在的限動（Meta 官方）；每天 10:00 另外抓帳號每日（重抓近 3 天）和最近 25 則貼文。限動 24 小時後 IG 就抓不到，數字停在最後一次抓到的累計。</li>
+      <li><b>資料來源</b>：觸及、觀看優先用 Meta 官方；代謝錠、穀胱甘肽還沒接 Meta，用 Muse 回報。主題、連結貼紙原文、連結點擊只有 Muse 有（Meta 不提供限動連結點擊）。每組限動旁邊標了來源、抓取時間和發布後累積多久，時間不同的組別比較時要注意。</li>
+      <li><b>縮圖</b>：第一次抓到就轉存，IG 原本的圖片網址幾天就失效；限動過期前沒抓到的就沒有圖。</li>
+      <li><b>首張觸及 ÷ 粉絲</b>：粉絲數不同的帳號用這個比；30% 是目前的測試目標，不是標準。<b>點擊率</b>＝連結點擊 ÷ 那張的觸及；8% 也是測試目標。基準以各帳號自己的歷史為主。</li>
+      <li><b>觸及下降</b>：每張的觸及是各自的數字，第 1→2 張的百分比是兩張觸及的差。後面觀看變多只標「觀看回升」，目前的數字分不出是誰回頭重看。</li>
+      <li><b>連結狀態</b>：有點擊／有放連結・0 點擊／有放連結・沒有點擊資料／沒放連結／不知道有沒有放連結（Muse 沒回報這張）分開標。</li>
+    </ul>
+  </details>
 </div>

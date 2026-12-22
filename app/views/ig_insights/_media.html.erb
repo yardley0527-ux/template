@@ -1,0 +1,55 @@
+<% n = ->(v) { v.nil? ? "—" : number_with_delimiter(v) } %>
+<% metric = @focus == "new" ? "reach" : @focus %>
+<% cols = [["reach", "觸及"], ["views", "觀看"], ["shares", "分享"], ["saved", "收藏"], ["comments", "留言"]] %>
+<div class="igb-focus">
+  <span class="muted">看重點：</span>
+  <% IgInsightsController::FOCUS.each do |k, label| %>
+    <%= link_to label, ig_insights_path(tab: "media", account: @account, focus: k), class: ("on" if k == @focus) %>
+  <% end %>
+</div>
+<p class="igb-muted">
+  <% basis = @medians.compact.map { |t, m| "#{t} #{m['count']} 則" } %>
+  「比平常」＝這則的<%= IgInsightsController::FOCUS[metric] %>跟同帳號近 <%= IgInsightsController::COMPARE_DAYS %> 天同類型的中位數比<%= basis.any? ? "（#{basis.join('、')}）" : "" %>；同類型不到 <%= IgInsightsController::COMPARE_MIN %> 則就不比。
+</p>
+<div class="igb-media-head">
+  <div>封面</div><div>主題・開頭一句</div>
+  <% cols.each do |k, label| %><div class="n <%= 'on' if k == metric %> <%= 'hide-m' if %w[views comments].include?(k) %>"><%= label %></div><% end %>
+  <div class="n hide-m">比平常</div>
+</div>
+<% @rows.each do |r| %>
+  <% type = r.media_type == "Reels" ? "Reels" : "貼文" %>
+  <% med = @medians[type] %>
+  <% base = med && med[metric] %>
+  <% v = r.m(metric) %>
+  <% ratio = base.to_f.positive? && v ? v.to_f / base : nil %>
+  <% cap = r.caption.to_s.strip %>
+  <% first_line = cap.lines.first.to_s.strip %>
+  <% rest = (cap.lines.size > 1 ? cap.lines.drop(1).join(" ") : cap).squish %>
+  <% opening = rest[/\A.+?[。！？!?]/].presence || rest %>
+  <% topic = @muse_titles[r.external_id].presence || first_line.presence || "（沒有文字）" %>
+  <div class="igb-media-row">
+    <div>
+      <% if r.image_url.present? %>
+        <%= link_to image_tag(r.image_url, class: "igb-cover", alt: "", loading: "lazy"), r.permalink.presence || r.image_url, target: "_blank", rel: "noopener" %>
+      <% else %><div class="igb-cover">尚未取得</div><% end %>
+    </div>
+    <div>
+      <div class="muted"><%= r.posted_at&.in_time_zone("Asia/Taipei")&.strftime("%-m/%-d %H:%M") %>・<%= type %></div>
+      <div class="ttl"><%= topic.truncate(34) %></div>
+      <% if opening.present? && !topic.start_with?(opening.first(10)) %><div class="muted">開頭：<%= opening.truncate(44) %></div><% end %>
+      <details><summary>原文和其他數字</summary>
+        <p><%= simple_format(cap.truncate(600)) %></p>
+        讚 <%= n.(r.m(:likes)) %>・互動 <%= n.(r.m(:total_interactions)) %><% if (rate = IgInsightsController.rate(r)) %>・互動率 <%= (rate * 100).round(1) %>%<% end %>
+        <% if r.permalink.present? %>・<%= link_to "開 IG ↗", r.permalink, target: "_blank", rel: "noopener" %><% end %>
+      </details>
+    </div>
+    <% cols.each do |k, _| %><div class="n <%= 'on' if k == metric %> <%= 'hide-m' if %w[views comments].include?(k) %>"><%= n.(r.m(k)) %></div><% end %>
+    <div class="cmp hide-m">
+      <% if ratio.nil? %><span class="muted">—</span>
+      <% elsif ratio >= 1.5 %><span class="igb-hl">高 <%= ratio.round(1) %> 倍</span>
+      <% elsif ratio <= 0.5 %><span class="muted">不到一半</span>
+      <% else %><span class="muted">接近平常</span><% end %>
+    </div>
+  </div>
+<% end %>
+<%= render "pager" %>

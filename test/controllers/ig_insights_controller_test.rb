@@ -15,31 +15,6 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
     sign_in User.create!(email: "ig_insights@test.com", username: "ig_insights", password: "password123", role: admin_role)
   end
 
-  test "今天區塊：列出今天發的貼文和限動、發布後幾小時的觀看；接了 Meta 但沒發的帳號寫還沒發" do
-    travel_to Time.zone.parse("2026-12-22 15:00 +0800") do
-      posted = Time.zone.parse("2026-12-22 10:00 +0800")
-      IgInsightSnapshot.create!(account_key: "chloechao0527", kind: "media", external_id: "r1", day: Date.new(2026, 12, 22), posted_at: posted,
-                                media_type: "Reels", caption: "我真的不誇張", permalink: "https://ig/r1", metrics: { "views" => 8200, "reach" => 6100 }, fetched_at: Time.current)
-      IgInsightSnapshot.create!(account_key: "chloechao0527", kind: "story", external_id: "s1", day: Date.new(2026, 12, 22), posted_at: posted + 1.hour,
-                                media_type: "IMAGE", metrics: { "views" => 300, "replies" => 2 }, fetched_at: Time.current)
-      [[1.1, 1500], [3.0, 4000], [5.0, 7000]].each do |h, v|
-        IgInsightPoint.create!(account_key: "chloechao0527", kind: "media", external_id: "r1", posted_at: posted, captured_at: posted + h.hours, metrics: { "views" => v })
-      end
-      with_accounts("chloechao0527", "shengting_official")
-      get ig_insights_path
-      assert_response :success
-      body = response.body
-      assert_includes body, "Reels 1・限動 1"
-      assert_includes body, "我真的不誇張"
-      assert_includes body, "觀看 8,200"
-      assert_includes body, "1 小時 1,500"
-      assert_includes body, "3 小時 4,000"
-      assert_includes body, "6 小時 7,000"
-      assert_includes body, "24 小時 —"
-      assert_match(/@shengting_official\s*<span class="igi-none">今天還沒發/, body)
-    end
-  end
-
   test "立即更新排背景工作" do
     with_accounts("chloechao0527")
     assert_enqueued_with(job: IgInsightsLiveJob) { post refresh_ig_insights_path }
@@ -57,49 +32,88 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "連結點擊 40"
   end
 
-  test "各帳號限動比較：可切到前一天、依觸及佔粉絲排序、發布時間不同步要提醒、標題用 Muse 主題" do
-    travel_to Time.zone.parse("2026-12-22 11:00 +0800") do
-      day = Date.new(2026, 12, 21)
-      muse = MuseAccount.create!(product_name: "薑黃", muse_name: "Winter")
-      MuseRecord.create!(muse_account: muse, record_type: "IG限動", external_id: "story-111", title: "薑黃限動 1/2",
-                         payload: { "account" => "shengting.slim", "ig_media_id" => "111", "topic" => "客人心得回饋", "posted_at" => "2026-12-21T21:57:00+08:00" }, received_at: Time.current)
-      { "shengting.slim" => 416, "shengting.light" => 308 }.each do |k, f|
-        IgInsightSnapshot.create!(account_key: k, kind: "account_day", external_id: "2026-12-20", day: day - 1, metrics: { "followers" => f }, fetched_at: Time.current)
-      end
-      [["shengting.slim", "111", "21:57", 238, 171], ["shengting.slim", "112", "22:19", 147, 109],
-       ["shengting.light", "211", "17:12", 62, 49]].each do |k, id, hm, v, r|
-        IgInsightSnapshot.create!(account_key: k, kind: "story", external_id: id, day: day, posted_at: Time.zone.parse("2026-12-21 #{hm} +0800"),
-                                  media_type: "IMAGE", metrics: { "views" => v, "reach" => r }, fetched_at: Time.current,
-                                  image_url: "https://res.cloudinary.com/x/#{id}.jpg")
-      end
-      get ig_insights_path(day: "2026-12-21")
+  def muse_story(account, product, key, id, at, topic:, category:, link_url: nil, text: nil, clicks: :none, reach: nil)
+    acc = MuseAccount.find_or_create_by!(product_name: product)
+    MuseRecord.create!(muse_account: acc, record_type: "IG限動", external_id: "story-#{id}", title: topic, received_at: Time.current,
+                       payload: { "account" => key, "ig_media_id" => id, "topic" => topic, "topic_category" => category,
+                                  "posted_at" => at, "link_url" => link_url, "text" => text }.compact)
+    return if clicks == :none && reach.nil?
+
+    MuseRecord.create!(muse_account: acc, record_type: "IG貼文數據", external_id: "m-#{id}", received_at: Time.current,
+                       payload: { "post_id" => "story-#{id}", "reach" => reach, "views" => reach, "link_clicks" => (clicks == :none ? nil : clicks),
+                                  "measured_at" => "2026-12-22T08:00:00+08:00" })
+  end
+
+  def meta_story(key, id, at, reach, views: nil, image: nil)
+    IgInsightSnapshot.create!(account_key: key, kind: "story", external_id: id, day: Time.zone.parse(at).in_time_zone("Asia/Taipei").to_date,
+                              posted_at: Time.zone.parse(at), media_type: "IMAGE", metrics: { "reach" => reach, "views" => views || reach },
+                              fetched_at: Time.zone.parse("2026-12-22 11:00 +0800"), image_url: image)
+  end
+
+  test "總覽：今天沒資料就顯示最近一天、每個帳號一個今晚動作、連結狀態和縮圖狀態分開標、沒發的帳號用灰字" do
+    travel_to Time.zone.parse("2026-12-23 00:30 +0800") do
+      with_accounts("shengting.bodyfit", "shengting.slim", "chloechao0527")
+      IgInsightSnapshot.create!(account_key: "shengting.bodyfit", kind: "account_day", external_id: "2026-12-21", day: Date.new(2026, 12, 21),
+                                metrics: { "followers" => 143 }, fetched_at: Time.current)
+      # 清纖粉：沒有價格卡，連結貼在最後一張回饋
+      meta_story("shengting.bodyfit", "b1", "2026-12-21 21:26 +0800", 41, image: "https://res.cloudinary.com/x/b1.jpg")
+      meta_story("shengting.bodyfit", "b2", "2026-12-21 21:30 +0800", 28)
+      muse_story("shengting.bodyfit", "清纖粉", "shengting.bodyfit", "b1", "2026-12-21T21:26:00+08:00", topic: "74 → 68，突破體重停滯期", category: "客人回饋")
+      muse_story("shengting.bodyfit", "清纖粉", "shengting.bodyfit", "b2", "2026-12-21T21:30:00+08:00", topic: "買了數十盒", category: "客人回饋",
+                 link_url: "https://yardley.tw/x", text: "連結貼紙：全年下殺最低65折", clicks: 2, reach: 28)
+      # 薑黃：價格卡刪掉重發；舊的那張確定 0 點擊
+      meta_story("shengting.slim", "s1", "2026-12-21 21:57 +0800", 177)
+      meta_story("shengting.slim", "s2", "2026-12-21 22:08 +0800", 14)
+      meta_story("shengting.slim", "s3", "2026-12-21 22:19 +0800", 113, views: 153)
+      muse_story("shengting.slim", "薑黃", "shengting.slim", "s1", "2026-12-21T21:57:00+08:00", topic: "客人心得回饋", category: "客人心得")
+      muse_story("shengting.slim", "薑黃", "shengting.slim", "s2", "2026-12-21T22:08:00+08:00", topic: "價格圖卡（舊）", category: "優惠", link_url: "https://yardley.tw/t", clicks: 0, reach: 14)
+      muse_story("shengting.slim", "薑黃", "shengting.slim", "s3", "2026-12-21T22:19:00+08:00", topic: "價格圖卡（定稿）", category: "優惠", link_url: "https://yardley.tw/t", text: "連結貼紙：全年最低下殺", clicks: 8, reach: 113)
+
+      get ig_insights_path
       assert_response :success
       body = response.body
-      assert_includes body, "各帳號限動比較（12/21）"
-      assert_includes body, "發布時間沒有同步：最早 17:12、最晚 22:19"
-      assert_includes body, "觸及佔粉絲 <strong>41%</strong>"
-      assert_includes body, "觸及佔粉絲 <strong>16%</strong>"
-      assert body.index("1. 薑黃") < body.index("2. @shengting.light")
-      assert_includes body, "最後一張觀看 147（剩 62%）"
-      assert_includes body, "客人心得回饋"
-      assert_includes body, 'src="https://res.cloudinary.com/x/111.jpg"'
+      assert_includes body, "今天（12/23（三））還沒抓到限動，先顯示最近有資料的 <strong>12/21（一）</strong>"
+      assert_includes body, "今晚最後一張補價格卡＋連結貼紙"
+      assert_includes body, "連結貼在第 2 張「買了數十盒」（貼紙：全年下殺最低65折），點擊 2"
+      assert_includes body, "先建立清纖粉自己的基準"
+      assert_includes body, "照這組結構再發，價格卡一次定稿"
+      assert_includes body, "有放連結・0 點擊"
+      assert_includes body, "有點擊"
+      assert_includes body, "限動已過期，沒存到圖"
+      assert_includes body, 'href="#lb-b1"'
+      assert_match(/igb-grey">.*chloechao0527.*沒發/m, body)
+      assert_includes body, "-32%"
     end
   end
 
-  test "貼文列表：短標題、觀看大字、互動率、超過一般 2 倍標 🔥，可依觀看排序" do
-    [["p1", "12/1 20:00", 1000, 800], ["p2", "12/2 20:00", 1200, 900], ["p3", "12/3 20:00", 5000, 4000]].each do |id, t, v, r|
-      IgInsightSnapshot.create!(account_key: "chloechao0527", kind: "media", external_id: id, day: Date.new(2026, 12, id[-1].to_i),
-                                posted_at: Time.zone.parse("2026-#{t.split.first.tr('/', '-')} #{t.split.last} +0800"), media_type: "Reels",
-                                caption: "#{id} 這是一段很長很長的貼文文字" * 5, permalink: "https://ig/#{id}",
-                                metrics: { "views" => v, "reach" => r, "likes" => 40, "comments" => 0, "shares" => 0, "saved" => 0 }, fetched_at: Time.current)
+  test "限動分頁：沒有點擊資料、不知道有沒有連結都分開寫；今天的限動沒圖寫尚未取得" do
+    travel_to Time.zone.parse("2026-12-22 23:30 +0800") do
+      meta_story("shengting.glow", "g1", "2026-12-22 23:00 +0800", 21)
+      muse_story("shengting.glow", "穀胱甘肽", "shengting.glow", "g1", "2026-12-22T23:00:00+08:00", topic: "週年慶平均一盒1469元", category: "活動優惠",
+                 link_url: "https://yardley.tw/g", reach: 21)
+      meta_story("shengting.vitaminbczinc", "v1", "2026-12-22 23:00 +0800", 66)
+      get ig_insights_path(tab: "stories")
+      body = response.body
+      assert_includes body, "有放連結・沒有點擊資料"
+      assert_includes body, "尚未取得縮圖"
+      get ig_insights_path
+      assert_includes response.body, "第 1 張有連結，但沒有點擊數字：請回報連結點擊"
+      assert_includes response.body, "Muse 沒回報哪張有連結，點擊也沒有資料"
     end
-    get ig_insights_path(account: "chloechao0527", tab: "media", sort: "views")
+  end
+
+  test "貼文／Reels：主題＋開頭一句、依分享排序、比同帳號同類型中位數高幾倍" do
+    6.times do |i|
+      IgInsightSnapshot.create!(account_key: "chloechao0527", kind: "media", external_id: "p#{i}", day: Date.current - i,
+                                posted_at: Time.current - i.days, media_type: "Reels", caption: "第#{i}支影片的標題\n這是開頭第一句。後面還有",
+                                metrics: { "reach" => 1000, "views" => 1500, "shares" => (i == 5 ? 90 : 10), "saved" => 3, "comments" => 1 }, fetched_at: Time.current)
+    end
+    get ig_insights_path(tab: "media", account: "chloechao0527", focus: "shares")
     assert_response :success
     body = response.body
-    assert_includes body, "一般一則觀看約 <b>1,200</b>"
-    assert_includes body, "🔥 一般的 4.2 倍"
-    assert_includes body, "互動率 <b>1.0%</b>"
-    assert body.index("p3 這是") < body.index("p1 這是"), "依觀看排序，p3 要在最前面"
-    assert_includes body, "開 IG ↗"
+    assert body.index("第5支影片") < body.index("第0支影片"), "依分享排序"
+    assert_includes body, "高 9.0 倍"
+    assert_includes body, "Reels 6 則"
+    assert_includes body, "開頭：這是開頭第一句。"
   end
 end

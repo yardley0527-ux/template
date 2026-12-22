@@ -1,0 +1,24 @@
+<% n = ->(v) { v.nil? ? "—" : number_with_delimiter(v) } %>
+<% diff = ->(a, b) { (a.is_a?(Numeric) && b.is_a?(Numeric) && b.positive?) ? "#{((a - b) * 100.0 / b).round}%" : "" } %>
+<p class="igb-muted">每天 10:00 抓（台灣日界、重抓近 3 天）。<span class="muse">黃色小字</span>是 Muse 送的同一天數字（Muse 用 IG 的日期標籤，日界可能不同）。</p>
+      <div class="table-responsive">
+      <table class="table table-sm">
+        <thead><tr><th>日期</th><th>觸及</th><th>觀看</th><th>主頁瀏覽</th><th>互動</th><th>讚／留言／分享／收藏</th><th>網站點擊</th><th>粉絲數</th></tr></thead>
+        <tbody>
+        <% @rows.each do |r| %>
+          <% mu = @muse_days[r.day.iso8601]&.payload || {} %>
+          <tr>
+            <td data-label="日期" class="text-nowrap"><%= r.day.strftime("%-m/%-d") %>（<%= %w[日 一 二 三 四 五 六][r.day.wday] %>）</td>
+            <td data-label="觸及"><%= n.(r.m(:reach)) %><% if mu["account_reach"] %><div class="muse">Muse <%= n.(mu["account_reach"]) %> <%= diff.(r.m(:reach), mu["account_reach"]) %></div><% end %></td>
+            <td data-label="觀看"><%= n.(r.m(:views)) %><% if mu["views"] %><div class="muse">Muse <%= n.(mu["views"]) %> <%= diff.(r.m(:views), mu["views"]) %></div><% end %></td>
+            <td data-label="主頁瀏覽"><%= n.(r.m(:profile_views)) %><% if mu["profile_visits"] %><div class="muse">Muse <%= n.(mu["profile_visits"]) %></div><% end %></td>
+            <td data-label="互動"><%= n.(r.m(:total_interactions)) %></td>
+            <td data-label="讚／留言／分享／收藏" class="text-nowrap"><%= [r.m(:likes), r.m(:comments), r.m(:shares), r.m(:saves)].map { |v| n.(v) }.join(" / ") %></td>
+            <td data-label="網站點擊"><%= n.(r.m(:website_clicks)) %><% if mu.key?("bio_link_taps") %><div class="muse">Muse <%= n.(mu["bio_link_taps"]) %></div><% end %></td>
+            <td data-label="粉絲數"><%= n.(r.m(:followers)) %><% if mu["followers"] %><div class="muse">Muse <%= n.(mu["followers"]) %></div><% end %></td>
+          </tr>
+        <% end %>
+        </tbody>
+      </table>
+      </div>
+<%= render "pager" %>
