@@ -67,6 +67,15 @@ class IgBroadcastsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "@katrina"
   end
 
+  test "切換模板時用模板自己的關鍵字，+1 的人不會出現在 55 模板" do
+    t55 = IgBroadcastTemplate.create!(account_key: "chloechao0527", name: "動態留言 55", keyword: "55", story_only: false, parts: [{ "type" => "text", "text" => "全能" }])
+    get ig_broadcasts_path(template_id: t55.id)
+    assert_not_includes response.body, "@katrina"
+    assert_includes response.body, 'value="55"'
+    get ig_broadcasts_path(template_id: @tpl.id)
+    assert_includes response.body, "@katrina"
+  end
+
   test "沒勾人不會發" do
     post ig_broadcasts_path, params: { template_id: @tpl.id, keyword: "+1", igsids: [] }
     assert_equal 0, IgBroadcast.count
@@ -76,7 +85,8 @@ class IgBroadcastsControllerTest < ActionDispatch::IntegrationTest
     post create_template_ig_broadcasts_path, params: { name: "新模板", texts: ["第一則", "", "[圖片] https://img/a.jpg"] }
     t = IgBroadcastTemplate.find_by(name: "新模板")
     assert_equal 2, t.parts.size
-    patch update_template_ig_broadcast_path(t), params: { name: "新模板", texts: ["改過"] }
+    patch update_template_ig_broadcast_path(t), params: { name: "新模板", texts: ["改過"], keyword: "55", story_only: "0" }
+    assert_equal ["55", false], [t.reload.keyword, t.story_only]
     assert_equal [{ "type" => "text", "text" => "改過" }], t.reload.parts
     get edit_template_ig_broadcast_path(t)
     assert_response :success

@@ -105,11 +105,13 @@
     <div class="panel-container show"><div class="panel-content">
       <% if @templates.any? %>
         <%= form_with url: ig_broadcasts_path, method: :get, local: true do %>
-          <%= hidden_field_tag :keyword, @keyword %><%= hidden_field_tag :hours, @hours %><%= hidden_field_tag :story_only, @story_only ? "1" : "0" %>
+          <%= hidden_field_tag :hours, @hours %>
           <%= select_tag :template_id, options_from_collection_for_select(@templates, :id, :name, @template&.id), class: "form-control mb-2", onchange: "this.form.submit()" %>
         <% end %>
       <% end %>
       <% if @template %>
+        <p class="muted">關鍵字「<%= @template.keyword.presence || "+1" %>」·<%= @template.story_only ? "只看回覆限動" : "限動回覆＋一般私訊" %>
+          <% if @keyword != (@template.keyword.presence || "+1") %><br><span class="text-danger">注意：左邊查的是「<%= @keyword %>」，不是這個模板的關鍵字</span><% end %></p>
         <p class="muted">共 <%= @template.message_count %> 則，依序發出
           · <%= link_to "編輯", edit_template_ig_broadcast_path(@template) %></p>
         <% IgBroadcastTemplate.messages_for(@template.parts).each do |m| %>

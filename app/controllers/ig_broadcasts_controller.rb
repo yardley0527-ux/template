@@ -12,9 +12,10 @@ class IgBroadcastsController < ApplicationController
     @configured = IgInbox::Client.account(ACCOUNT).present?
     @templates = IgBroadcastTemplate.where(account_key: ACCOUNT).order(:name)
     @template = @templates.find_by(id: params[:template_id]) || @templates.first
-    @keyword = params[:keyword].presence || "+1"
+    # 沒指定就用模板自己的關鍵字和來源（切換模板時會跟著換）
+    @keyword = params[:keyword].presence || @template&.keyword.presence || "+1"
     @hours = params[:hours].to_i.presence_in(HOUR_OPTIONS) || 24
-    @story_only = params[:story_only] != "0"
+    @story_only = params.key?(:story_only) ? params[:story_only] != "0" : (@template ? @template.story_only : true)
     @rows = IgBroadcasts::Candidates.new(account_key: ACCOUNT, keywords: @keyword, since: @hours.hours.ago,
                                          story_only: @story_only, template: @template).call
     # 預設只列「可以發」的人；要看已發過／超過 24 小時的切到「全部」。每頁 50 位
@@ -139,7 +140,8 @@ class IgBroadcastsController < ApplicationController
     Array(params[:images]).compact_blank.each do |file|
       parts << { "type" => "image", "url" => upload_image(file.path) }
     end
-    @template.assign_attributes(name: params[:name].to_s.strip, parts: parts)
+    @template.assign_attributes(name: params[:name].to_s.strip, parts: parts,
+                                keyword: params[:keyword].to_s.strip.presence, story_only: params[:story_only] != "0")
     if @template.save
       redirect_to ig_broadcasts_path(template_id: @template.id), notice: "模板「#{@template.name}」已儲存（共 #{@template.message_count} 則）"
     else

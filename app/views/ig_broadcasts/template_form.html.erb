@@ -13,6 +13,17 @@
     <label>模板名稱</label>
     <%= text_field_tag :name, @template.name, class: "form-control", style: "max-width:420px", placeholder: "例如：ROOTON 團購 12/22", required: true %>
   </div>
+  <div class="form-group d-flex flex-wrap align-items-end" style="gap:12px;">
+    <div>
+      <label>客人回什麼要發這個模板（關鍵字）</label>
+      <%= text_field_tag :keyword, @template.keyword, class: "form-control", style: "width:220px", placeholder: "+1；多個用逗號分開" %>
+    </div>
+    <div>
+      <label>從哪裡找</label>
+      <%= select_tag :story_only, options_for_select([["只看回覆限動", "1"], ["限動回覆＋一般私訊", "0"]], @template.story_only ? "1" : "0"), class: "form-control" %>
+    </div>
+  </div>
+  <div class="muted mb-3">切換到這個模板時，名單會自動用這裡的關鍵字查，避免把別的活動的人當成要發的人。</div>
   <% slots = Array(@template.parts) + Array.new(IgBroadcastsController::TEMPLATE_SLOTS) { { "type" => "text", "text" => "" } } %>
   <div id="slots">
   <% slots.each_with_index do |p, i| %>
