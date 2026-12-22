@@ -1,0 +1,42 @@
+<% content_for :page_title, @template.new_record? ? "新增模板" : "編輯模板" %>
+<%= render "styles" %>
+<div class="igb">
+<div class="subheader">
+  <h1 class="subheader-title"><i class="fal fa-paper-plane mr-2 text-primary"></i> <%= @template.new_record? ? "新增模板" : "編輯模板「#{@template.name}」" %>
+    <small>每一格是一則訊息，依序發出；超過 1,000 字的會在換行處自動拆開</small></h1>
+</div>
+<% if flash[:alert] %><div class="alert alert-danger"><%= flash[:alert] %></div><% end %>
+
+<%= form_with url: (@template.new_record? ? create_template_ig_broadcasts_path : update_template_ig_broadcast_path(@template)),
+              method: (@template.new_record? ? :post : :patch), local: true, multipart: true do %>
+  <div class="form-group">
+    <label>模板名稱</label>
+    <%= text_field_tag :name, @template.name, class: "form-control", style: "max-width:420px", placeholder: "例如：ROOTON 團購 12/22", required: true %>
+  </div>
+  <% slots = Array(@template.parts) + Array.new(IgBroadcastsController::TEMPLATE_SLOTS) { { "type" => "text", "text" => "" } } %>
+  <% slots.each_with_index do |p, i| %>
+    <div class="form-group">
+      <label>第 <%= i + 1 %> 則</label>
+      <% if p["type"] == "image" %>
+        <div class="mb-1"><img src="<%= p["url"] %>" alt="圖片" style="max-width:160px;border-radius:8px;"></div>
+        <%= text_field_tag "texts[]", "[圖片] #{p['url']}", class: "form-control" %>
+        <small class="muted">清空這格就會拿掉這張圖</small>
+      <% else %>
+        <%= text_area_tag "texts[]", p["text"], class: "form-control", rows: (p["text"].present? ? 8 : 3) %>
+      <% end %>
+    </div>
+  <% end %>
+  <div class="form-group">
+    <label>加圖片（會接在最後面發）</label>
+    <%= file_field_tag "images[]", multiple: true, accept: "image/*", class: "form-control-file" %>
+  </div>
+  <div class="d-flex" style="gap:10px;">
+    <%= submit_tag "儲存", class: "btn btn-primary btn-lg" %>
+    <%= link_to "取消", ig_broadcasts_path, class: "btn btn-outline-secondary btn-lg" %>
+  </div>
+<% end %>
+<% unless @template.new_record? %>
+  <%= button_to "刪除這個模板", destroy_template_ig_broadcast_path(@template), method: :delete, class: "btn btn-link text-danger mt-3",
+                data: { confirm: "確定刪除？發送紀錄會保留。" } %>
+<% end %>
+</div>

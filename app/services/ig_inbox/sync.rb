@@ -7,12 +7,20 @@ module IgInbox
   class Sync
     FIRST_LOOKBACK = 14.days
 
-    def self.call = new.call
+    # only: 只同步這個帳號；since: 指定從什麼時候開始抓（一鍵發送頁「重新抓最近 24 小時」用）
+    def self.call(only: nil, since: nil) = new(only: only, since: since).call
+
+    def initialize(only: nil, since: nil)
+      @only = only
+      @since = since
+    end
 
     def call
       result = { conversations: 0, messages: 0, errors: [] }
       Client.accounts.each do |account|
-        since = (IgConversation.where(account_key: account.key).maximum(:last_message_at) || FIRST_LOOKBACK.ago) - 1.hour
+        next if @only && account.key != @only
+
+        since = @since || ((IgConversation.where(account_key: account.key).maximum(:last_message_at) || FIRST_LOOKBACK.ago) - 1.hour)
         Client.new(account).conversations(since: since).each do |c|
           result[:messages] += save_conversation(account, c)
           result[:conversations] += 1
@@ -24,6 +32,12 @@ module IgInbox
     end
 
     private
+
+    # 回覆的是哪一張限動：Meta 給的 reply_to 有時只有連結，限動 ID 在連結的 asset_id
+    def story_id(m)
+      reply = m.dig("story", "reply_to") or return nil
+      reply["id"].presence || reply["link"].to_s[/[?&]asset_id=(\d+)/, 1]
+    end
 
     def save_conversation(account, c)
       own_ids = [account.ig_user_id, account.page_id].compact_blank
@@ -40,12 +54,15 @@ module IgInbox
         { ig_conversation_id: conversation.id, message_id: m["id"],
           from_customer: m.dig("from", "id").to_s == customer["id"].to_s,
           text: m["message"].presence || "（圖片、貼圖或分享貼文）",
-          sent_at: Time.zone.parse(m["created_time"].to_s), created_at: now, updated_at: now }
+          sent_at: Time.zone.parse(m["created_time"].to_s),
+          story_reply: m.dig("story", "reply_to").present?, story_id: story_id(m),
+          created_at: now, updated_at: now }
       end
       return 0 if rows.empty?
 
       before = conversation.ig_messages.count
-      IgMessage.insert_all(rows, unique_by: :message_id)
+      # 已存過的訊息只補「是不是回覆限動」，其他欄位不動
+      IgMessage.upsert_all(rows, unique_by: :message_id, update_only: %i[story_reply story_id])
       conversation.refresh_state!
       conversation.ig_messages.count - before
     end

@@ -101,6 +101,7 @@ class SidebarEntry
             { href: ig_muse_records_path,       title: "Muse IG 私訊管理", icon: "fa-comments" },
             { href: muse_notices_path,          title: "Muse 公告",      icon: "fa-bullhorn" },
             { href: ig_insights_path,           title: "IG 官方成效",    icon: "fa-chart-line" },
+            { href: ig_broadcasts_path,         title: "限動 +1 一鍵發送", icon: "fa-paper-plane" },
           ]
         },
         {

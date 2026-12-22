@@ -1,0 +1,51 @@
+<% content_for :page_title, "發送進度" %>
+<%= render "styles" %>
+<% if @broadcast.status == "sending" %><% content_for :head_block do %><meta http-equiv="refresh" content="5"><% end %><% end %>
+<div class="igb">
+<div class="subheader">
+  <h1 class="subheader-title"><i class="fal fa-paper-plane mr-2 text-primary"></i> 發送進度
+    <small><%= l(@broadcast.created_at, format: "%m/%d %H:%M") %>「<%= @broadcast.template_name %>」· 關鍵字 <%= @broadcast.keyword %> · <%= @broadcast.created_by&.username %></small></h1>
+</div>
+<% [:notice, :alert].each do |k| %>
+  <% if flash[k] %><div class="alert alert-<%= k == :notice ? 'success' : 'danger' %>"><%= flash[k] %></div><% end %>
+<% end %>
+
+<p style="font-size:20px;">
+  已發送 <b><%= @counts["sent"].to_i %></b> 位
+  <% if @counts["pending"].to_i.positive? %>· 等待 <b><%= @counts["pending"] %></b><% end %>
+  <% if @counts["sending"].to_i.positive? %>· 發送中 <b><%= @counts["sending"] %></b><% end %>
+  <% if @counts["failed"].to_i.positive? %>· <span class="text-danger">失敗 <b><%= @counts["failed"] %></b></span><% end %>
+  <% if @broadcast.status == "sending" %><span class="muted">（每 5 秒自動更新）</span><% else %><span class="badge badge-success">完成</span><% end %>
+</p>
+
+<div class="d-flex mb-3" style="gap:10px;">
+  <%= link_to "← 回一鍵發送", ig_broadcasts_path(template_id: @broadcast.ig_broadcast_template_id, keyword: @broadcast.keyword), class: "btn btn-outline-secondary" %>
+  <% if @counts["pending"].to_i.positive? %>
+    <%= button_to "繼續發送", resume_ig_broadcast_path(@broadcast), method: :post, class: "btn btn-primary", form: { class: "mb-0" } %>
+  <% end %>
+  <% if @counts["failed"].to_i.positive? %>
+    <%= button_to "失敗的人重發", retry_failed_ig_broadcast_path(@broadcast), method: :post, class: "btn btn-outline-danger", form: { class: "mb-0" },
+                  data: { confirm: "失敗的人會重新收到整套訊息（超過 24 小時的還是發不出去），確定？" } %>
+  <% end %>
+</div>
+<% if @counts["sending"].to_i.positive? && @broadcast.status == "done" %>
+  <div class="alert alert-warning">有人停在「發送中」：發送途中被中斷，可能只收到一部分訊息，請到 IG 看一下那位客人的對話。</div>
+<% end %>
+
+<table class="table table-sm">
+  <thead><tr><th>客人</th><th>回了什麼</th><th>狀態</th><th>發送時間</th></tr></thead>
+  <tbody>
+  <% @recipients.each do |r| %>
+    <tr>
+      <td><a href="https://www.instagram.com/<%= r.username %>/" target="_blank" rel="noopener">@<%= r.username || r.igsid.last(6) %></a></td>
+      <td><%= r.trigger_text.to_s.truncate(30) %></td>
+      <td>
+        <span class="badge badge-<%= { 'sent' => 'success', 'failed' => 'danger', 'sending' => 'warning' }[r.status] || 'secondary' %>"><%= IgBroadcastRecipient::STATUSES[r.status] %></span>
+        <% if r.error.present? %><span class="text-danger small"><%= r.error %></span><% end %>
+      </td>
+      <td><%= r.sent_at ? l(r.sent_at, format: "%H:%M:%S") : "" %></td>
+    </tr>
+  <% end %>
+  </tbody>
+</table>
+</div>

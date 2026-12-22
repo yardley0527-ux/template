@@ -1,0 +1,59 @@
+require "test_helper"
+
+class IgBroadcastsControllerTest < ActionDispatch::IntegrationTest
+  include Devise::Test::IntegrationHelpers
+  include ActiveJob::TestHelper
+
+  setup do
+    admin_role = Role.find_or_create_by!(key: "admin") { |r| r.name = "Admin" }
+    @user = User.create!(email: "igb@test.com", username: "igb", password: "password123", role: admin_role)
+    sign_in @user
+    @c = IgConversation.create!(account_key: "chloechao0527", conversation_id: "c1", customer_igsid: "U1", customer_username: "katrina")
+    @c.ig_messages.create!(message_id: "m1", from_customer: true, text: "+1", sent_at: 1.hour.ago, story_reply: true)
+    @c.refresh_state!
+    @tpl = IgBroadcastTemplate.create!(account_key: "chloechao0527", name: "ROOTON", parts: [{ "type" => "text", "text" => "團購連結在這" }])
+  end
+
+  test "列出回 +1 的人和模板內容" do
+    get ig_broadcasts_path
+    assert_response :success
+    assert_includes response.body, "@katrina"
+    assert_includes response.body, "可以發"
+    assert_includes response.body, "團購連結在這"
+    assert_includes response.body, "用「ROOTON」發給勾選的人"
+  end
+
+  test "發送：建立紀錄、排入背景發送，只發勾選且可以發的人" do
+    assert_enqueued_with(job: IgBroadcastJob) do
+      post ig_broadcasts_path, params: { template_id: @tpl.id, keyword: "+1", hours: 24, story_only: "1", igsids: %w[U1 NOPE] }
+    end
+    b = IgBroadcast.last
+    assert_equal ["U1"], b.recipients.pluck(:igsid)
+    assert_equal @user, b.created_by
+    assert_redirected_to ig_broadcast_path(b)
+    follow_redirect!
+    assert_includes response.body, "等待發送"
+  end
+
+  test "沒勾人不會發" do
+    post ig_broadcasts_path, params: { template_id: @tpl.id, keyword: "+1", igsids: [] }
+    assert_equal 0, IgBroadcast.count
+  end
+
+  test "新增和編輯模板" do
+    post create_template_ig_broadcasts_path, params: { name: "新模板", texts: ["第一則", "", "[圖片] https://img/a.jpg"] }
+    t = IgBroadcastTemplate.find_by(name: "新模板")
+    assert_equal 2, t.parts.size
+    patch update_template_ig_broadcast_path(t), params: { name: "新模板", texts: ["改過"] }
+    assert_equal [{ "type" => "text", "text" => "改過" }], t.reload.parts
+    get edit_template_ig_broadcast_path(t)
+    assert_response :success
+  end
+
+  test "非 admin 沒權限不能進" do
+    sign_out @user
+    sign_in User.create!(email: "s@test.com", username: "s", password: "password123", role: Role.find_or_create_by!(key: "social") { |r| r.name = "Social" })
+    get ig_broadcasts_path
+    assert_redirected_to root_path
+  end
+end

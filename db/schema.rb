@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_22_160000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_22_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -746,6 +746,49 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_22_160000) do
     t.index ["identity_key"], name: "index_high_spender_follow_ups_on_identity_key"
   end
 
+  create_table "ig_broadcast_recipients", force: :cascade do |t|
+    t.bigint "ig_broadcast_id", null: false
+    t.bigint "ig_conversation_id"
+    t.string "igsid", null: false
+    t.string "username"
+    t.string "trigger_text"
+    t.datetime "trigger_at"
+    t.string "status", default: "pending", null: false
+    t.string "error"
+    t.datetime "sent_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["ig_broadcast_id", "igsid"], name: "index_ig_broadcast_recipients_on_ig_broadcast_id_and_igsid", unique: true
+    t.index ["ig_broadcast_id"], name: "index_ig_broadcast_recipients_on_ig_broadcast_id"
+    t.index ["ig_conversation_id"], name: "index_ig_broadcast_recipients_on_ig_conversation_id"
+    t.index ["igsid", "status"], name: "index_ig_broadcast_recipients_on_igsid_and_status"
+  end
+
+  create_table "ig_broadcast_templates", force: :cascade do |t|
+    t.string "account_key", null: false
+    t.string "name", null: false
+    t.jsonb "parts", default: [], null: false
+    t.bigint "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_ig_broadcast_templates_on_user_id"
+  end
+
+  create_table "ig_broadcasts", force: :cascade do |t|
+    t.string "account_key", null: false
+    t.bigint "ig_broadcast_template_id"
+    t.string "template_name", null: false
+    t.jsonb "parts", default: [], null: false
+    t.string "keyword"
+    t.string "status", default: "sending", null: false
+    t.bigint "created_by_id"
+    t.datetime "finished_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_ig_broadcasts_on_created_by_id"
+    t.index ["ig_broadcast_template_id"], name: "index_ig_broadcasts_on_ig_broadcast_template_id"
+  end
+
   create_table "ig_conversations", force: :cascade do |t|
     t.string "account_key", null: false
     t.string "conversation_id", null: false
@@ -858,6 +901,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_22_160000) do
     t.bigint "sent_by_user_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "story_reply", default: false, null: false
+    t.string "story_id"
     t.index ["ig_conversation_id", "sent_at"], name: "index_ig_messages_on_ig_conversation_id_and_sent_at"
     t.index ["ig_conversation_id"], name: "index_ig_messages_on_ig_conversation_id"
     t.index ["message_id"], name: "index_ig_messages_on_message_id", unique: true
@@ -2343,6 +2388,11 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_22_160000) do
     t.index ["week_start"], name: "index_weekly_briefings_on_week_start", unique: true
   end
 
+  add_foreign_key "ig_broadcast_recipients", "ig_broadcasts", on_delete: :cascade
+  add_foreign_key "ig_broadcast_recipients", "ig_conversations", on_delete: :nullify
+  add_foreign_key "ig_broadcast_templates", "users"
+  add_foreign_key "ig_broadcasts", "ig_broadcast_templates", on_delete: :nullify
+  add_foreign_key "ig_broadcasts", "users", column: "created_by_id"
   add_foreign_key "albums", "shopline_customers"
   add_foreign_key "crm_customer_product_cycles", "users", column: "assigned_to_user_id"
   add_foreign_key "crm_customer_product_follow_up_events", "crm_customer_product_cycles", column: "cycle_id"

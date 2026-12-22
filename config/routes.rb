@@ -190,6 +190,21 @@ Rails.application.routes.draw do
   get  '/muse/notices', to: 'muse_notice_feed#index', as: :muse_notice_feed
   post '/muse/notices/ack', to: 'muse_notice_feed#ack', as: :muse_notice_ack
   resources :muse_notices, only: [:index, :create, :update, :destroy]
+  # 限動 +1 一鍵發送（Chloe）
+  resources :ig_broadcasts, only: [:index, :create, :show] do
+    collection do
+      post :refresh
+      get :new_template
+      post :create_template
+    end
+    member do
+      post :resume
+      post :retry_failed
+      get :edit_template
+      patch :update_template
+      delete :destroy_template
+    end
+  end
   resources :ig_insights, only: [:index] do
     post :refresh, on: :collection
     post :links, on: :collection

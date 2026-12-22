@@ -42,7 +42,7 @@ module IgInbox
 
     # 最近更新的對話（新到舊），每個對話附最近 limit 則訊息；遇到比 since 舊的對話就停
     def conversations(since:, messages_limit: 10)
-      fields = "id,updated_time,participants,messages.limit(#{messages_limit}){id,message,from,created_time}"
+      fields = "id,updated_time,participants,messages.limit(#{messages_limit}){id,message,from,created_time,story}"
       url = "#{base}/#{node}/conversations?#{URI.encode_www_form(platform: 'instagram', fields: fields, limit: 25, access_token: @account.token)}"
       results = []
       while url
@@ -67,6 +67,11 @@ module IgInbox
       payload = { recipient: { id: igsid }, message: { text: text } }
       payload.merge!(messaging_type: "MESSAGE_TAG", tag: "HUMAN_AGENT") if human_agent
       post("#{base}/#{node}/messages", payload)
+    end
+
+    # 傳圖片（網址要是公開可讀的 https 圖片）
+    def send_image(igsid, url)
+      post("#{base}/#{node}/messages", { recipient: { id: igsid }, message: { attachment: { type: "image", payload: { url: url } } } })
     end
 
     private
