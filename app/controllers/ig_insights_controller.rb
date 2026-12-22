@@ -4,6 +4,9 @@ class IgInsightsController < ApplicationController
   TABS = { "days" => "帳號每日", "stories" => "限動", "media" => "貼文／Reels", "ads" => "Meta 廣告" }.freeze
   AD_RANGES = { "7" => 7, "14" => 14, "30" => 30 }.freeze
 
+  # 貼文／限動列表的排序
+  SORTS = { "new" => "最新", "views" => "觀看最多", "saved" => "收藏最多", "rate" => "互動率最高" }.freeze
+
   TZ = "Asia/Taipei"
   MILESTONES = [1, 3, 6, 24].freeze
 
@@ -16,7 +19,14 @@ class IgInsightsController < ApplicationController
     return unless @key
 
     kind = { "days" => "account_day", "stories" => "story", "media" => "media" }[@tab]
-    scope = IgInsightSnapshot.where(account_key: @key, kind: kind).order(day: :desc, posted_at: :desc)
+    scope = IgInsightSnapshot.where(account_key: @key, kind: kind)
+    @sort = @tab == "days" ? "new" : (params[:sort].presence_in(SORTS.keys) || "new")
+    scope = sorted(scope, @sort)
+    unless @tab == "days"
+      views = IgInsightSnapshot.where(account_key: @key, kind: kind).pluck(Arel.sql("(metrics->>'views')::bigint")).compact.sort
+      @median_views = views.empty? ? nil : views[views.size / 2]
+      @max_views = views.max
+    end
     @total = scope.count
     @pages = [(@total / PER_PAGE.to_f).ceil, 1].max
     @page = params[:page].to_i.clamp(1, @pages)
@@ -34,6 +44,18 @@ class IgInsightsController < ApplicationController
                                .where("payload->>'ig_media_id' IN (?)", ids.presence || [""])
                                .to_a.to_h { |r| [r.payload["ig_media_id"], r.title.presence || r.payload["topic"]] }
     end
+  end
+
+  # 互動率＝（讚＋留言＋分享＋收藏）÷ 觸及；限動用 total_interactions ÷ 觸及
+  RATE_SQL = "(COALESCE((metrics->>'likes')::numeric,0) + COALESCE((metrics->>'comments')::numeric,0) + COALESCE((metrics->>'shares')::numeric,0) + " \
+             "COALESCE((metrics->>'saved')::numeric,0)) / NULLIF((metrics->>'reach')::numeric,0)"
+
+  def self.rate(r)
+    reach = r.m(:reach).to_f
+    return nil unless reach.positive?
+
+    parts = r.kind == "story" ? [r.m(:total_interactions)] : [r.m(:likes), r.m(:comments), r.m(:shares), r.m(:saved)]
+    parts.sum(&:to_f) / reach
   end
 
   # 「立即更新」：背景抓今天的貼文／限動成效，大約半分鐘
@@ -54,6 +76,15 @@ class IgInsightsController < ApplicationController
   end
 
   private
+
+  def sorted(scope, sort)
+    case sort
+    when "views" then scope.order(Arel.sql("(metrics->>'views')::bigint DESC NULLS LAST"), posted_at: :desc)
+    when "saved" then scope.order(Arel.sql("(metrics->>'saved')::bigint DESC NULLS LAST"), posted_at: :desc)
+    when "rate" then scope.order(Arel.sql("#{RATE_SQL} DESC NULLS LAST"), posted_at: :desc)
+    else scope.order(day: :desc, posted_at: :desc)
+    end
+  end
 
   # 選定那天（台灣時間，預設今天；?day=2026-12-21 看前幾天）每個帳號發了什麼＋成效歷程；接了 Meta 但沒發的帳號也列出來
   def load_today

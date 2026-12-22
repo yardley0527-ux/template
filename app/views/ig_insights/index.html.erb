@@ -28,6 +28,28 @@
   .igi-row > div { min-width: 0; flex: 1; }
   .igi-thumb { width: 64px; height: 114px; object-fit: cover; border-radius: 6px; border: 1px solid #e6e9ee; background: #f1f3f5; flex: none; }
   .igi-thumb.sq { height: 64px; }
+  .igi-sortbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 18px; }
+  .igi-sort { padding: 4px 14px; border: 1px solid #c9ced6; border-radius: 999px; color: #495057; }
+  .igi-sort.on { background: #343a40; color: #fff; border-color: #343a40; }
+  .igi-list { border-top: 1px solid #e6e9ee; }
+  .igi-post { display: grid; grid-template-columns: 80px minmax(0, 1fr) minmax(0, 420px); gap: 16px; padding: 14px 6px; border-bottom: 1px solid #e6e9ee; align-items: center; }
+  .igi-post.hot { background: #fff8ec; }
+  .igi-post-meta { font-size: 17px; color: #6c757d; }
+  .igi-type { display: inline-block; font-size: 16px; padding: 0 8px; border: 1px solid #ced4da; border-radius: 4px; margin-left: 6px; }
+  .igi-hot { color: #c2410c; font-weight: 700; margin-left: 8px; }
+  .igi-low { color: #6c757d; margin-left: 8px; }
+  .igi-post-title { font-size: 20px; color: #212529; font-weight: 600; line-height: 1.4; margin: 2px 0; }
+  .igi-open { font-size: 17px; }
+  .igi-big { display: flex; align-items: baseline; gap: 8px; }
+  .igi-big span { font-size: 17px; color: #6c757d; }
+  .igi-big b { font-size: 28px; line-height: 1.1; }
+  .igi-bar { height: 8px; background: #eef0f3; border-radius: 4px; margin: 4px 0 6px; }
+  .igi-bar i { display: block; height: 100%; background: #8a5a2b; border-radius: 4px; }
+  .igi-small { font-size: 17px; color: #495057; }
+  .igi-small span { margin-right: 12px; white-space: nowrap; }
+  .igi-small b { color: #212529; }
+  .igi-noimg { display: flex; align-items: center; justify-content: center; color: #868e96; font-size: 15px; }
+  @media (max-width: 767px) { .igi-post { grid-template-columns: 64px minmax(0, 1fr); } .igi-post-nums { grid-column: 1 / -1; } }
   @media (max-width: 767px) {
     .igi-page thead { display: none; }
     .igi-page tr { display: block; border-bottom: 1px solid #e6e9ee; padding: 8px 0; }
@@ -146,7 +168,7 @@
   <% else %>
     <div class="mb-3">
       <% @keys.each do |k| %>
-        <%= link_to "@#{k}", ig_insights_path(account: k, tab: @tab), class: "btn btn-sm #{k == @key ? 'btn-primary' : 'btn-outline-primary'} mr-1 mb-1" %>
+        <%= link_to(@products[k].present? ? "#{@products[k]}｜@#{k}" : "@#{k}", ig_insights_path(account: k, tab: @tab), class: "btn btn-sm #{k == @key ? 'btn-primary' : 'btn-outline-primary'} mr-1 mb-1") %>
       <% end %>
     </div>
     <ul class="nav nav-tabs mb-3">
@@ -177,47 +199,63 @@
       </table>
       </div>
     <% else %>
-      <div class="table-responsive">
-      <table class="table table-sm">
-        <thead><tr><th>發布</th><th>內容</th><th>觸及</th><th>觀看</th>
-          <% if @tab == "stories" %><th>回覆</th><th>分享</th><th>互動</th><th>點擊動作</th>
-          <% else %><th>讚</th><th>留言</th><th>分享</th><th>收藏</th><% end %></tr></thead>
-        <tbody>
-        <% @rows.each do |r| %>
-          <tr>
-            <td data-label="發布" class="text-nowrap"><%= r.posted_at&.in_time_zone("Asia/Taipei")&.strftime("%-m/%-d %H:%M") %><div class="muted"><%= r.media_type %></div></td>
-            <td data-label="內容" class="igi-cap">
-              <% if r.image_url.present? %><%= image_tag r.image_url, class: "igi-thumb#{' sq' unless r.kind == 'story'} mr-2 float-left", alt: "", loading: "lazy" %><% end %>
-              <% title = @muse_titles[r.external_id] %>
-              <% label = title.presence || r.caption.to_s.truncate(60).presence || "（沒有文字）" %>
-              <%= r.permalink.present? ? link_to(label, r.permalink, target: "_blank", rel: "noopener") : label %>
-              <% if title %><div class="muted">Muse 標題</div><% end %>
-            </td>
-            <td data-label="觸及"><%= n.(r.m(:reach)) %></td>
-            <td data-label="觀看"><%= n.(r.m(:views)) %></td>
-            <% if @tab == "stories" %>
-              <td data-label="回覆"><%= n.(r.m(:replies)) %></td>
-              <td data-label="分享"><%= n.(r.m(:shares)) %></td>
-              <td data-label="互動"><%= n.(r.m(:total_interactions)) %></td>
-              <td data-label="點擊動作"><%= n.(r.m(:navigation)) %></td>
-            <% else %>
-              <td data-label="讚"><%= n.(r.m(:likes)) %></td>
-              <td data-label="留言"><%= n.(r.m(:comments)) %></td>
-              <td data-label="分享"><%= n.(r.m(:shares)) %></td>
-              <td data-label="收藏"><%= n.(r.m(:saved)) %></td>
-            <% end %>
-          </tr>
+      <% story_tab = @tab == "stories" %>
+      <div class="igi-sortbar">
+        <span class="muted">排序：</span>
+        <% IgInsightsController::SORTS.each do |k, label| %>
+          <% next if story_tab && k == "saved" %>
+          <%= link_to label, ig_insights_path(account: @key, tab: @tab, sort: k), class: "igi-sort #{'on' if k == @sort}" %>
         <% end %>
-        </tbody>
-      </table>
+        <% if @median_views %><span class="muted ml-3">這個帳號一般一則觀看約 <b><%= n.(@median_views) %></b>（中位數）；🔥＝超過 2 倍、⬇＝不到一半</span><% end %>
       </div>
-      <% if @tab == "stories" %><p class="muted">限動數字是抓取當下的累計（IG 限動 24 小時後就抓不到，會停在最後一次抓到的數字）。</p><% end %>
+      <div class="igi-list">
+        <% @rows.each do |r| %>
+          <% views = r.m(:views) %>
+          <% rate = IgInsightsController.rate(r) %>
+          <% hot = @median_views.to_i.positive? && views.to_i >= @median_views * 2 %>
+          <% low = @median_views.to_i.positive? && views && views < @median_views * 0.5 %>
+          <% title = @muse_titles[r.external_id].presence %>
+          <% text = title || r.caption.to_s.squish.presence %>
+          <div class="igi-post <%= 'hot' if hot %>">
+            <div class="igi-post-img">
+              <% if r.image_url.present? %>
+                <%= link_to image_tag(r.image_url, class: "igi-thumb#{' sq' unless story_tab}", alt: "", loading: "lazy"), r.permalink.presence || r.image_url, target: "_blank", rel: "noopener" %>
+              <% else %>
+                <div class="igi-thumb igi-noimg<%= ' sq' unless story_tab %>"><%= r.media_type == "Reels" ? "Reels" : (story_tab ? "限動" : "貼文") %></div>
+              <% end %>
+            </div>
+            <div class="igi-post-main">
+              <div class="igi-post-meta">
+                <%= r.posted_at&.in_time_zone("Asia/Taipei")&.strftime("%-m/%-d（#{%w[日 一 二 三 四 五 六][r.posted_at.in_time_zone('Asia/Taipei').wday]}）%H:%M") %>
+                <span class="igi-type"><%= story_tab ? "限動" : r.media_type %></span>
+                <% if hot %><span class="igi-hot">🔥 一般的 <%= (views.to_f / @median_views).round(1) %> 倍</span><% elsif low %><span class="igi-low">⬇ 不到一般的一半</span><% end %>
+              </div>
+              <div class="igi-post-title"><%= text ? text.truncate(46) : "（沒有文字）" %></div>
+              <% if r.permalink.present? %><%= link_to "開 IG ↗", r.permalink, target: "_blank", rel: "noopener", class: "igi-open" %><% end %>
+            </div>
+            <div class="igi-post-nums">
+              <div class="igi-big"><span>觀看</span><b><%= n.(views) %></b></div>
+              <div class="igi-bar"><i style="width: <%= @max_views.to_i.positive? && views ? [(views * 100.0 / @max_views).round, 2].max : 0 %>%"></i></div>
+              <div class="igi-small">
+                <span>觸及 <b><%= n.(r.m(:reach)) %></b></span>
+                <span>互動率 <b><%= rate ? "#{(rate * 100).round(1)}%" : "—" %></b></span>
+                <% if story_tab %>
+                  <span>回覆 <%= n.(r.m(:replies)) %></span><span>分享 <%= n.(r.m(:shares)) %></span>
+                <% else %>
+                  <span>收藏 <%= n.(r.m(:saved)) %></span><span>分享 <%= n.(r.m(:shares)) %></span><span>留言 <%= n.(r.m(:comments)) %></span><span>讚 <%= n.(r.m(:likes)) %></span>
+                <% end %>
+              </div>
+            </div>
+          </div>
+        <% end %>
+      </div>
+      <p class="muted">互動率＝（讚＋留言＋分享＋收藏）÷ 觸及（限動用 IG 的互動數 ÷ 觸及）。<%= "限動數字是抓取當下的累計（IG 限動 24 小時後就抓不到，會停在最後一次抓到的數字）。" if story_tab %></p>
     <% end %>
 
     <% if @pages > 1 %>
       <nav><ul class="pagination">
         <% (1..@pages).each do |pg| %>
-          <li class="page-item <%= 'active' if pg == @page %>"><%= link_to pg, ig_insights_path(account: @key, tab: @tab, page: pg), class: "page-link" %></li>
+          <li class="page-item <%= 'active' if pg == @page %>"><%= link_to pg, ig_insights_path(account: @key, tab: @tab, sort: @sort, page: pg), class: "page-link" %></li>
         <% end %>
       </ul></nav>
     <% end %>

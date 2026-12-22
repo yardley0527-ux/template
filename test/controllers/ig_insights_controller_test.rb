@@ -85,4 +85,21 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
       assert_includes body, 'src="https://res.cloudinary.com/x/111.jpg"'
     end
   end
+
+  test "貼文列表：短標題、觀看大字、互動率、超過一般 2 倍標 🔥，可依觀看排序" do
+    [["p1", "12/1 20:00", 1000, 800], ["p2", "12/2 20:00", 1200, 900], ["p3", "12/3 20:00", 5000, 4000]].each do |id, t, v, r|
+      IgInsightSnapshot.create!(account_key: "chloechao0527", kind: "media", external_id: id, day: Date.new(2026, 12, id[-1].to_i),
+                                posted_at: Time.zone.parse("2026-#{t.split.first.tr('/', '-')} #{t.split.last} +0800"), media_type: "Reels",
+                                caption: "#{id} 這是一段很長很長的貼文文字" * 5, permalink: "https://ig/#{id}",
+                                metrics: { "views" => v, "reach" => r, "likes" => 40, "comments" => 0, "shares" => 0, "saved" => 0 }, fetched_at: Time.current)
+    end
+    get ig_insights_path(account: "chloechao0527", tab: "media", sort: "views")
+    assert_response :success
+    body = response.body
+    assert_includes body, "一般一則觀看約 <b>1,200</b>"
+    assert_includes body, "🔥 一般的 4.2 倍"
+    assert_includes body, "互動率 <b>1.0%</b>"
+    assert body.index("p3 這是") < body.index("p1 這是"), "依觀看排序，p3 要在最前面"
+    assert_includes body, "開 IG ↗"
+  end
 end
