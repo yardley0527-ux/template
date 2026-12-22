@@ -74,6 +74,12 @@ class IgBroadcastsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, 'value="55"'
     get ig_broadcasts_path(template_id: @tpl.id)
     assert_includes response.body, "@katrina"
+    c = IgConversation.create!(account_key: "chloechao0527", conversation_id: "c55", customer_igsid: "U55", customer_username: "fifty")
+    c.ig_messages.create!(message_id: "m55", from_customer: true, text: "55", sent_at: 2.hours.ago, story_reply: true)
+    c.ig_messages.create!(message_id: "m56", from_customer: false, text: "嗨", sent_at: 1.hour.ago)
+    c.refresh_state!
+    get ig_broadcasts_path(template_id: t55.id)
+    assert_includes response.body, "回「55」後 Chloe 已私訊過他"
   end
 
   test "沒勾人不會發" do
