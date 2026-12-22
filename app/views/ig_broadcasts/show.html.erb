@@ -15,12 +15,17 @@
   <% if @counts["pending"].to_i.positive? %>· 等待 <b><%= @counts["pending"] %></b><% end %>
   <% if @counts["sending"].to_i.positive? %>· 發送中 <b><%= @counts["sending"] %></b><% end %>
   <% if @counts["failed"].to_i.positive? %>· <span class="text-danger">失敗 <b><%= @counts["failed"] %></b></span><% end %>
+  <% if @counts["stopped"].to_i.positive? %>· 已停止沒發 <b><%= @counts["stopped"] %></b><% end %>
   <% if @broadcast.status == "sending" %><span class="muted">（每 5 秒自動更新）</span><% else %><span class="badge badge-success">完成</span><% end %>
 </p>
 
 <div class="d-flex mb-3" style="gap:10px;">
   <%= link_to "← 回一鍵發送", ig_broadcasts_path(template_id: @broadcast.ig_broadcast_template_id, keyword: @broadcast.keyword), class: "btn btn-outline-secondary" %>
-  <% if @counts["pending"].to_i.positive? %>
+  <% if @counts["pending"].to_i.positive? && @broadcast.status == "sending" %>
+    <%= button_to "停止發送", stop_ig_broadcast_path(@broadcast), method: :post, class: "btn btn-danger", form: { class: "mb-0" },
+                  data: { confirm: "停止後，還沒發的人都不會收到（正在發的那一位會發完）。確定停止？" } %>
+  <% end %>
+  <% if @counts["pending"].to_i.positive? && @broadcast.status != "sending" %>
     <%= button_to "繼續發送", resume_ig_broadcast_path(@broadcast), method: :post, class: "btn btn-primary", form: { class: "mb-0" } %>
   <% end %>
   <% if @counts["failed"].to_i.positive? %>
@@ -40,7 +45,7 @@
       <td><a href="https://www.instagram.com/<%= r.username %>/" target="_blank" rel="noopener">@<%= r.username || r.igsid.last(6) %></a></td>
       <td><%= r.trigger_text.to_s.truncate(30) %></td>
       <td>
-        <span class="badge badge-<%= { 'sent' => 'success', 'failed' => 'danger', 'sending' => 'warning' }[r.status] || 'secondary' %>"><%= IgBroadcastRecipient::STATUSES[r.status] %></span>
+        <span class="badge badge-<%= { 'sent' => 'success', 'failed' => 'danger', 'sending' => 'warning', 'stopped' => 'dark' }[r.status] || 'secondary' %>"><%= IgBroadcastRecipient::STATUSES[r.status] %></span>
         <% if r.error.present? %><span class="text-danger small"><%= r.error %></span><% end %>
       </td>
       <td><%= r.sent_at ? l(r.sent_at, format: "%H:%M:%S") : "" %></td>

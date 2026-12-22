@@ -64,6 +64,14 @@ class IgBroadcastsController < ApplicationController
     redirect_to ig_broadcast_path(broadcast), notice: "繼續發送還沒輪到的人"
   end
 
+  # 停止發送：還在等待的人全部改成「已停止」，不會再發；正在發的那一位會發完
+  def stop
+    broadcast = IgBroadcast.find(params[:id])
+    n = broadcast.recipients.where(status: "pending").update_all(status: "stopped", updated_at: Time.current)
+    broadcast.update!(status: "done", finished_at: Time.current)
+    redirect_to ig_broadcast_path(broadcast), notice: "已停止，#{n} 位沒有發。改好模板後回一鍵發送頁，他們會重新列為可以發"
+  end
+
   # 失敗的人重發（會收到整套訊息；還在 24 小時內才發得出去）
   def retry_failed
     broadcast = IgBroadcast.find(params[:id])

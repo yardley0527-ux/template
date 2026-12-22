@@ -35,6 +35,19 @@ class IgBroadcastsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "等待發送"
   end
 
+  test "停止發送：等待中的人改成已停止，之後又會列為可以發" do
+    post ig_broadcasts_path, params: { template_id: @tpl.id, keyword: "+1", hours: 24, story_only: "1", igsids: %w[U1] }
+    b = IgBroadcast.last
+    get ig_broadcast_path(b)
+    assert_includes response.body, "停止發送"
+    post stop_ig_broadcast_path(b)
+    assert_equal ["stopped"], b.recipients.pluck(:status)
+    assert_equal "done", b.reload.status
+    IgBroadcasts::Sender.call(b, client: Object.new) # 停止後不會再發（假 client 被呼叫會壞掉）
+    get ig_broadcasts_path
+    assert_includes response.body, "可以發"
+  end
+
   test "沒勾人不會發" do
     post ig_broadcasts_path, params: { template_id: @tpl.id, keyword: "+1", igsids: [] }
     assert_equal 0, IgBroadcast.count

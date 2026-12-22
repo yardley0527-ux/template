@@ -200,6 +200,7 @@ Rails.application.routes.draw do
     member do
       post :resume
       post :retry_failed
+      post :stop
       get :edit_template
       patch :update_template
       delete :destroy_template
