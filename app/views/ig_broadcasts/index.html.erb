@@ -28,7 +28,7 @@
         <%= select_tag :hours, options_for_select(IgBroadcastsController::HOUR_OPTIONS.map { |h| ["#{h} 小時", h] }, @hours), class: "form-control" %>
         <%= select_tag :story_only, options_for_select([["只看回覆限動", "1"], ["限動回覆＋一般私訊", "0"]], @story_only ? "1" : "0"), class: "form-control" %>
         <%= hidden_field_tag :template_id, @template&.id %>
-        <%= submit_tag "查詢", class: "btn btn-primary", name: nil %>
+        <%= button_tag "查詢", type: "submit", class: "btn btn-primary", name: nil %>
       <% end %>
       <div class="muted mt-2">多個關鍵字用逗號分開，例如「+1, 要, 0」；全形＋、空格都算。
         <% if @last_sync %>私訊上次同步 <%= l(@last_sync.started_at, format: "%m/%d %H:%M") %>（每小時自動同步）。<% end %>

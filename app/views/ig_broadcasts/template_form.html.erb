@@ -38,7 +38,7 @@
     <%= file_field_tag "images[]", multiple: true, accept: "image/*", class: "form-control-file" %>
   </div>
   <div class="d-flex" style="gap:10px;">
-    <%= submit_tag "儲存", class: "btn btn-primary btn-lg" %>
+    <%= button_tag "儲存", type: "submit", class: "btn btn-primary btn-lg", name: nil %>
     <%= link_to "取消", ig_broadcasts_path, class: "btn btn-outline-secondary btn-lg" %>
   </div>
 <% end %>
