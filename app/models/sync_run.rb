@@ -21,6 +21,7 @@ class SyncRun < ApplicationRecord
     "manychat"                => "ManyChat 訂閱者同步",
     "ig_inbox"                => "IG 私訊同步",
     "ig_insights_live"        => "IG 今天成效",
+    "ig_order_sources"        => "IG 限動訂單來源（GA4）",
     "malicious_returns"       => "惡意退貨黑名單"
   }.freeze
   STATUSES = %w[running success partial failed].freeze

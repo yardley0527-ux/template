@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_22_120000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_22_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -814,6 +814,39 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_22_120000) do
     t.string "image_url"
     t.index ["account_key", "kind", "day"], name: "index_ig_insight_snapshots_on_account_key_and_kind_and_day"
     t.index ["account_key", "kind", "external_id"], name: "idx_ig_insight_snapshots_unique", unique: true
+  end
+
+  create_table "ig_order_sources", force: :cascade do |t|
+    t.string "order_number", null: false
+    t.string "ga_source"
+    t.string "ga_medium"
+    t.string "ga_campaign"
+    t.string "ga_content"
+    t.decimal "ga_revenue", precision: 12, scale: 2
+    t.integer "ga_rows", default: 1, null: false
+    t.string "level", null: false
+    t.string "account_key"
+    t.date "day"
+    t.integer "card_index"
+    t.datetime "fetched_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_key", "day"], name: "index_ig_order_sources_on_account_key_and_day"
+    t.index ["order_number"], name: "index_ig_order_sources_on_order_number", unique: true
+  end
+
+  create_table "ig_story_links", force: :cascade do |t|
+    t.string "account_key", null: false
+    t.date "day", null: false
+    t.integer "card_index"
+    t.string "target_url", null: false
+    t.string "utm_campaign", null: false
+    t.string "utm_content", null: false
+    t.bigint "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_key", "day", "card_index"], name: "index_ig_story_links_on_account_key_and_day_and_card_index", unique: true
+    t.index ["user_id"], name: "index_ig_story_links_on_user_id"
   end
 
   create_table "ig_messages", force: :cascade do |t|

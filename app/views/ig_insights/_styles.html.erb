@@ -33,7 +33,7 @@
   .igb-act .why { color: var(--mute); font-size: 16px; margin: 2px 0 0; line-height: 1.45; }
   .igb-act .judge { font-size: 16px; line-height: 1.45; }
   .igb-act .judge span { color: var(--acc); font-weight: 700; margin-right: 4px; }
-  .igb-row { display: grid; grid-template-columns: minmax(0, 110px) minmax(0, 175px) minmax(0, 205px) minmax(0, 1fr) minmax(0, 190px); gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; font-size: 17px; }
+  .igb-row { display: grid; grid-template-columns: minmax(0, 104px) minmax(0, 160px) minmax(0, 190px) minmax(0, 190px) minmax(0, 1fr) minmax(0, 170px); gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; font-size: 17px; }
   .igb-row:last-child { border-bottom: 1px solid var(--line); }
   .igb-row-head { font-size: 15px; color: var(--mute); padding: 4px 0; border-top: 0; border-bottom: 2px solid var(--ink); }
   .igb-row .who b { display: block; font-size: 19px; }
@@ -45,6 +45,23 @@
   .igb-row .what .how { font-size: 16px; margin-top: 2px; }
   .igb-row .what .why { font-size: 15px; color: var(--mute); margin-top: 3px; line-height: 1.45; }
   .igb-row .judge { font-size: 15px; line-height: 1.45; border-left: 3px solid var(--acc); padding-left: 10px; }
+  .igb-row .ord { font-size: 16px; line-height: 1.45; }
+  .igb-row .ord .k { font-size: 14px; color: var(--mute); }
+  .igb-row .ord .s { font-size: 14px; color: var(--mute); }
+  .igb-row .ord .sales { margin-top: 3px; }
+  .igb-orders { margin: 0 0 12px; padding: 10px 14px; background: #fafaf9; border: 1px solid var(--line); border-radius: 6px; }
+  .igb-orders h6 { font-size: 17px; margin: 6px 0; }
+  .igb-orders table, .igb-link-table { width: 100%; border-collapse: collapse; font-size: 16px; margin-bottom: 8px; }
+  .igb-orders th, .igb-orders td, .igb-link-table th, .igb-link-table td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .igb-orders th, .igb-link-table th { font-size: 14px; color: var(--mute); font-weight: 400; }
+  .igb-orders .n { text-align: right; }
+  .igb-links summary { cursor: pointer; font-size: 17px; }
+  .igb-link-form { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; margin: 10px 0; font-size: 16px; }
+  .igb-link-form label { display: flex; flex-direction: column; gap: 2px; color: var(--mute); }
+  .igb-link-form input, .igb-link-form select { font-size: 16px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); }
+  .igb-link-table code { font-size: 14px; word-break: break-all; color: var(--ink); }
+  .igb-btn { font-size: 15px; padding: 4px 12px; border: 1px solid var(--ink); background: #fff; border-radius: 4px; cursor: pointer; }
+  .igb-card:target, .igb-card.on { outline: 3px solid var(--acc); outline-offset: 3px; }
   .igb-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 22px; }
   .igb-mini { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; }
   .igb-mini .t { font-size: 18px; }
@@ -108,4 +125,7 @@
 <style>
   .igb-row .who small { overflow-wrap: anywhere; }
   .igb-row .igb-state { white-space: normal; display: inline-block; line-height: 1.3; }
+</style>
+<style>
+  .igb .igb-orders thead tr, .igb .igb-orders th, .igb .igb-link-table thead tr, .igb .igb-link-table th { background: transparent !important; color: var(--mute) !important; }
 </style>

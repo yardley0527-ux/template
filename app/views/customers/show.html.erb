@@ -243,16 +243,20 @@
               <th>產品名稱</th>
               <th>數量</th>
               <th>金額</th>
+              <th>來源</th>
             </tr>
           </thead>
           <tbody>
+            <% order_sources = IgOrderSource.where(order_number: @orders.map { |o| IgOrderSource.key(o.order_number) }).index_by(&:order_number) %>
             <% @orders.each do |order| %>
-              <tr>
+              <% src = order_sources[IgOrderSource.key(order.order_number)] %>
+              <tr id="order-<%= IgOrderSource.key(order.order_number) %>" style="<%= 'background:#fff4e5;' if @focus_order == IgOrderSource.key(order.order_number) %>">
                 <td><%= order.order_date&.strftime("%Y/%m/%d") || "—" %></td>
                 <td class="order-number"><%= order.order_number %></td>
                 <td><%= order.product_name.presence || "—" %></td>
                 <td><%= order.quantity %></td>
                 <td>NT$ <%= number_with_delimiter(order.total_amount.to_i) %></td>
+                <td style="font-size:15px;"><%= src ? ig_source_link(src) : content_tag(:span, "—", title: "GA4 沒有這筆的來源（2026/12 前的訂單、或 GA4 沒記到）") %></td>
               </tr>
             <% end %>
           </tbody>

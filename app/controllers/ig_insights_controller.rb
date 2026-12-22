@@ -43,6 +43,22 @@ class IgInsightsController < ApplicationController
     end
   end
 
+  # 產生今晚的專屬連結：一組（帳號＋日期）可以有整組共用連結，或每張導購卡各一條（utm_content=cardN）
+  def links
+    day = (Date.iso8601(params[:link_day].to_s) rescue nil) || Time.current.in_time_zone(TZ).to_date
+    key = params[:account_key].to_s
+    cards = params[:cards].to_s.scan(/\d+/).map(&:to_i).select { |n| n.between?(1, 20) }.uniq
+    back = { tab: "home", day: params[:day].presence, account: params[:account].presence, anchor: "links" }.compact
+    return redirect_to(ig_insights_path(back), alert: "請選帳號") if key.blank?
+
+    saved = (cards.presence || [nil]).map do |n|
+      link = IgStoryLink.find_or_initialize_by(account_key: key, day: day, card_index: n)
+      link.assign_attributes(target_url: params[:target_url].to_s.strip, user: current_user)
+      link.save ? link : (return redirect_to(ig_insights_path(back), alert: link.errors.full_messages.to_sentence))
+    end
+    redirect_to ig_insights_path(back), notice: "已產生 #{saved.size} 條連結，複製貼到 IG 連結貼紙"
+  end
+
   def self.rate(r)
     reach = r.m(:reach).to_f
     return nil unless reach.positive?
@@ -61,6 +77,20 @@ class IgInsightsController < ApplicationController
     @not_posted = (IgInbox::Client.accounts.map(&:key) + IgInsightSnapshot.distinct.pluck(:account_key)).uniq - posted_keys
     @not_posted &= [@account] if @account
     @open = params[:open].presence
+    @orders_open = params[:orders].presence
+    @results = @board.results
+    @link_day = @today
+    @links = IgStoryLink.where(day: @link_day).order(:account_key, :card_index).to_a
+    @link_targets = link_targets
+  end
+
+  # 每個帳號預設的商品頁：上次產生的專屬連結，沒有就用 Muse 最近回報的連結貼紙網址
+  def link_targets
+    muse = MuseRecord.where(record_type: IgInsights::StoryBoard::CONTENT).where("payload->>'link_url' LIKE 'https://%'")
+                     .order(received_at: :desc).limit(300).pluck(Arel.sql("payload->>'account'"), Arel.sql("payload->>'link_url'"))
+                     .each_with_object({}) { |(k, u), h| h[k] ||= u.sub(/\?.*\z/, "") }
+    own = IgStoryLink.order(:updated_at).pluck(:account_key, :target_url).to_h
+    muse.merge(own)
   end
 
   def load_media

@@ -3,6 +3,8 @@
 <% state_label = { clicked: "有點擊", zero: "有放連結・0 點擊", no_data: "有放連結・沒有點擊資料", none: "沒放連結", unknown: "不知道有沒有放連結" } %>
 <% if sets.empty? %><p class="igb-note">這天沒有限動資料。</p><% end %>
 <% sets.each do |s| %>
+  <% r = @results&.for(s) %>
+  <% card_orders = r ? r.attributed.select { |o| o.source&.card_index }.group_by { |o| o.source.card_index } : {} %>
   <details class="igb-set" id="set-<%= s.key.parameterize %>" <%= "open" if open_all || @open == s.key %>>
     <summary>
       <div><b><%= s.product %></b><small>@<%= s.key %>・粉絲 <%= n.(s.followers) %></small></div>
@@ -20,7 +22,7 @@
           <% back = prev.views && c.views && c.views > prev.views %>
           <div class="igb-gap <%= 'big' if drop && drop <= -15 %>"><%= drop ? "#{drop.positive? ? '+' : ''}#{drop}%" : "—" %><% if back %><br>觀看回升<% end %></div>
         <% end %>
-        <div class="igb-card">
+        <div class="igb-card <%= 'on' if @open == s.key && params[:card].to_i == c.index %>" id="card-<%= s.key.parameterize %>-<%= c.index %>">
           <%= render "thumb", card: c, css: "img" %>
           <div class="meta">第 <%= c.index %> 張・<%= hm.(c.posted_at) %><%= "・#{c.role}" if c.role %></div>
           <div class="topic"><%= c.topic.truncate(30) %></div>
@@ -30,11 +32,19 @@
             <div class="link">
               <span class="igb-state <%= c.link_state %>"><%= state_label[c.link_state] %></span>
               <% if c.link_text %><q><%= c.link_text.truncate(28) %></q><% end %>
-              點擊 <b><%= c.link_clicks.nil? ? "—" : c.link_clicks %></b><%= "・#{c.ctr.round(1)}%" if c.ctr %>
+              點擊 <b><%= c.link_clicks.nil? ? "—" : c.link_clicks %></b><%= " 次" unless c.link_clicks.nil? %><%= "・#{c.ctr.round(1)}%" if c.ctr %>
             </div>
+          <% end %>
+          <% if (os = card_orders[c.index]) %>
+            <div class="link">追到這張的訂單 <b><%= os.size %></b> 筆・已付款 <b><%= os.count(&:paid?) %></b> 筆・NT$<%= number_with_delimiter(os.select(&:paid?).sum { |o| o.amount.to_i }) %></div>
           <% end %>
         </div>
       <% end %>
     </div>
+    <% if r && (r.attributed.any? || r.product_sales.any?) %>
+      <%= render "orders_table", r: r, s: s %>
+    <% elsif r %>
+      <p class="igb-muted"><%= { untracked: "這組沒用專屬連結，追不到哪筆訂單；發文後 24 小時同商品也沒有訂單。", zero: "0 筆可歸因訂單（觀察期已結束、資料已同步）。", pending: "下單結果統計中。" }[r.state] %></p>
+    <% end %>
   </details>
 <% end %>

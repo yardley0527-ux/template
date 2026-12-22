@@ -1,0 +1,31 @@
+<%# 總覽「下單結果」欄。locals: r (OrderResults::Result), s (Set) %>
+<% money = ->(v) { "NT$#{number_with_delimiter(v.to_i)}" } %>
+<% upto = ->(t) { t ? t.in_time_zone("Asia/Taipei").strftime("%-m/%-d %H:%M") : "—" } %>
+<div class="ord">
+  <% case r.state %>
+  <% when :attributed %>
+    <div class="k">可歸因訂單</div>
+    <div>下單 <span class="igb-num"><%= r.attributed.size %></span> 筆・已付款 <span class="igb-num"><%= r.paid.size %></span> 筆</div>
+    <div class="igb-num"><%= money.(r.paid_amount) %></div>
+  <% when :zero %>
+    <div class="k">可歸因訂單</div>
+    <div><span class="igb-num">0</span> 筆可歸因訂單</div>
+    <div class="s">觀察期已結束、資料已同步</div>
+  <% when :untracked %>
+    <div class="k">沒用專屬連結</div>
+    <div class="s">這組追不到哪筆訂單</div>
+  <% else %>
+    <div class="k">統計中</div>
+    <% if r.attributed.any? %><div>目前下單 <%= r.attributed.size %> 筆・已付款 <%= r.paid.size %> 筆・<%= money.(r.paid_amount) %></div><% end %>
+    <div class="s"><%= r.window_end && Time.current < r.window_end ? "觀察期到 #{upto.(r.window_end)}" : "等訂單同步" %>；訂單資料截至 <%= upto.(r.orders_until) %><%= "、GA4 截至 #{upto.(r.ga_until)}" if r.tracked %></div>
+  <% end %>
+  <% if r.ga_only.any? %><div class="s">GA4 另有 <%= r.ga_only.size %> 筆，訂單還沒匯入</div><% end %>
+  <% if r.product_sales.any? %>
+    <div class="s sales">發文後 24 小時商品銷售：<%= r.product_sales.size %> 筆・已付款 <%= money.(r.sales_amount) %>・來源未確認</div>
+  <% elsif r.state != :pending && !s.product.start_with?("@") %>
+    <div class="s sales">發文後 24 小時同商品 0 筆</div>
+  <% end %>
+  <% if r.attributed.any? || r.product_sales.any? %>
+    <%= link_to (@orders_open == s.key ? "收起訂單" : "看訂單 ↓"), ig_insights_path(tab: "home", day: @day.iso8601, account: @account, orders: (@orders_open == s.key ? nil : s.key), anchor: "orders-#{s.key.parameterize}") %>
+  <% end %>
+</div>

@@ -16,7 +16,7 @@
 <% else %>
 <section class="igb-sec">
   <h5>今晚怎麼改（依 <%= fmt_day.(@day) %> 的數據，每個帳號一列）</h5>
-  <div class="igb-row igb-row-head"><div>帳號</div><div>開場（第 1 張）</div><div>哪張有人點</div><div>今晚怎麼改</div><div>明天看</div></div>
+  <div class="igb-row igb-row-head"><div>帳號</div><div>開場（第 1 張）</div><div>哪張有人點</div><div>下單結果</div><div>今晚怎麼改</div><div>明天看</div></div>
   <% acts = @actions.index_by(&:key) %>
   <% @sets.each do |s| %>
     <% a = acts[s.key] %>
@@ -37,7 +37,7 @@
         <% if lc %>
           <%= render "thumb", card: lc, css: "igb-th" %>
           <div>
-            <div>第 <%= lc.index %> 張 點擊 <span class="igb-num"><%= lc.link_clicks.nil? ? "—" : lc.link_clicks %></span></div>
+            <div>第 <%= lc.index %> 張</div><div style="white-space:nowrap">點擊 <span class="igb-num"><%= lc.link_clicks.nil? ? "—" : lc.link_clicks %></span><%= " 次" unless lc.link_clicks.nil? %></div>
             <div class="s">觸及 <%= n.(lc.reach) %>・點擊率 <span class="<%= 'igb-hl' if lc.ctr && lc.ctr >= 8 %>"><%= lc.ctr ? "#{lc.ctr.round(1)}%" : "—" %></span></div>
             <div class="s"><span class="igb-state <%= lc.link_state %>"><%= state_label[lc.link_state] %></span></div>
             <% if lc.link_text %><div class="s q">「<%= lc.link_text.truncate(18) %>」</div><% end %>
@@ -47,6 +47,7 @@
           <div class="s"><%= s.cards.any?(&:link_known) ? "這組都沒有連結貼紙" : "Muse 沒回報哪張有連結，點擊也沒有資料" %></div>
         <% end %>
       </div>
+      <%= render "orders_cell", r: @results.for(s), s: s %>
       <div class="what">
         <b><%= a.title %></b>
         <div class="how"><%= a.how %></div>
@@ -54,8 +55,11 @@
       </div>
       <div class="judge"><%= a.judge %></div>
     </div>
+    <% if @orders_open == s.key %><%= render "orders_table", r: @results.for(s), s: s %><% end %>
   <% end %>
 </section>
+
+<%= render "links" %>
 
 <section class="igb-sec">
   <h5>限動組（依發布順序，點開看每一張）</h5>

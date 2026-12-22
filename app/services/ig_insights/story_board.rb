@@ -74,7 +74,10 @@ module IgInsights
                                 .sort_by { |s| [-(s.reach_pct || -1), s.key] }
     end
 
-    def actions = @actions ||= sets.map { |s| action_for(s) }
+    def actions = @actions ||= sets.map { |s| with_orders(s, action_for(s)) }
+
+    # 每組限動的下單結果（可歸因訂單／發文後 24 小時同商品銷售），見 OrderResults
+    def results = @results ||= OrderResults.new(day: @day, now: @now)
 
     # 同帳號前 HISTORY_DAYS 天的限動組（看開頭有沒有可比素材、建立自己的基準）
     def history(key)
@@ -196,6 +199,36 @@ module IgInsights
       meta || MuseRecord.where(record_type: DAILY).where("payload->>'account' = ? AND payload->>'date' <= ?", key, day.iso8601)
                         .order(Arel.sql("payload->>'date' DESC"), received_at: :desc).limit(5).to_a
                         .detect { |r| r.payload["followers"] }&.payload&.dig("followers")
+    end
+
+    # 成交優先：有可歸因的已付款訂單→指出沿用哪張；有點擊、追蹤完整、觀察期結束 0 筆→檢查商品頁／優惠／結帳；
+    # 沒建專屬連結→沿用原本的內容建議，再加「今晚改用專屬連結」，並照實寫出同期同商品銷售
+    def with_orders(set, base)
+      r = results.for(set)
+      money = ->(v) { "NT$#{v.to_i.to_s.reverse.scan(/\d{1,3}/).join(',').reverse}" }
+      if r.paid.any?
+        by_card = r.paid.filter_map { |o| o.source&.card_index }.tally
+        idx, n = by_card.max_by { |_, c| c }
+        c = idx && set.cards[idx - 1]
+        Action.new(key: set.key, product: set.product,
+                   title: c ? "沿用第 #{c.index} 張的寫法（有已付款訂單）" : "沿用這組的連結和優惠（有已付款訂單）",
+                   how: c ? "素材「#{c.topic.truncate(16)}」#{c.link_text ? "、貼紙「#{c.link_text.truncate(18)}」" : ''}和同一套優惠照用，其他張可以換。" : "連結和優惠照用，下次改成每張導購卡各自的連結，才知道是哪張成交。",
+                   why: "可歸因已付款 #{r.paid.size} 筆 #{money.(r.paid_amount)}#{c ? "（第 #{c.index} 張 #{n} 筆）" : ''}；連結點擊 #{set.clicks || '沒有資料'}。",
+                   judge: "已付款筆數、金額，跟這次的 #{r.paid.size} 筆／#{money.(r.paid_amount)} 比。", card_ids: [c&.id].compact)
+      elsif r.state == :zero && set.clicks.to_i.positive?
+        Action.new(key: set.key, product: set.product,
+                   title: "有點擊但 0 筆可歸因訂單：先檢查商品頁、優惠、結帳",
+                   how: "用這組的專屬連結自己點一次：商品頁打得開、優惠價有出現、結帳能走完；有問題先修好再發。",
+                   why: "連結點擊 #{set.clicks} 次，發文後 24 小時已過、訂單和 GA4 都已同步，沒有一筆從這組連結下單。",
+                   judge: "下單筆數和已付款筆數。", card_ids: set.link_cards.map(&:id))
+      else
+        if r.state == :untracked
+          base.how = "#{base.how} 今晚連結貼紙改用專屬連結（表格下方「今晚的專屬連結」產生），才算得出這組帶來幾筆訂單。"
+          base.why = "#{base.why} 發文後 24 小時同商品賣 #{r.product_sales.size} 筆（已付款 #{money.(r.sales_amount)}），來源未確認。" if r.product_sales.any?
+          base.judge = "#{base.judge.delete_suffix('。')}；專屬連結帶來的下單、付款筆數。"
+        end
+        base
+      end
     end
 
     # 每個帳號一個動作。依序檢查，第一個成立的就用（每條都要有這組資料當依據）

@@ -310,6 +310,12 @@ class CustomersController < ApplicationController
 
     @orders_page  = [params[:orders_page].to_i, 1].max
     @orders_total = ShoplineOrder.where(email: @customer.email).count
+    # 從 IG 官方成效點訂單號進來：跳到那筆訂單所在的頁並標出來
+    if (@focus_order = params[:order].to_s.delete("#").presence)
+      ids = ShoplineOrder.where(email: @customer.email).order(order_date: :desc).pluck(:order_number)
+      idx = ids.index { |n| n.to_s.delete("#") == @focus_order }
+      @orders_page = idx / 10 + 1 if idx
+    end
     @orders_pages = (@orders_total.to_f / 10).ceil
     @orders       = ShoplineOrder.where(email: @customer.email)
                       .order(order_date: :desc)

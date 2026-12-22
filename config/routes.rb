@@ -192,6 +192,7 @@ Rails.application.routes.draw do
   resources :muse_notices, only: [:index, :create, :update, :destroy]
   resources :ig_insights, only: [:index] do
     post :refresh, on: :collection
+    post :links, on: :collection
   end
   resources :seo_reports, only: [:index]
   post '/line_bot/webhook', to: 'line_bot#webhook'

@@ -1,0 +1,55 @@
+<%# 今晚的專屬連結：發文前產生、複製貼到 IG 連結貼紙；有幾張導購卡就填幾張 %>
+<% short_day = "#{@link_day.month}/#{@link_day.day}" %>
+<details class="igb-sec igb-links" id="links" <%= "open" if @links.any? || flash[:notice].to_s.include?("連結") || flash[:alert].present? %>>
+  <summary><b>今晚的專屬連結（<%= short_day %>）</b>：已產生 <%= @links.size %> 條<span class="igb-muted">・用這個連結，下單才追得到是哪個帳號、哪一組、第幾張</span></summary>
+  <%= form_with url: links_ig_insights_path, method: :post, local: true, class: "igb-link-form" do |f| %>
+    <%= hidden_field_tag :day, @day.iso8601 %><%= hidden_field_tag :account, @account %><%= hidden_field_tag :link_day, @link_day.iso8601 %>
+    <label>帳號
+      <%= select_tag :account_key, options_for_select([["選帳號", ""]] + @keys.map { |k| ["#{@products[k].presence || '@' + k}（@#{k}）", k] }), data: { targets: @link_targets.to_json } %>
+    </label>
+    <label>商品頁網址 <%= text_field_tag :target_url, nil, placeholder: "https://www.yardley.tw/products/...", size: 46 %></label>
+    <label>導購卡是第幾張 <%= text_field_tag :cards, nil, placeholder: "例：5 或 4,6；空白＝整組一條", size: 14 %></label>
+    <%= f.submit "產生連結", class: "igb-btn" %>
+  <% end %>
+  <% if @links.any? %>
+    <table class="igb-link-table">
+      <thead><tr><th>帳號</th><th>哪一張</th><th>連結（貼到 IG 連結貼紙）</th><th></th></tr></thead>
+      <tbody>
+        <% @links.each do |l| %>
+          <tr>
+            <td><%= @products[l.account_key].presence || "@#{l.account_key}" %></td>
+            <td><%= l.card_index ? "第 #{l.card_index} 張" : "整組" %></td>
+            <td><code id="igl-<%= l.id %>"><%= l.url %></code></td>
+            <td><button type="button" class="igb-btn js-copy" data-target="igl-<%= l.id %>">複製</button></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+  <p class="igb-muted">連結帶 utm_campaign＝<%= IgStoryLink::PREFIX %>_帳號_日期、utm_content＝第幾張。客人從連結進官網到結帳，GA4 會記在那筆訂單上，每小時對回 CRM 訂單號。IG 點擊數本身沒有點擊者名單，只能從有下單的訂單反查。</p>
+</details>
+<script>
+  (function () {
+    var sel = document.getElementById("account_key"), url = document.getElementById("target_url");
+    if (sel && url && !sel.dataset.bound) {
+      sel.dataset.bound = "1";
+      sel.addEventListener("change", function () {
+        var t = JSON.parse(sel.dataset.targets || "{}")[sel.value];
+        if (t && !url.dataset.touched) url.value = t;
+      });
+      url.addEventListener("input", function () { url.dataset.touched = "1"; });
+    }
+    if (!window.igbCopyBound) {
+      window.igbCopyBound = true;
+      document.addEventListener("click", function (e) {
+        var btn = e.target.closest(".js-copy");
+        if (!btn || !btn.closest(".igb")) return;
+        var el = document.getElementById(btn.dataset.target);
+        navigator.clipboard.writeText(el.textContent.trim()).then(function () {
+          var label = btn.textContent; btn.textContent = "已複製 ✓";
+          setTimeout(function () { btn.textContent = label; }, 1500);
+        });
+      });
+    }
+  })();
+</script>

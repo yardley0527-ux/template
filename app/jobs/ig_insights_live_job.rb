@@ -12,8 +12,18 @@ class IgInsightsLiveJob < ApplicationJob
     result = IgInbox::Insights.call(live: true)
     errors = result.filter_map { |key, r| "#{key}: #{r[:error]}" if r[:error] }
     run.update!(status: errors.empty? ? "success" : "partial", finished_at: Time.current, meta: result, error_messages: errors)
+    sync_order_sources
   rescue StandardError => e
     run&.update!(status: "failed", finished_at: Time.current, error_messages: ["#{e.class}: #{e.message}"])
     raise
+  end
+
+  private
+
+  # 順便把 GA4 最近 3 天的購買來源對回訂單（限動下單結果用）；失敗不影響成效抓取，記在自己的 SyncRun
+  def sync_order_sources
+    IgInsights::OrderSourceSync.call if Seo::GoogleApiClient.configured?
+  rescue StandardError => e
+    Rails.logger.warn("[ig_order_sources] #{e.class}: #{e.message}")
   end
 end

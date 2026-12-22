@@ -1,0 +1,26 @@
+<%# 點開「下單結果」：可歸因訂單＋發文後 24 小時同商品銷售。locals: r, s %>
+<% money = ->(v) { v ? "NT$#{number_with_delimiter(v.to_i)}" : "—" } %>
+<% tm = ->(t) { t ? t.in_time_zone("Asia/Taipei").strftime("%-m/%-d %H:%M") : "—" } %>
+<div class="igb-orders" id="orders-<%= s.key.parameterize %>">
+  <% [["可歸因訂單（來源對到這組限動）", r.attributed], ["發文後 24 小時商品銷售・來源未確認（#{tm.(s.first.posted_at)} 起 24 小時內買#{s.product}、沒對到這組連結）", r.product_sales]].each do |title, list| %>
+    <% next if list.empty? %>
+    <h6><%= title %>：<%= list.size %> 筆</h6>
+    <table>
+      <thead><tr><th>下單會員</th><th>訂單編號</th><th>下單時間</th><th>商品</th><th>付款狀態</th><th class="n">已付款金額</th><th>來源</th></tr></thead>
+      <tbody>
+        <% list.each do |o| %>
+          <tr>
+            <td><%= o.customer_id ? link_to(o.customer_name.presence || "會員 ##{o.customer_id}", customer_path(o.customer_id, order: o.number.delete("#"), anchor: "orders-section")) : (o.customer_name.presence || "—") %></td>
+            <td><%= o.customer_id ? link_to(o.number, customer_path(o.customer_id, order: o.number.delete("#"), anchor: "orders-section")) : o.number %></td>
+            <td><%= tm.(o.placed_at) %></td>
+            <td><%= o.products.map { |name, q| q.to_i > 1 ? "#{name} ×#{q}" : name }.join("、").truncate(40) %></td>
+            <td class="<%= 'igb-grey' unless o.paid? %>"><%= o.payment_status %></td>
+            <td class="n"><%= o.paid? ? money.(o.amount) : "—" %></td>
+            <td><%= ig_source_link(o.source) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+  <% if r.ga_only.any? %><p class="igb-muted">GA4 已記錄、CRM 還沒匯入的訂單：<%= r.ga_only.map { |k| "##{k}" }.join("、") %>（訂單匯入後會出現在上表）</p><% end %>
+</div>
