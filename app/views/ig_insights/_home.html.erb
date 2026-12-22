@@ -15,7 +15,7 @@
   <p class="igb-note">這天沒有限動資料。</p>
 <% else %>
 <section class="igb-sec">
-  <h5>今晚怎麼改（依 <%= fmt_day.(@day) %> 的數據，每個帳號一列）</h5>
+  <h5>今晚怎麼改（依 <%= fmt_day.(@day) %> 的數據，每個帳號一列，照第一張觸及高到低）</h5>
   <div class="igb-row igb-row-head"><div>帳號</div><div>開場（第 1 張）</div><div>哪張有人點</div><div>下單結果</div><div>今晚怎麼改</div><div>明天看</div></div>
   <% acts = @actions.index_by(&:key) %>
   <% @sets.each do |s| %>

@@ -71,7 +71,7 @@ module IgInsights
 
     def sets
       @sets ||= sets_on(@day).then { |list| @keys ? list.select { |s| @keys.include?(s.key) } : list }
-                                .sort_by { |s| [-(s.reach_pct || -1), s.key] }
+                                .sort_by { |s| [-(s.first&.reach || -1), s.key] }
     end
 
     def actions = @actions ||= sets.map { |s| with_orders(s, action_for(s)) }
