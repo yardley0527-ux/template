@@ -66,13 +66,19 @@ module Muse
 
     # 私訊來源：CRM 有直接接 IG 官方私訊（/ig_inbox，META_IG_ACCOUNTS）的帳號用官方資料，
     # 不靠 Muse 送（有些 Muse 依 Instagram 規則不逐筆送私訊）；沒接的帳號照舊用 Muse 送的 IG私訊。
+    # 暫時修正：IG 沒連 FB 粉專（META_IG_ACCOUNTS 沒填 page_id、用系統用戶權杖）時，Meta App 在開發模式
+    # 只回得到 App 成員的私訊（例：全能只看到 Chloe 1 筆），官方資料不完整 → 仍用 Muse 送的。連上粉專填 page_id 後自動改用官方。
     def dm_source = api_dm_key ? :ig_api : :muse
 
     def api_dm_key
       return @api_dm_key if defined?(@api_dm_key)
 
       key = @ig || @primary_ig
-      @api_dm_key = key && IgConversation.where(account_key: key).exists? ? key : nil
+      @api_dm_key = key && page_linked?(key) && IgConversation.where(account_key: key).exists? ? key : nil
+    end
+
+    def page_linked?(key)
+      IgInbox::Client.accounts.any? { |a| a.key == key.to_s.delete_prefix("@").downcase && a.page_id.present? }
     end
 
     # 期間內（台北時間）有訊息往來的每一位客人一筆：誰先傳看整段對話的第一則、回覆狀態看現在最後一句是誰講的

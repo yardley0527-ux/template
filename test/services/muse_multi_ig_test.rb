@@ -1,6 +1,8 @@
 require "test_helper"
 
 class MuseMultiIgTest < ActiveSupport::TestCase
+  teardown { ENV.delete("META_IG_ACCOUNTS") }
+
   setup do
     @account = MuseAccount.create!(product_name: "公司 Chloe IG", muse_name: "aespa")
     @day = Date.new(2026, 12, 21)
@@ -73,6 +75,11 @@ class MuseMultiIgTest < ActiveSupport::TestCase
     cust = ShoplineCustomer.create!(full_name: "許小姐", instagram_account: "@gina282189", membership_level: "黑卡")
     ShoplineOrder.create!(shopline_customer: cust, order_number: "X1", order_date: Time.zone.parse("2026-12-21 20:00"), total_amount: 3960, payment_status: "已付款")
 
+    # 沒連粉專（沒 page_id，只看得到 App 成員私訊）：官方資料不完整，照舊用 Muse
+    ENV["META_IG_ACCOUNTS"] = [{ key: "chloechao0527", ig_user_id: "i", token: "t" }].to_json
+    assert_equal :muse, Muse::IgPerformance.new(@account, from: @day, to: @day, ig: "chloechao0527").dm_source
+
+    ENV["META_IG_ACCOUNTS"] = [{ key: "chloechao0527", page_id: "p", ig_user_id: "i", token: "t" }].to_json
     perf = Muse::IgPerformance.new(@account, from: @day, to: @day, ig: "chloechao0527")
     assert_equal :ig_api, perf.dm_source
     assert_equal %w[gina282189], perf.dms.map { |d| d[:handle] }
