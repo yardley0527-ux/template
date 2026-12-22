@@ -80,4 +80,29 @@ class IgInsightsTest < ActiveSupport::TestCase
     assert_equal 2, points.count
     assert_in_delta 2.0, points.last.hours_after_post, 0.01
   end
+
+  class ImageClient < FakeClient
+    def get_path(path, params = {})
+      return { "data" => [{ "id" => "s9", "media_type" => "VIDEO", "timestamp" => "2026-12-20T14:30:00+0000",
+                            "media_url" => "https://cdn/v.mp4", "thumbnail_url" => "https://cdn/thumb.jpg" }] } if path == "ig1/stories"
+      return { "data" => [] } if path == "ig1/media"
+      return { "data" => [{ "name" => "reach", "values" => [{ "value" => 10 }] }] } if path == "s9/insights"
+
+      super
+    end
+  end
+
+  test "限動縮圖：影片用 thumbnail_url 轉存一次，之後不再重傳" do
+    account = IgInbox::Client::Account.new(key: "shengting.slim", page_id: "p1", ig_user_id: "ig1", token: "t")
+    uploads = []
+    original = IgInbox::Insights.method(:upload_image)
+    IgInbox::Insights.define_singleton_method(:upload_image) { |src, id| uploads << [src, id]; "https://res.cloudinary.com/x/#{id}.jpg" }
+    begin
+      2.times { IgInbox::Insights.call(accounts: [account], client_class: ImageClient, live: true, now: Time.zone.parse("2026-12-20T15:00:00+0000")) }
+    ensure
+      IgInbox::Insights.define_singleton_method(:upload_image, original)
+    end
+    assert_equal [["https://cdn/thumb.jpg", "ig_insights/shengting.slim/s9"]], uploads
+    assert_equal "https://res.cloudinary.com/x/ig_insights/shengting.slim/s9.jpg", IgInsightSnapshot.find_by!(external_id: "s9").image_url
+  end
 end

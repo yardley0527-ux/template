@@ -24,6 +24,10 @@
   .igi-daynav a { margin-right: 10px; }
   .igi-compare { border-color: #c9d6ea; background: #f7faff; }
   .igi-warn { color: #b02a37; font-size: 18px; margin-bottom: 4px; }
+  .igi-row { display: flex; gap: 12px; align-items: flex-start; }
+  .igi-row > div { min-width: 0; flex: 1; }
+  .igi-thumb { width: 64px; height: 114px; object-fit: cover; border-radius: 6px; border: 1px solid #e6e9ee; background: #f1f3f5; flex: none; }
+  .igi-thumb.sq { height: 64px; }
   @media (max-width: 767px) {
     .igi-page thead { display: none; }
     .igi-page tr { display: block; border-bottom: 1px solid #e6e9ee; padding: 8px 0; }
@@ -96,7 +100,11 @@
       <% acc[:items].each do |it| %>
         <% r = it[:snap] %>
         <% story = r.kind == "story" %>
-        <div class="igi-item">
+        <div class="igi-item igi-row">
+          <% if r.image_url.present? %>
+            <%= link_to image_tag(r.image_url, class: "igi-thumb#{' sq' unless story}", alt: "", loading: "lazy"), r.permalink.presence || r.image_url, target: "_blank", rel: "noopener" %>
+          <% end %>
+          <div>
           <div>
             <strong><%= r.posted_at&.in_time_zone("Asia/Taipei")&.strftime("%H:%M") %></strong>
             <span class="muted"><%= story ? "限動" : r.media_type %></span>
@@ -118,6 +126,7 @@
               <% pt = IgInsightsController.milestone(it[:points], h) %>
               <span><%= h %> 小時 <%= pt ? n.(pt.m(:views)) : "—" %></span>
             <% end %>
+          </div>
           </div>
         </div>
       <% end %>
@@ -178,6 +187,7 @@
           <tr>
             <td data-label="發布" class="text-nowrap"><%= r.posted_at&.in_time_zone("Asia/Taipei")&.strftime("%-m/%-d %H:%M") %><div class="muted"><%= r.media_type %></div></td>
             <td data-label="內容" class="igi-cap">
+              <% if r.image_url.present? %><%= image_tag r.image_url, class: "igi-thumb#{' sq' unless r.kind == 'story'} mr-2 float-left", alt: "", loading: "lazy" %><% end %>
               <% title = @muse_titles[r.external_id] %>
               <% label = title.presence || r.caption.to_s.truncate(60).presence || "（沒有文字）" %>
               <%= r.permalink.present? ? link_to(label, r.permalink, target: "_blank", rel: "noopener") : label %>

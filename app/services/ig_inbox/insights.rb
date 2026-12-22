@@ -61,7 +61,7 @@ module IgInbox
     end
 
     def fetch_media(account, client)
-      body = client.get_path("#{account.ig_user_id}/media", fields: "id,caption,media_type,media_product_type,timestamp,permalink,like_count,comments_count",
+      body = client.get_path("#{account.ig_user_id}/media", fields: "id,caption,media_type,media_product_type,timestamp,permalink,like_count,comments_count,media_url,thumbnail_url",
                                                             limit: @live ? LIVE_MEDIA_LIMIT : MEDIA_LIMIT)
       list = Array(body["data"])
       list = list.select { |m| (t = Time.zone.parse(m["timestamp"].to_s)) && t > @now - LIVE_HOURS.hours } if @live
@@ -75,7 +75,7 @@ module IgInbox
     end
 
     def fetch_stories(account, client)
-      body = client.get_path("#{account.ig_user_id}/stories", fields: "id,media_type,timestamp,permalink,caption")
+      body = client.get_path("#{account.ig_user_id}/stories", fields: "id,media_type,timestamp,permalink,caption,media_url,thumbnail_url")
       Array(body["data"]).count do |m|
         save_media(account, "story", m, m["media_type"], insights(client, m["id"], STORY_METRICS, STORY_FALLBACK))
       end
@@ -96,7 +96,35 @@ module IgInbox
       posted = Time.zone.parse(m["timestamp"].to_s)
       save(account, kind, m["id"], day: posted.in_time_zone(TZ).to_date, posted_at: posted, media_type: type,
                                    permalink: m["permalink"], caption: m["caption"].to_s.truncate(500), metrics: metrics)
+      store_image(account, kind, m)
       record_point(account, kind, m["id"], posted, metrics)
+    end
+
+    # 縮圖：影片用 thumbnail_url、圖片用 media_url；IG 網址幾天就失效，第一次抓到就轉存 Cloudinary，之後不再重傳。
+    # 轉存失敗不擋數據，下一次抓再試（限動 24 小時內都還有機會）。
+    def store_image(account, kind, m)
+      src = m["thumbnail_url"].presence || m["media_url"].presence
+      return if src.blank? || !src.match?(%r{\Ahttps?://}i)
+
+      row = IgInsightSnapshot.find_by(account_key: account.key, kind: kind, external_id: m["id"])
+      return if row.nil? || row.image_url.present?
+
+      url = self.class.upload_image(src, "ig_insights/#{account.key}/#{m['id']}")
+      row.update_column(:image_url, url) if url
+    rescue StandardError => e
+      Rails.logger.warn("[IgInbox::Insights] 縮圖轉存失敗 #{m['id']}：#{e.class}: #{e.message.truncate(200)}")
+    end
+
+    def self.upload_image(src, public_id)
+      config = OrderBrief::ImageHost.config
+      return nil if config.cloud_name.blank?
+
+      opts = { resource_type: "image", transformation: [{ width: 360, crop: "limit" }] }
+      if OrderBrief::ImageHost.configured?
+        Cloudinary::Uploader.upload(src, **opts, public_id: public_id, overwrite: true)["secure_url"]
+      else
+        Cloudinary::Uploader.unsigned_upload(src, Muse::ImageStore::UNSIGNED_PRESET, cloud_name: config.cloud_name, resource_type: "image")["secure_url"]
+      end
     end
 
     # 成效歷程：發布 POINT_DAYS 天內才記；離上一筆不到 POINT_MIN_GAP（連按「立即更新」）就改寫上一筆，不多存

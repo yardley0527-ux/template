@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_21_170000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_22_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -811,6 +811,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_170000) do
     t.datetime "fetched_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "image_url"
     t.index ["account_key", "kind", "day"], name: "index_ig_insight_snapshots_on_account_key_and_kind_and_day"
     t.index ["account_key", "kind", "external_id"], name: "idx_ig_insight_snapshots_unique", unique: true
   end

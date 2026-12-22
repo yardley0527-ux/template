@@ -69,7 +69,8 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
       [["shengting.slim", "111", "21:57", 238, 171], ["shengting.slim", "112", "22:19", 147, 109],
        ["shengting.light", "211", "17:12", 62, 49]].each do |k, id, hm, v, r|
         IgInsightSnapshot.create!(account_key: k, kind: "story", external_id: id, day: day, posted_at: Time.zone.parse("2026-12-21 #{hm} +0800"),
-                                  media_type: "IMAGE", metrics: { "views" => v, "reach" => r }, fetched_at: Time.current)
+                                  media_type: "IMAGE", metrics: { "views" => v, "reach" => r }, fetched_at: Time.current,
+                                  image_url: "https://res.cloudinary.com/x/#{id}.jpg")
       end
       get ig_insights_path(day: "2026-12-21")
       assert_response :success
@@ -81,6 +82,7 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
       assert body.index("1. 薑黃") < body.index("2. @shengting.light")
       assert_includes body, "最後一張觀看 147（剩 62%）"
       assert_includes body, "客人心得回饋"
+      assert_includes body, 'src="https://res.cloudinary.com/x/111.jpg"'
     end
   end
 end
