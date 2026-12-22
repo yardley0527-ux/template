@@ -5,10 +5,11 @@ module IgBroadcasts
   # 能發的條件（Meta 規定）：客人最後一則訊息在 24 小時內。
   class Candidates
     WINDOW = IgConversation::STANDARD_WINDOW
-    Row = Struct.new(:conversation, :message, :state, keyword_init: true) do
+    Row = Struct.new(:conversation, :message, :state, :replied, keyword_init: true) do
       def username = conversation.customer_username
       def igsid = conversation.customer_igsid
       def ready? = state == :ready
+      # 客人回 +1 之後，我們已經回過他（例如 Chloe 在 IG App 手動傳過了）：預設不勾，避免重複發
       # 還剩多久不能發
       def expires_at = conversation.last_customer_message_at && conversation.last_customer_message_at + WINDOW
     end
@@ -31,7 +32,7 @@ module IgBroadcasts
     def call
       return [] if @keywords.empty?
 
-      scope = IgMessage.joins(:ig_conversation).includes(:ig_conversation)
+      scope = IgMessage.joins(:ig_conversation).includes(ig_conversation: :ig_messages)
                        .where(ig_conversations: { account_key: @account_key }, from_customer: true)
                        .where("ig_messages.sent_at >= ?", @since)
       scope = scope.where(story_reply: true) if @story_only
@@ -45,10 +46,11 @@ module IgBroadcasts
       sent_igsids = already_sent_igsids(latest.values.map { |m| m.ig_conversation.customer_igsid })
       rows = latest.values.map do |m|
         c = m.ig_conversation
-        Row.new(conversation: c, message: m, state: state_for(c, sent_igsids))
+        Row.new(conversation: c, message: m, state: state_for(c, sent_igsids),
+                replied: c.ig_messages.any? { |x| !x.from_customer && x.sent_at > m.sent_at })
       end
       order = { ready: 0, sent: 1, expired: 2 }
-      rows.sort_by { |r| [order[r.state], -r.message.sent_at.to_i] }
+      rows.sort_by { |r| [order[r.state], r.replied ? 1 : 0, -r.message.sent_at.to_i] }
     end
 
     private

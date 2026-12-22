@@ -31,6 +31,15 @@ class IgBroadcastsTest < ActiveSupport::TestCase
     assert_equal %w[amy bee cat dog], candidates(story_only: false).map(&:username).sort
   end
 
+  test "回 +1 之後已經回過他的人，標出來排在後面" do
+    a = convo("a", "amy", "+1", 2.hours.ago)
+    a.ig_messages.create!(message_id: "out1", from_customer: false, text: "連結", sent_at: 1.hour.ago)
+    convo("b", "bee", "+1", 3.hours.ago)
+    rows = candidates
+    assert_equal %w[bee amy], rows.map(&:username)
+    assert_equal [false, true], rows.map(&:replied)
+  end
+
   test "同一個模板發過的人不再列為可發" do
     tpl = template
     a = convo("a", "amy", "+1", 1.hour.ago)

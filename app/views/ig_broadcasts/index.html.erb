@@ -49,18 +49,19 @@
           <%= hidden_field_tag :template_id, @template&.id %>
           <table class="table table-sm">
             <thead><tr>
-              <th><input type="checkbox" id="check-all" checked></th><th>客人</th><th>回了什麼</th><th>什麼時候</th><th>狀態</th>
+              <th><input type="checkbox" id="check-all" title="全選／全不選"></th><th>客人</th><th>回了什麼</th><th>什麼時候</th><th>狀態</th>
             </tr></thead>
             <tbody>
             <% @rows.each do |r| %>
               <tr class="<%= 'text-muted' unless r.ready? %>">
-                <td><% if r.ready? %><%= check_box_tag "igsids[]", r.igsid, true, class: "pick" %><% end %></td>
+                <td><% if r.ready? %><%= check_box_tag "igsids[]", r.igsid, !r.replied, class: "pick" %><% end %></td>
                 <td><a href="https://www.instagram.com/<%= r.username %>/" target="_blank" rel="noopener"><%= r.conversation.display_name %></a></td>
                 <td><%= r.message.text.to_s.truncate(40) %><% if r.message.story_reply %> <span class="badge badge-light">回覆限動</span><% end %></td>
                 <td><%= l(r.message.sent_at, format: "%m/%d %H:%M") %></td>
                 <td>
                   <% if r.ready? %>
                     <span class="badge badge-success">可以發</span>
+                    <% if r.replied %><span class="badge badge-warning">之後已經回過他，預設不勾</span><% end %>
                     <span class="muted"><%= l(r.expires_at, format: "%m/%d %H:%M") %> 前</span>
                   <% else %>
                     <span class="badge badge-secondary"><%= IgBroadcasts::Candidates::STATE_LABELS[r.state] %></span>
