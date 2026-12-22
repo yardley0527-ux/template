@@ -56,4 +56,31 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "NT$1,500"
     assert_includes response.body, "連結點擊 40"
   end
+
+  test "各帳號限動比較：可切到前一天、依觸及佔粉絲排序、發布時間不同步要提醒、標題用 Muse 主題" do
+    travel_to Time.zone.parse("2026-12-22 11:00 +0800") do
+      day = Date.new(2026, 12, 21)
+      muse = MuseAccount.create!(product_name: "薑黃", muse_name: "Winter")
+      MuseRecord.create!(muse_account: muse, record_type: "IG限動", external_id: "story-111", title: "薑黃限動 1/2",
+                         payload: { "account" => "shengting.slim", "ig_media_id" => "111", "topic" => "客人心得回饋", "posted_at" => "2026-12-21T21:57:00+08:00" }, received_at: Time.current)
+      { "shengting.slim" => 416, "shengting.light" => 308 }.each do |k, f|
+        IgInsightSnapshot.create!(account_key: k, kind: "account_day", external_id: "2026-12-20", day: day - 1, metrics: { "followers" => f }, fetched_at: Time.current)
+      end
+      [["shengting.slim", "111", "21:57", 238, 171], ["shengting.slim", "112", "22:19", 147, 109],
+       ["shengting.light", "211", "17:12", 62, 49]].each do |k, id, hm, v, r|
+        IgInsightSnapshot.create!(account_key: k, kind: "story", external_id: id, day: day, posted_at: Time.zone.parse("2026-12-21 #{hm} +0800"),
+                                  media_type: "IMAGE", metrics: { "views" => v, "reach" => r }, fetched_at: Time.current)
+      end
+      get ig_insights_path(day: "2026-12-21")
+      assert_response :success
+      body = response.body
+      assert_includes body, "各帳號限動比較（12/21）"
+      assert_includes body, "發布時間沒有同步：最早 17:12、最晚 22:19"
+      assert_includes body, "觸及佔粉絲 <strong>41%</strong>"
+      assert_includes body, "觸及佔粉絲 <strong>16%</strong>"
+      assert body.index("1. 薑黃") < body.index("2. @shengting.light")
+      assert_includes body, "最後一張觀看 147（剩 62%）"
+      assert_includes body, "客人心得回饋"
+    end
+  end
 end

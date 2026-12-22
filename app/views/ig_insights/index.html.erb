@@ -20,6 +20,10 @@
   .igi-curve { font-size: 16px; color: #495057; }
   .igi-curve span { margin-right: 12px; white-space: nowrap; }
   .igi-none { color: #b02a37; font-weight: 600; }
+  .igi-daynav { font-size: 17px; font-weight: 400; margin-left: 12px; }
+  .igi-daynav a { margin-right: 10px; }
+  .igi-compare { border-color: #c9d6ea; background: #f7faff; }
+  .igi-warn { color: #b02a37; font-size: 18px; margin-bottom: 4px; }
   @media (max-width: 767px) {
     .igi-page thead { display: none; }
     .igi-page tr { display: block; border-bottom: 1px solid #e6e9ee; padding: 8px 0; }
@@ -37,7 +41,13 @@
   </p>
 
   <div class="d-flex align-items-center justify-content-between flex-wrap mb-2">
-    <h5 class="fw-bold mb-0" style="font-size:22px">今天 <%= @today.strftime("%-m/%-d") %>（<%= %w[日 一 二 三 四 五 六][@today.wday] %>）發了什麼</h5>
+    <h5 class="fw-bold mb-0" style="font-size:22px">
+      <%= @day == @today ? "今天" : "" %> <%= @day.strftime("%-m/%-d") %>（<%= %w[日 一 二 三 四 五 六][@day.wday] %>）發了什麼
+      <span class="igi-daynav">
+        <%= link_to "← 前一天", ig_insights_path(account: @key, tab: @tab, day: (@day - 1).iso8601) %>
+        <% if @day < @today %><%= link_to "後一天 →", ig_insights_path(account: @key, tab: @tab, day: (@day + 1).iso8601) %><%= link_to "今天", ig_insights_path(account: @key, tab: @tab) %><% end %>
+      </span>
+    </h5>
     <div class="d-flex align-items-center gap-2">
       <span class="muted">
         <% if @live_run %>
@@ -48,15 +58,37 @@
     </div>
   </div>
   <p class="muted mb-2">每小時抓一次最近 48 小時的貼文／Reels 和目前的限動。數字是抓取當下的累計；「發布後」是每小時記一筆，取最接近那個時間點的數字。</p>
+  <% if @compare.any? %>
+    <div class="igi-today igi-compare">
+      <h5>各帳號限動比較（<%= @day.strftime("%-m/%-d") %>）</h5>
+      <% times = @compare.flat_map { |r| [r[:first_at], r[:last_at]] }.compact.map { |t| t.in_time_zone("Asia/Taipei") } %>
+      <% if times.any? && (times.max - times.min) > 1.hour %>
+        <p class="igi-warn">發布時間沒有同步：最早 <%= times.min.strftime("%H:%M") %>、最晚 <%= times.max.strftime("%H:%M") %>，比較會受時段影響</p>
+      <% end %>
+      <% @compare.each_with_index do |r, i| %>
+        <div class="igi-item">
+          <div><strong><%= i + 1 %>. <%= r[:product].presence || "@#{r[:key]}" %></strong> <span class="muted">@<%= r[:key] %>・粉絲 <%= n.(r[:followers]) %></span></div>
+          <div class="igi-nums">
+            <span>發布 <%= r[:first_at]&.in_time_zone("Asia/Taipei")&.strftime("%H:%M") %><%= "–#{r[:last_at].in_time_zone('Asia/Taipei').strftime('%H:%M')}" if r[:last_at] && r[:last_at] != r[:first_at] %>（<%= r[:count] %> 張）</span>
+            <span>第一張觀看 <%= n.(r[:first_views]) %>・觸及 <%= n.(r[:first_reach]) %></span>
+            <span>觸及佔粉絲 <strong><%= r[:reach_pct] ? "#{r[:reach_pct]}%" : "—" %></strong></span>
+            <span>最後一張觀看 <%= n.(r[:last_views]) %><%= "（剩 #{r[:keep_pct]}%）" if r[:keep_pct] %></span>
+          </div>
+        </div>
+      <% end %>
+      <p class="muted mb-0 mt-1">數字是最後一次抓到的累計（限動 24 小時後就停在最後一次）。觸及佔粉絲＝最高一張的觸及 ÷ 粉絲數，粉絲數不同的帳號用這個比較公平。IG 官方 API 不給限動連結點擊。</p>
+      <% if @muse_only.any? %><p class="muted mb-0">還沒接 Meta 官方數據、這天有發限動的：<%= @muse_only.join("、") %>（數字看 Muse 回報）</p><% end %>
+    </div>
+  <% end %>
   <% if @today_accounts.empty? %>
     <div class="alert alert-info">還沒有接 Meta 的帳號。</div>
   <% end %>
   <% @today_accounts.each do |acc| %>
     <div class="igi-today">
       <h5>
-        @<%= acc[:key] %>
+        @<%= acc[:key] %><% if @products[acc[:key]].present? %><span class="muted">（<%= @products[acc[:key]] %>）</span><% end %>
         <% if acc[:items].empty? %>
-          <span class="igi-none">今天還沒發</span>
+          <span class="igi-none"><%= @day == @today ? "今天還沒發" : "這天沒發" %></span>
         <% else %>
           <span class="muted"><%= [("貼文 #{acc[:posts]}" if acc[:posts].positive?), ("Reels #{acc[:reels]}" if acc[:reels].positive?), ("限動 #{acc[:stories]}" if acc[:stories].positive?)].compact.join("・") %></span>
         <% end %>
@@ -68,7 +100,7 @@
           <div>
             <strong><%= r.posted_at&.in_time_zone("Asia/Taipei")&.strftime("%H:%M") %></strong>
             <span class="muted"><%= story ? "限動" : r.media_type %></span>
-            <% label = r.caption.to_s.truncate(40).presence || "（沒有文字）" %>
+            <% label = @item_titles[r.external_id].presence || r.caption.to_s.truncate(40).presence || "（沒有文字）" %>
             <%= r.permalink.present? ? link_to(label, r.permalink, target: "_blank", rel: "noopener") : label %>
           </div>
           <div class="igi-nums">

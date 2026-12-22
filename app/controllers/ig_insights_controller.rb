@@ -55,12 +55,16 @@ class IgInsightsController < ApplicationController
 
   private
 
-  # 今天（台灣時間）每個帳號發了什麼＋成效歷程；接了 Meta 但今天還沒發的帳號也列出來
+  # 選定那天（台灣時間，預設今天；?day=2026-12-21 看前幾天）每個帳號發了什麼＋成效歷程；接了 Meta 但沒發的帳號也列出來
   def load_today
     @today = Time.current.in_time_zone(TZ).to_date
+    picked = (Date.iso8601(params[:day].to_s) rescue nil)
+    @day = picked && picked.between?(@today - 60, @today) ? picked : @today
     keys = (IgInbox::Client.accounts.map(&:key) + IgInsightSnapshot.distinct.pluck(:account_key)).uniq.sort
-    items = IgInsightSnapshot.where(kind: %w[media story], day: @today).order(:posted_at).to_a
+    items = IgInsightSnapshot.where(kind: %w[media story], day: @day).order(:posted_at).to_a
     points = IgInsightPoint.where(external_id: items.map(&:external_id)).order(:captured_at).to_a.group_by(&:external_id)
+    @item_titles = muse_titles(items.map(&:external_id))
+    @products = muse_products
     @today_accounts = keys.map do |key|
       mine = items.select { |i| i.account_key == key }
       { key: key, items: mine.map { |i| { snap: i, points: points[i.external_id] || [] } },
@@ -68,7 +72,60 @@ class IgInsightsController < ApplicationController
         posts: mine.count { |i| i.kind == "media" && i.media_type != "Reels" },
         stories: mine.count { |i| i.kind == "story" } }
     end
+    @compare = build_compare(items)
+    @muse_only = muse_only_products(keys)
     @live_run = SyncRun.where(source: "ig_insights_live").order(:id).last
+  end
+
+  # 各帳號比較（限動）：發布時間、第一張觀看／觸及、觸及佔粉絲、最後一張還剩多少觀看；依觸及佔粉絲排序
+  def build_compare(items)
+    stories = items.select { |i| i.kind == "story" }
+    return [] if stories.empty?
+
+    followers = IgInsightSnapshot.where(kind: "account_day", account_key: stories.map(&:account_key).uniq)
+                                 .where("day <= ?", @day).order(:day).to_a
+                                 .group_by(&:account_key).transform_values { |rs| rs.reverse.find { |r| r.m(:followers) }&.m(:followers) }
+    rows = stories.group_by(&:account_key).map do |key, list|
+      list = list.sort_by { |i| i.posted_at || Time.at(0) }
+      first, last = list.first, list.last
+      top_reach = list.filter_map { |i| i.m(:reach) }.max
+      fans = followers[key]
+      { key: key, product: @products[key], count: list.size,
+        first_at: first.posted_at, last_at: last.posted_at,
+        first_views: first.m(:views), first_reach: first.m(:reach), top_reach: top_reach,
+        last_views: last.m(:views), followers: fans,
+        reach_pct: fans.to_i.positive? && top_reach ? (top_reach * 100.0 / fans).round : nil,
+        keep_pct: first.m(:views).to_i.positive? && last.m(:views) ? (last.m(:views) * 100.0 / first.m(:views)).round : nil }
+    end
+    rows.sort_by { |r| [-(r[:reach_pct] || -1), -(r[:top_reach] || 0)] }
+  end
+
+  # IG 帳號 → Muse 產品名（Muse 送的內容 payload.account）
+  def muse_products
+    MuseRecord.where(record_type: Muse::IgPerformance::CONTENT_TYPES.keys)
+              .where("payload->>'account' IS NOT NULL")
+              .distinct.pluck(Arel.sql("payload->>'account'"), :muse_account_id)
+              .then { |pairs| names = MuseAccount.where(id: pairs.map(&:last)).pluck(:id, :product_name).to_h; pairs.to_h { |acc, id| [acc, names[id]] } }
+  end
+
+  # 這天 Muse 有送限動、但還沒接 Meta 官方數據的產品帳號
+  def muse_only_products(keys)
+    MuseRecord.where(record_type: Muse::IgPerformance::CONTENT_TYPES.keys)
+              .where("(payload->>'posted_at')::date = ?", @day)
+              .where("payload->>'account' NOT IN (?)", keys.presence || [""])
+              .joins("JOIN muse_accounts ON muse_accounts.id = muse_records.muse_account_id")
+              .distinct.pluck("muse_accounts.product_name").compact.sort
+  rescue ActiveRecord::StatementInvalid
+    []
+  end
+
+  # Meta 的 media id → Muse 標的主題（例：客人回饋 1/3・體重變輕）
+  def muse_titles(ids)
+    return {} if ids.empty?
+
+    MuseRecord.where(record_type: Muse::IgPerformance::CONTENT_TYPES.keys)
+              .where("payload->>'ig_media_id' IN (?)", ids)
+              .to_a.to_h { |r| [r.payload["ig_media_id"], r.payload["topic"].presence || r.title] }
   end
 
   # Meta 廣告：最近 N 天（到昨天）每支廣告的加總＋每天花費
