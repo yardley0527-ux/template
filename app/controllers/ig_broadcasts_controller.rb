@@ -106,11 +106,21 @@ class IgBroadcastsController < ApplicationController
     @template = IgBroadcastTemplate.find_by!(id: params[:id], account_key: ACCOUNT)
   end
 
+  # 跟 Muse 圖片同一套：有 API 金鑰就簽名上傳，正式站只有 cloud name 時用未簽名 preset
+  def upload_image(path)
+    config = OrderBrief::ImageHost.config
+    if OrderBrief::ImageHost.configured?
+      Cloudinary::Uploader.upload(path, folder: "ig_broadcasts", resource_type: "image")["secure_url"]
+    else
+      Cloudinary::Uploader.unsigned_upload(path, Muse::ImageStore::UNSIGNED_PRESET, cloud_name: config.cloud_name,
+                                                                                    folder: "ig_broadcasts", resource_type: "image")["secure_url"]
+    end
+  end
+
   def save_template
     parts = IgBroadcastTemplate.parts_from_form(params[:texts])
     Array(params[:images]).compact_blank.each do |file|
-      url = Cloudinary::Uploader.upload(file.path, folder: "ig_broadcasts", resource_type: "image")["secure_url"]
-      parts << { "type" => "image", "url" => url }
+      parts << { "type" => "image", "url" => upload_image(file.path) }
     end
     @template.assign_attributes(name: params[:name].to_s.strip, parts: parts)
     if @template.save
