@@ -21,6 +21,7 @@
         <label class="mb-0 slot-label">第 <%= i + 1 %> 則</label>
         <button type="button" class="btn btn-sm btn-outline-secondary move-up" title="往上移">↑ 往上</button>
         <button type="button" class="btn btn-sm btn-outline-secondary move-down" title="往下移">↓ 往下</button>
+        <button type="button" class="btn btn-sm btn-outline-primary copy-slot" title="複製這則，貼到 IG 私訊">複製</button>
       </div>
       <% if p["type"] == "image" %>
         <div class="mb-1"><img src="<%= p["url"] %>" alt="圖片" style="max-width:160px;border-radius:8px;"></div>
@@ -55,7 +56,53 @@
     function renumber() {
       box.querySelectorAll(".slot-label").forEach(function (l, i) { l.textContent = "第 " + (i + 1) + " 則"; });
     }
+    function done(btn, ok) {
+      btn.textContent = ok ? "已複製 ✓" : "複製失敗";
+      setTimeout(function () { btn.textContent = "複製"; }, 1500);
+    }
+    function fallbackCopy(text) {
+      var t = document.createElement("textarea");
+      t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (err) {}
+      document.body.removeChild(t);
+      return ok;
+    }
+    function copyText(btn, text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { done(btn, true); }, function () { done(btn, fallbackCopy(text)); });
+      } else {
+        done(btn, fallbackCopy(text));
+      }
+    }
+    // 圖片：轉成 PNG 放進剪貼簿，可以直接貼到 IG 私訊；瀏覽器不支援就改複製圖片網址
+    function copyImage(btn, url) {
+      if (!(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write)) return copyText(btn, url);
+      var blobPromise = new Promise(function (resolve, reject) {
+        var img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = function () {
+          var c = document.createElement("canvas");
+          c.width = img.naturalWidth; c.height = img.naturalHeight;
+          c.getContext("2d").drawImage(img, 0, 0);
+          c.toBlob(function (b) { b ? resolve(b) : reject(); }, "image/png");
+        };
+        img.onerror = reject;
+        img.src = url;
+      });
+      navigator.clipboard.write([new ClipboardItem({ "image/png": blobPromise })])
+        .then(function () { done(btn, true); }, function () { copyText(btn, url); });
+    }
     box.addEventListener("click", function (e) {
+      var copyBtn = e.target.closest(".copy-slot");
+      if (copyBtn) {
+        var field = copyBtn.closest(".slot").querySelector("textarea, input[type=text]");
+        var val = (field && field.value || "").trim();
+        if (!val) return done(copyBtn, false);
+        var m = val.match(/^\[圖片\]\s*(\S+)/);
+        return m ? copyImage(copyBtn, m[1]) : copyText(copyBtn, field.value);
+      }
       var btn = e.target.closest(".move-up, .move-down");
       if (!btn) return;
       var slot = btn.closest(".slot");
