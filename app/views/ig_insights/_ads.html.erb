@@ -1,0 +1,46 @@
+<% money = ->(v) { "NT$#{number_with_delimiter(v.to_f.round)}" } %>
+<% labels = AdDailyMetric::RESULT_LABELS %>
+<p class="muted">
+  Meta 廣告帳號「Shopline-YARDLEY」每天 10:00 自動抓（只讀，最近 7 天會重抓，Meta 的歸因數字會往回補）。
+  <% if @ad_last_fetched %>最後抓取：<%= @ad_last_fetched.in_time_zone("Asia/Taipei").strftime("%-m/%-d %H:%M") %><% end %>
+</p>
+<div class="mb-3">
+  <% IgInsightsController::AD_RANGES.each do |k, d| %>
+    <%= link_to "最近 #{d} 天", ig_insights_path(tab: "ads", range: k), class: "btn btn-sm #{d == @ad_days ? 'btn-primary' : 'btn-outline-primary'} mr-1" %>
+  <% end %>
+</div>
+<% if @ad_rows.empty? %>
+  <div class="alert alert-info">這段期間還沒有廣告數據。</div>
+<% else %>
+  <h5><%= @ad_range.first.strftime("%-m/%-d") %>–<%= @ad_range.last.strftime("%-m/%-d") %>：花費 <%= money.(@ad_total[:spend]) %>・曝光 <%= number_with_delimiter(@ad_total[:impressions]) %>・連結點擊 <%= number_with_delimiter(@ad_total[:clicks]) %></h5>
+  <div class="table-responsive mb-4">
+  <table class="table table-sm">
+    <thead><tr><th>行銷活動／廣告</th><th>花費</th><th>曝光</th><th>連結點擊</th><th>主要成果</th><th>最後有花費</th></tr></thead>
+    <tbody>
+    <% @ad_rows.each do |r| %>
+      <% top = r[:actions].select { |k, _| labels.key?(k) }.sort_by { |_, v| -v }.first(3) %>
+      <tr>
+        <td data-label="行銷活動／廣告"><%= r[:campaign] %><div class="muted"><%= r[:ad] %></div></td>
+        <td data-label="花費" class="text-nowrap"><%= money.(r[:spend]) %></td>
+        <td data-label="曝光"><%= number_with_delimiter(r[:impressions]) %></td>
+        <td data-label="連結點擊"><%= number_with_delimiter(r[:link_clicks]) %></td>
+        <td data-label="主要成果"><%= top.map { |k, v| "#{labels[k]} #{number_with_delimiter(v)}（#{money.(r[:spend] / v)}）" }.join("、").presence || "—" %></td>
+        <td data-label="最後有花費" class="text-nowrap"><%= r[:last_day]&.strftime("%-m/%-d") %></td>
+      </tr>
+    <% end %>
+    </tbody>
+  </table>
+  </div>
+  <h5>每天花費</h5>
+  <div class="table-responsive">
+  <table class="table table-sm">
+    <thead><tr><th>日期</th><th>花費</th></tr></thead>
+    <tbody>
+    <% @ad_daily.each do |day, spend| %>
+      <tr><td data-label="日期"><%= day.strftime("%-m/%-d") %>（<%= %w[日 一 二 三 四 五 六][day.wday] %>）</td><td data-label="花費"><%= money.(spend) %></td></tr>
+    <% end %>
+    </tbody>
+  </table>
+  </div>
+  <p class="muted">主要成果括號內是每次成本。Meta 的「購買」不準（像素沒有完整回傳），業績請看 CRM 訂單。</p>
+<% end %>

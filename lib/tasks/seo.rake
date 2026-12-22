@@ -44,6 +44,15 @@ namespace :seo do
       end
     end
 
+    # Meta 廣告每日數據（只讀，有設 META_ADS_TOKEN／META_AD_ACCOUNT_ID 才跑）：重抓最近 7 天，廣告週報的花費自動帶入
+    if MetaAds::DailySync.configured?
+      begin
+        puts "[seo:daily] Meta 廣告 #{MetaAds::DailySync.call.inspect}"
+      rescue StandardError => e
+        puts "[seo:daily] Meta 廣告失敗：#{e.class}: #{e.message}"
+      end
+    end
+
     # Muse IG 日報（前一天）：每天都發，不用 AI；放在全站健檢（約 30 分鐘）之前
     begin
       puts "[seo:daily] Muse IG 日報 #{Muse::DailyReportDigest.call.inspect}"

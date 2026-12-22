@@ -93,7 +93,14 @@
   <% end %>
   <hr class="my-4">
 
-  <% if @key.nil? %>
+  <% if @tab == "ads" %>
+    <ul class="nav nav-tabs mb-3">
+      <% IgInsightsController::TABS.each do |t, label| %>
+        <li class="nav-item"><%= link_to label, ig_insights_path(account: @key, tab: t), class: "nav-link #{'active' if t == @tab}" %></li>
+      <% end %>
+    </ul>
+    <%= render "ads" %>
+  <% elsif @key.nil? %>
     <div class="alert alert-info">還沒有資料。明天 10:00 會自動抓第一次。</div>
   <% else %>
     <div class="mb-3">

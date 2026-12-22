@@ -10,10 +10,31 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_21_160000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_21_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
+
+  create_table "ad_daily_metrics", force: :cascade do |t|
+    t.date "day", null: false
+    t.string "ad_account_id", null: false
+    t.string "campaign_id"
+    t.string "campaign_name"
+    t.string "adset_name"
+    t.string "ad_id", null: false
+    t.string "ad_name"
+    t.decimal "spend", precision: 12, scale: 2, default: "0.0", null: false
+    t.integer "impressions", default: 0, null: false
+    t.integer "reach", default: 0, null: false
+    t.integer "clicks", default: 0, null: false
+    t.integer "link_clicks", default: 0, null: false
+    t.jsonb "actions", default: {}, null: false
+    t.datetime "fetched_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["ad_id", "day"], name: "index_ad_daily_metrics_on_ad_id_and_day", unique: true
+    t.index ["day"], name: "index_ad_daily_metrics_on_day"
+  end
 
   create_table "ad_weekly_metrics", force: :cascade do |t|
     t.date "week_end", null: false

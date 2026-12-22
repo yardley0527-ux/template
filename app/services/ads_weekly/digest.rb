@@ -5,7 +5,8 @@ module AdsWeekly
   # - 營收／新客：OrderBrief::Report（同訂單簡報口徑）
   # - Chloe 新追蹤：ManyChat「新追蹤」（10/27 起才有紀錄；退追不會記，只算增加）
   # - 粉絲淨增：IG 粉絲數（本機 script／Graph API）週末減上週末，缺日期就寫待補
-  # - Meta 花費、廣告追蹤、單一廣告重點：ad_weekly_metrics（Claude 用 Meta 連接器每週填）
+  # - Meta 花費、廣告追蹤、單一廣告重點：ad_weekly_metrics（Claude 用 Meta 連接器每週填）；
+  #   沒填的週，花費改用 ad_daily_metrics（MetaAds::DailySync 每天自動抓）加總
   class Digest
     CHLOE = "chloechao0527"
     OFFICIAL = "shengting_official"
@@ -71,8 +72,15 @@ module AdsWeekly
 
     def focus_title = "心路歷程"
 
-    def meta = @meta ||= AdWeeklyMetric.for_week(week.last)
-    def prev_meta = @prev_meta ||= AdWeeklyMetric.for_week(prev_week.last)
+    def meta = @meta ||= AdWeeklyMetric.for_week(week.last) || auto_meta(week)
+    def prev_meta = @prev_meta ||= AdWeeklyMetric.for_week(prev_week.last) || auto_meta(prev_week)
+
+    # 沒手動填的週：用每天自動抓的廣告數據算花費（廣告追蹤數 Meta 沒有，留 0 不顯示）
+    def auto_meta(range)
+      return nil unless AdDailyMetric.where(day: range).exists?
+
+      AdWeeklyMetric.new(week_end: range.last, spend: AdDailyMetric.spend_between(range), ad_follows: 0, notes: [])
+    end
 
     def summary(range) = (@summaries ||= {})[range] ||= report(range).summary
     def report(range) = (@reports ||= {})[range] ||= OrderBrief::Report.new(range)

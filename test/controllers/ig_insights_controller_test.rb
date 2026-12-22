@@ -45,4 +45,15 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
     assert_enqueued_with(job: IgInsightsLiveJob) { post refresh_ig_insights_path }
     assert_redirected_to ig_insights_path
   end
+
+  test "Meta 廣告分頁：列出每支廣告花費和每天花費" do
+    day = Time.current.in_time_zone("Asia/Taipei").to_date - 1
+    AdDailyMetric.create!(day: day, ad_account_id: "1", campaign_name: "1211 發光廣告", ad_name: "廣告A", ad_id: "a1",
+                          spend: 1500, impressions: 2000, link_clicks: 40, actions: { "link_click" => 40 }, fetched_at: Time.current)
+    get ig_insights_path(tab: "ads")
+    assert_response :ok
+    assert_includes response.body, "1211 發光廣告"
+    assert_includes response.body, "NT$1,500"
+    assert_includes response.body, "連結點擊 40"
+  end
 end

@@ -1,7 +1,8 @@
 # IG 官方成效：Meta Graph API 每天抓的帳號／貼文／限動數據（IgInbox::Insights），跟 Muse 送的帳號每日數據並排比對。
 class IgInsightsController < ApplicationController
   PER_PAGE = 50
-  TABS = { "days" => "帳號每日", "stories" => "限動", "media" => "貼文／Reels" }.freeze
+  TABS = { "days" => "帳號每日", "stories" => "限動", "media" => "貼文／Reels", "ads" => "Meta 廣告" }.freeze
+  AD_RANGES = { "7" => 7, "14" => 14, "30" => 30 }.freeze
 
   TZ = "Asia/Taipei"
   MILESTONES = [1, 3, 6, 24].freeze
@@ -11,6 +12,7 @@ class IgInsightsController < ApplicationController
     @keys = IgInsightSnapshot.distinct.order(:account_key).pluck(:account_key)
     @key = params[:account].presence_in(@keys) || @keys.first
     @tab = params[:tab].presence_in(TABS.keys) || "days"
+    return load_ads if @tab == "ads"
     return unless @key
 
     kind = { "days" => "account_day", "stories" => "story", "media" => "media" }[@tab]
@@ -67,5 +69,24 @@ class IgInsightsController < ApplicationController
         stories: mine.count { |i| i.kind == "story" } }
     end
     @live_run = SyncRun.where(source: "ig_insights_live").order(:id).last
+  end
+
+  # Meta 廣告：最近 N 天（到昨天）每支廣告的加總＋每天花費
+  def load_ads
+    @ad_days = AD_RANGES[params[:range]] || 7
+    yesterday = Time.current.in_time_zone("Asia/Taipei").to_date - 1
+    range = (yesterday - @ad_days + 1)..yesterday
+    scope = AdDailyMetric.where(day: range)
+    @ad_range = range
+    @ad_last_fetched = AdDailyMetric.maximum(:fetched_at)
+    @ad_total = { spend: scope.sum(:spend).to_f, impressions: scope.sum(:impressions), clicks: scope.sum(:link_clicks) }
+    @ad_rows = scope.group(:campaign_name, :ad_name)
+                    .pluck(:campaign_name, :ad_name, Arel.sql("SUM(spend)"), Arel.sql("SUM(impressions)"), Arel.sql("SUM(link_clicks)"), Arel.sql("MAX(day)"))
+                    .map { |c, a, sp, im, lc, last| { campaign: c, ad: a, spend: sp.to_f, impressions: im, link_clicks: lc, last_day: last } }
+    actions = scope.pluck(:campaign_name, :ad_name, :actions).group_by { |c, a, _| [c, a] }
+                   .transform_values { |list| list.each_with_object(Hash.new(0)) { |(_, _, h), acc| h.each { |k, v| acc[k] += v } } }
+    @ad_rows.each { |r| r[:actions] = actions[[r[:campaign], r[:ad]]] || {} }
+    @ad_rows.sort_by! { |r| -r[:spend] }
+    @ad_daily = scope.group(:day).sum(:spend).sort.reverse
   end
 end
