@@ -58,9 +58,10 @@ class EatingSchedulePlan
 
   MEAL_NAMES = { 3 => %w[早餐 午餐 晚餐], 2 => %w[第一餐 第二餐] }.freeze
 
-  # 產品 DM（正面、背面）：public/eating_dm/<key>-1.jpg、-2.jpg；沒有檔案的產品（例如膠原蛋白）就不附
+  # 產品 DM：public/eating_dm/<key>-1.jpg（DM 正面）、-2.jpg（DM 背面）、-3.jpg（吃法卡）；沒有的檔案就跳過
+  #   目前膠原蛋白只有吃法卡、薑黃沒有吃法卡
   def self.dm_images(key)
-    %w[1 2].filter_map { |n| "/eating_dm/#{key}-#{n}.jpg" if File.exist?(Rails.public_path.join("eating_dm", "#{key}-#{n}.jpg")) }
+    %w[1 2 3].filter_map { |n| "/eating_dm/#{key}-#{n}.jpg" if File.exist?(Rails.public_path.join("eating_dm", "#{key}-#{n}.jpg")) }
   end
 
   # 要附 DM 的產品：[{ key:, label:, images: [...] }]（items 的 "dm" 是 "0" 就不附）

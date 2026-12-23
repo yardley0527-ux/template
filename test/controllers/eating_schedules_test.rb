@@ -156,12 +156,13 @@ class EatingSchedulesTest < ActionDispatch::IntegrationTest
     assert_includes body, "/eating_dm/omnipotent-1.jpg"
     assert_includes body, "/eating_dm/omnipotent-2.jpg"
     assert_not_includes body, "/eating_dm/glutathione-1.jpg"
-    assert_includes body, "吃法表 1 頁＋DM 2 頁"
+    assert_includes body, "/eating_dm/omnipotent-3.jpg"
+    assert_includes body, "吃法表 1 頁＋DM／吃法卡 3 頁"
 
     get customer_eating_schedule_path(@c)
-    assert_select ".es-dm-thumbs img", 2
+    assert_select ".es-dm-thumbs img", 3
     assert_select "input[name='schedule[dms][]'][value=omnipotent][checked]"
     assert_select "input[name='schedule[dms][]'][value=glutathione]:not([checked])"
-    assert_select "input[name='schedule[dms][]'][value=collagen]", 0 # 沒有 DM 的產品不顯示勾選
+    assert_equal ["/eating_dm/collagen-3.jpg"], EatingSchedulePlan.dm_images("collagen") # 膠原只有吃法卡
   end
 end

@@ -2,7 +2,7 @@
 <% dms = plan.dms %>
 <% if mode == :thumbs %>
   <div class="es-dm-thumbs">
-    <div class="es-notes-title mt-3">附上的 DM（<%= dms.sum { |d| d[:images].size } %> 張）</div>
+    <div class="es-notes-title mt-3">附上的 DM／吃法卡（<%= dms.sum { |d| d[:images].size } %> 張）</div>
     <% if dms.empty? %><div class="small text-muted">沒有要附的 DM</div><% end %>
     <% dms.each do |d| %>
       <div class="es-dm-row"><span class="es-dm-label"><%= d[:label] %></span>

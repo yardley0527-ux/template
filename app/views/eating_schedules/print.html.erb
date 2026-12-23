@@ -21,7 +21,7 @@
   </style>
 </head>
 <body>
-  <div class="bar"><a href="<%= customer_eating_schedule_path(@customer) %>" style="float:left;color:#555;">← 回去修改</a><span class="count">預覽：吃法表 1 頁＋DM <%= @plan.dms.sum { |d| d[:images].size } %> 頁</span><button type="button" onclick="window.print()">🖨 列印</button></div>
+  <div class="bar"><a href="<%= customer_eating_schedule_path(@customer) %>" style="float:left;color:#555;">← 回去修改</a><span class="count">預覽：吃法表 1 頁＋DM／吃法卡 <%= @plan.dms.sum { |d| d[:images].size } %> 頁</span><button type="button" onclick="window.print()">🖨 列印</button></div>
   <div class="page"><%= render "eating_schedules/sheet", plan: @plan, schedule: @schedule, customer: @customer %></div>
   <%= render "eating_schedules/dms", plan: @plan, mode: :pages %>
 </body>
