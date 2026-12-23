@@ -13,7 +13,7 @@
       </div>
       <div class="customer-details">
         <h1><%= @customer.full_name.presence || "（無姓名）" %><%= crown_badge(@customer.crown_member) %>
-          <%= link_to (@customer.customer_eating_schedule ? "🖨 專屬吃法表" : "🖨 做專屬吃法表"), customer_eating_schedule_path(@customer), class: "btn btn-sm btn-outline-dark ml-2", style: "vertical-align:middle;" %></h1>
+          <%= link_to (@customer.customer_eating_schedule ? "🖨 編輯／列印吃法表" : "🖨 做吃法表"), customer_eating_schedule_path(@customer), class: "btn btn-sm btn-primary ml-2", style: "vertical-align:middle;" %></h1>
         <div class="customer-meta">
           <span>📧 <%= @customer.email.presence || "—" %></span>
           <span>📱 <%= @customer.mobile_phone.presence || @customer.phone.presence || "—" %></span>

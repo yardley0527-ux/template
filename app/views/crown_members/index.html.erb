@@ -255,9 +255,14 @@
                     </li>
                   </ul>
                   <% es = @eating[m.shopline_customer_id] %>
-                  <div class="mb-2"><strong>專屬吃法表：</strong>
-                    <% if es %>已做（<%= es[:at].in_time_zone("Asia/Taipei").strftime("%-m/%-d") %>・一天 <%= es[:meals] %> 餐）<%= link_to "查看／列印", customer_eating_schedule_path(m.shopline_customer_id) %>
-                    <% else %><span class="late">還沒做</span>　<%= link_to "問她一天吃幾餐，做一張", customer_eating_schedule_path(m.shopline_customer_id) %><% end %>
+                  <div class="mb-2 d-flex flex-wrap align-items-center" style="gap:8px"><strong>專屬吃法表：</strong>
+                    <% if es %>
+                      <span>已做（<%= es[:at].in_time_zone("Asia/Taipei").strftime("%-m/%-d") %>・一天 <%= es[:meals] %> 餐）</span>
+                      <%= link_to "🖨 編輯／列印吃法表", customer_eating_schedule_path(m.shopline_customer_id), class: "btn btn-sm btn-primary" %>
+                    <% else %>
+                      <span class="late">還沒做</span>
+                      <%= link_to "🖨 做吃法表", customer_eating_schedule_path(m.shopline_customer_id), class: "btn btn-sm btn-primary" %>
+                    <% end %>
                   </div>
                   <h6>最近 IG 私訊</h6>
                   <% if pr[:messages].present? %>
