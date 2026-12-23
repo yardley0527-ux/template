@@ -32,6 +32,10 @@ class MuseAccountsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "ABC123", @other.reload.referral_code
     get muse_accounts_path
     assert_includes response.body, 'value="ABC123"'
+    patch muse_account_path(@other), params: { muse_account: { product_name: "代謝錠", referral_redeemed: "1" } }
+    assert @other.reload.referral_redeemed
+    patch muse_account_path(@other), params: { muse_account: { product_name: "代謝錠", referral_redeemed: "0" } }
+    assert_not @other.reload.referral_redeemed
   end
 
   test "查會員紀錄頁列出查詢，可依帳號篩選" do

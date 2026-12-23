@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_23_100000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_23_103000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -1584,6 +1584,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_100000) do
     t.datetime "last_received_at"
     t.boolean "can_query_members", default: false, null: false
     t.string "referral_code"
+    t.boolean "referral_redeemed", default: false, null: false
     t.index ["webhook_token"], name: "index_muse_accounts_on_webhook_token", unique: true
   end
 

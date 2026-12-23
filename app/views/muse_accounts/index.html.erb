@@ -22,6 +22,7 @@
             <th style="min-width:160px">Muse 名字</th>
             <th style="min-width:240px">Email</th>
             <th style="min-width:160px">推薦碼</th>
+            <th style="min-width:110px">已 redeem 3 次</th>
             <th style="min-width:320px">接收網址／金鑰（貼到 Muse）</th>
             <th style="min-width:130px">可查會員<div class="small text-muted fw-normal">今天已查／上限 <%= MuseMemberQuery::DAILY_LIMIT %></div></th>
             <th style="width:150px"></th>
@@ -35,6 +36,13 @@
               <td><input form="<%= form_id %>" type="text" name="muse_account[muse_name]" value="<%= a.muse_name %>" class="form-control form-control-sm"></td>
               <td><input form="<%= form_id %>" type="email" name="muse_account[email]" value="<%= a.email %>" class="form-control form-control-sm"></td>
               <td><input form="<%= form_id %>" type="text" name="muse_account[referral_code]" value="<%= a.referral_code %>" class="form-control form-control-sm" placeholder="推介／邀請代碼"></td>
+              <td>
+                <input form="<%= form_id %>" type="hidden" name="muse_account[referral_redeemed]" value="0">
+                <label class="d-flex align-items-center gap-1 mb-0">
+                  <input form="<%= form_id %>" type="checkbox" name="muse_account[referral_redeemed]" value="1" <%= "checked" if a.referral_redeemed %>>
+                  <span class="small">已滿</span>
+                </label>
+              </td>
               <td>
                 <% if a.webhook_token.present? %>
                   <div class="small text-muted">網址：</div>
@@ -69,7 +77,7 @@
             </tr>
           <% end %>
           <% if @accounts.empty? %>
-            <tr><td colspan="7" class="text-center text-muted py-4">還沒有資料，按右上「新增一列」</td></tr>
+            <tr><td colspan="8" class="text-center text-muted py-4">還沒有資料，按右上「新增一列」</td></tr>
           <% end %>
         </tbody>
       </table>
