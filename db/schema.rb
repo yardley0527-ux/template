@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_23_103000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_23_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -377,6 +377,67 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_103000) do
     t.index ["product_key", "bottle_count"], name: "idx_cycle_configs_on_product_bottle", unique: true
   end
 
+  create_table "crown_follow_ups", force: :cascade do |t|
+    t.bigint "shopline_customer_id", null: false
+    t.bigint "user_id"
+    t.string "situation", null: false
+    t.text "reply"
+    t.text "next_step"
+    t.date "next_follow_up_on"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["next_follow_up_on"], name: "index_crown_follow_ups_on_next_follow_up_on"
+    t.index ["shopline_customer_id", "created_at"], name: "index_crown_follow_ups_on_shopline_customer_id_and_created_at"
+  end
+
+  create_table "crown_members", force: :cascade do |t|
+    t.bigint "shopline_customer_id", null: false
+    t.string "tier"
+    t.integer "streak"
+    t.date "since_month"
+    t.string "best_tier", null: false
+    t.string "gold_months", default: [], null: false, array: true
+    t.string "diamond_months", default: [], null: false, array: true
+    t.integer "gold_longest", default: 0, null: false
+    t.integer "diamond_longest", default: 0, null: false
+    t.date "gold_last_month"
+    t.date "diamond_last_month"
+    t.string "missed_months", default: [], null: false, array: true
+    t.string "previous_tier"
+    t.date "tier_changed_on"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["shopline_customer_id"], name: "index_crown_members_on_shopline_customer_id", unique: true
+    t.index ["tier"], name: "index_crown_members_on_tier"
+  end
+
+  create_table "customer_cohort_stats", force: :cascade do |t|
+    t.string "identity_key", null: false
+    t.string "source", null: false
+    t.string "source_family"
+    t.date "first_date", null: false
+    t.decimal "first_amount", precision: 12, scale: 2, default: "0.0", null: false
+    t.text "first_items"
+    t.string "level_at_first"
+    t.integer "after_days", default: 0, null: false
+    t.decimal "after_amount", precision: 12, scale: 2, default: "0.0", null: false
+    t.date "first_after_date"
+    t.boolean "same_again", default: false, null: false
+    t.string "cross_families", default: [], null: false, array: true
+    t.jsonb "cross_revenue", default: {}, null: false
+    t.date "last_order_date"
+    t.text "last_items"
+    t.string "level_now"
+    t.boolean "upgraded", default: false, null: false
+    t.bigint "customer_id"
+    t.string "name"
+    t.string "instagram_account"
+    t.datetime "refreshed_at", null: false
+    t.string "second_families", default: [], null: false, array: true
+    t.index ["identity_key"], name: "index_customer_cohort_stats_on_identity_key", unique: true
+    t.index ["source", "first_date"], name: "index_customer_cohort_stats_on_source_and_first_date"
+  end
+
   create_table "customer_edit_logs", force: :cascade do |t|
     t.bigint "customer_id"
     t.bigint "user_id"
@@ -435,62 +496,15 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_103000) do
     t.boolean "skip_follow_up", default: false, null: false
     t.boolean "blacklisted", default: false, null: false
     t.boolean "churned", default: false, null: false
+    t.datetime "notes_updated_at"
+    t.boolean "tracked", default: false, null: false
     t.string "churned_products", default: [], null: false, array: true
     t.string "tracked_products", default: [], null: false, array: true
     t.string "negative_tags", default: [], null: false, array: true
-    t.datetime "notes_updated_at"
-    t.boolean "tracked", default: false, null: false
     t.index ["health_tags"], name: "index_customer_profiles_on_health_tags", using: :gin
     t.index ["product_tags"], name: "index_customer_profiles_on_product_tags", using: :gin
+    t.index ["shengting_product_tags"], name: "index_customer_profiles_on_shengting_product_tags", using: :gin
     t.index ["shopline_customer_id"], name: "index_customer_profiles_on_shopline_customer_id"
-  end
-
-  create_table "crown_members", force: :cascade do |t|
-    t.bigint "shopline_customer_id", null: false
-    t.string "tier"
-    t.integer "streak"
-    t.date "since_month"
-    t.string "best_tier", null: false
-    t.string "gold_months", default: [], null: false, array: true
-    t.string "diamond_months", default: [], null: false, array: true
-    t.integer "gold_longest", default: 0, null: false
-    t.integer "diamond_longest", default: 0, null: false
-    t.date "gold_last_month"
-    t.date "diamond_last_month"
-    t.string "missed_months", default: [], null: false, array: true
-    t.string "previous_tier"
-    t.date "tier_changed_on"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["shopline_customer_id"], name: "index_crown_members_on_shopline_customer_id", unique: true
-    t.index ["tier"], name: "index_crown_members_on_tier"
-  end
-
-  create_table "customer_cohort_stats", force: :cascade do |t|
-    t.string "identity_key", null: false
-    t.string "source", null: false
-    t.string "source_family"
-    t.date "first_date", null: false
-    t.decimal "first_amount", precision: 12, scale: 2, default: "0.0", null: false
-    t.text "first_items"
-    t.string "level_at_first"
-    t.integer "after_days", default: 0, null: false
-    t.decimal "after_amount", precision: 12, scale: 2, default: "0.0", null: false
-    t.date "first_after_date"
-    t.boolean "same_again", default: false, null: false
-    t.string "cross_families", default: [], null: false, array: true
-    t.jsonb "cross_revenue", default: {}, null: false
-    t.date "last_order_date"
-    t.text "last_items"
-    t.string "level_now"
-    t.boolean "upgraded", default: false, null: false
-    t.bigint "customer_id"
-    t.string "name"
-    t.string "instagram_account"
-    t.datetime "refreshed_at", null: false
-    t.string "second_families", default: [], null: false, array: true
-    t.index ["identity_key"], name: "index_customer_cohort_stats_on_identity_key", unique: true
-    t.index ["source", "first_date"], name: "index_customer_cohort_stats_on_source_and_first_date"
   end
 
   create_table "customer_purchase_summaries", force: :cascade do |t|
@@ -861,6 +875,23 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_103000) do
     t.index ["account_key", "kind", "external_id"], name: "idx_ig_insight_snapshots_unique", unique: true
   end
 
+  create_table "ig_messages", force: :cascade do |t|
+    t.bigint "ig_conversation_id", null: false
+    t.string "message_id", null: false
+    t.boolean "from_customer", null: false
+    t.text "text"
+    t.datetime "sent_at", null: false
+    t.bigint "sent_by_user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.boolean "story_reply", default: false, null: false
+    t.string "story_id"
+    t.index ["ig_conversation_id", "sent_at"], name: "index_ig_messages_on_ig_conversation_id_and_sent_at"
+    t.index ["ig_conversation_id"], name: "index_ig_messages_on_ig_conversation_id"
+    t.index ["message_id"], name: "index_ig_messages_on_message_id", unique: true
+    t.index ["sent_by_user_id"], name: "index_ig_messages_on_sent_by_user_id"
+  end
+
   create_table "ig_order_sources", force: :cascade do |t|
     t.string "order_number", null: false
     t.string "ga_source"
@@ -878,37 +909,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_103000) do
     t.datetime "updated_at", null: false
     t.index ["account_key", "day"], name: "index_ig_order_sources_on_account_key_and_day"
     t.index ["order_number"], name: "index_ig_order_sources_on_order_number", unique: true
-  end
-
-  create_table "ig_story_links", force: :cascade do |t|
-    t.string "account_key", null: false
-    t.date "day", null: false
-    t.integer "card_index"
-    t.string "target_url", null: false
-    t.string "utm_campaign", null: false
-    t.string "utm_content", null: false
-    t.bigint "user_id"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["account_key", "day", "card_index"], name: "index_ig_story_links_on_account_key_and_day_and_card_index", unique: true
-    t.index ["user_id"], name: "index_ig_story_links_on_user_id"
-  end
-
-  create_table "ig_messages", force: :cascade do |t|
-    t.bigint "ig_conversation_id", null: false
-    t.string "message_id", null: false
-    t.boolean "from_customer", null: false
-    t.text "text"
-    t.datetime "sent_at", null: false
-    t.bigint "sent_by_user_id"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.boolean "story_reply", default: false, null: false
-    t.string "story_id"
-    t.index ["ig_conversation_id", "sent_at"], name: "index_ig_messages_on_ig_conversation_id_and_sent_at"
-    t.index ["ig_conversation_id"], name: "index_ig_messages_on_ig_conversation_id"
-    t.index ["message_id"], name: "index_ig_messages_on_message_id", unique: true
-    t.index ["sent_by_user_id"], name: "index_ig_messages_on_sent_by_user_id"
   end
 
   create_table "ig_posts", force: :cascade do |t|
@@ -974,6 +974,20 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_103000) do
     t.datetime "updated_at", null: false
     t.index ["ig_profile_id", "snapshot_date"], name: "index_ig_snapshots_on_ig_profile_id_and_snapshot_date", unique: true
     t.index ["ig_profile_id"], name: "index_ig_snapshots_on_ig_profile_id"
+  end
+
+  create_table "ig_story_links", force: :cascade do |t|
+    t.string "account_key", null: false
+    t.date "day", null: false
+    t.integer "card_index"
+    t.string "target_url", null: false
+    t.string "utm_campaign", null: false
+    t.string "utm_content", null: false
+    t.bigint "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_key", "day", "card_index"], name: "index_ig_story_links_on_account_key_and_day_and_card_index", unique: true
+    t.index ["user_id"], name: "index_ig_story_links_on_user_id"
   end
 
   create_table "import_runs", force: :cascade do |t|
@@ -1495,6 +1509,28 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_103000) do
     t.index ["message_list_id"], name: "index_message_list_recipients_on_message_list_id"
   end
 
+  create_table "message_list_recipients_backup_20261015_white", id: false, force: :cascade do |t|
+    t.bigint "id"
+    t.bigint "message_list_id"
+    t.string "email"
+    t.string "full_name"
+    t.string "instagram_account"
+    t.string "membership_level"
+    t.bigint "shopline_customer_id"
+    t.datetime "created_at"
+    t.datetime "updated_at"
+    t.string "segment"
+    t.date "maintenance_date"
+    t.boolean "content_usage_status"
+    t.boolean "content_restock_reminder"
+    t.boolean "content_product_education"
+    t.boolean "content_promotion_notice"
+    t.boolean "content_upgrade_reminder"
+    t.string "customer_status"
+    t.date "next_follow_up_date"
+    t.string "line_id"
+  end
+
   create_table "message_lists", force: :cascade do |t|
     t.string "name", null: false
     t.date "sent_on", null: false
@@ -1670,7 +1706,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_103000) do
     t.text "recommended_action"
     t.text "resolution_reason"
     t.integer "reopened_count", default: 0, null: false
-    t.index ["deduplication_key"], name: "idx_notifications_dedup_key_unique_active", unique: true, where: "((status)::text <> ALL (ARRAY[('resolved'::character varying)::text, ('dismissed'::character varying)::text]))"
+    t.index ["deduplication_key"], name: "idx_notifications_dedup_key_unique_active", unique: true, where: "((status)::text <> ALL ((ARRAY['resolved'::character varying, 'dismissed'::character varying])::text[]))"
     t.index ["due_at"], name: "index_notifications_on_due_at"
     t.index ["notification_key"], name: "index_notifications_on_notification_key"
     t.index ["owner_user_id"], name: "index_notifications_on_owner_user_id"
@@ -1700,10 +1736,10 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_103000) do
   create_table "order_brief_notes", force: :cascade do |t|
     t.date "report_date", null: false
     t.jsonb "highlights", default: [], null: false
-    t.text "crm_todos"
-    t.jsonb "actions", default: [], null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "crm_todos"
+    t.jsonb "actions", default: [], null: false
     t.index ["report_date"], name: "index_order_brief_notes_on_report_date", unique: true
   end
 
@@ -2134,6 +2170,102 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_103000) do
     t.index ["source_year", "source_month"], name: "index_shopline_orders_on_source_year_and_source_month"
   end
 
+  create_table "shopline_orders_backup_20260701", id: false, force: :cascade do |t|
+    t.bigint "id"
+    t.string "order_number"
+    t.string "product_name"
+    t.string "email"
+    t.string "instagram_account"
+    t.string "payment_status"
+    t.string "order_status"
+    t.decimal "total_amount", precision: 10, scale: 2
+    t.integer "quantity"
+    t.string "customer_name"
+    t.string "payment_method"
+    t.datetime "order_date"
+    t.string "utm_source"
+    t.string "utm_medium"
+    t.string "utm_source_medium"
+    t.string "utm_campaign"
+    t.string "utm_term"
+    t.string "utm_content"
+    t.datetime "utm_clicked_at"
+    t.string "membership_level"
+    t.bigint "shopline_customer_id"
+    t.datetime "created_at"
+    t.datetime "updated_at"
+    t.bigint "import_run_id"
+    t.integer "source_year"
+    t.integer "source_month"
+    t.string "source_row_hash"
+    t.decimal "checkout_amount", precision: 10, scale: 2
+    t.string "city"
+  end
+
+  create_table "shopline_orders_backup_20260706", id: false, force: :cascade do |t|
+    t.bigint "id"
+    t.string "order_number"
+    t.string "product_name"
+    t.string "email"
+    t.string "instagram_account"
+    t.string "payment_status"
+    t.string "order_status"
+    t.decimal "total_amount", precision: 10, scale: 2
+    t.integer "quantity"
+    t.string "customer_name"
+    t.string "payment_method"
+    t.datetime "order_date"
+    t.string "utm_source"
+    t.string "utm_medium"
+    t.string "utm_source_medium"
+    t.string "utm_campaign"
+    t.string "utm_term"
+    t.string "utm_content"
+    t.datetime "utm_clicked_at"
+    t.string "membership_level"
+    t.bigint "shopline_customer_id"
+    t.datetime "created_at"
+    t.datetime "updated_at"
+    t.bigint "import_run_id"
+    t.integer "source_year"
+    t.integer "source_month"
+    t.string "source_row_hash"
+    t.decimal "checkout_amount", precision: 10, scale: 2
+    t.string "city"
+  end
+
+  create_table "shopline_orders_backup_20261015", id: false, force: :cascade do |t|
+    t.bigint "id"
+    t.string "order_number"
+    t.string "product_name"
+    t.string "email"
+    t.string "instagram_account"
+    t.string "payment_status"
+    t.string "order_status"
+    t.decimal "total_amount", precision: 10, scale: 2
+    t.integer "quantity"
+    t.string "customer_name"
+    t.string "payment_method"
+    t.datetime "order_date"
+    t.string "utm_source"
+    t.string "utm_medium"
+    t.string "utm_source_medium"
+    t.string "utm_campaign"
+    t.string "utm_term"
+    t.string "utm_content"
+    t.datetime "utm_clicked_at"
+    t.string "membership_level"
+    t.bigint "shopline_customer_id"
+    t.datetime "created_at"
+    t.datetime "updated_at"
+    t.bigint "import_run_id"
+    t.integer "source_year"
+    t.integer "source_month"
+    t.string "source_row_hash"
+    t.decimal "checkout_amount", precision: 10, scale: 2
+    t.string "city"
+  end
+
   create_table "shopline_orders_dedupe_backups", force: :cascade do |t|
     t.bigint "original_id", null: false
     t.bigint "kept_id", null: false
@@ -2151,74 +2283,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_103000) do
     t.index ["dedupe_run_id", "restored_at"], name: "idx_on_dedupe_run_id_restored_at_7ff29b7b04"
     t.index ["dedupe_run_id"], name: "index_shopline_orders_dedupe_backups_on_dedupe_run_id"
     t.index ["original_id"], name: "index_shopline_orders_dedupe_backups_on_original_id"
-  end
-
-  create_table "storage_cn_transactions", force: :cascade do |t|
-    t.integer "storage_cn_id"
-    t.string "transaction_type"
-    t.integer "qty"
-    t.string "note"
-    t.datetime "created_at"
-    t.datetime "updated_at"
-    t.string "whodunnit"
-    t.date "arrived_at"
-    t.string "batch_number"
-    t.text "qty_partial_before"
-    t.text "qty_partial_after"
-    t.integer "qty_before"
-  end
-
-  create_table "storage_cns", force: :cascade do |t|
-    t.integer "seq"
-    t.string "item_no"
-    t.string "place"
-    t.string "qty"
-    t.text "remark"
-    t.boolean "notice"
-    t.integer "warn"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.string "part_number"
-    t.text "estimated_arrival_date"
-    t.integer "qty_full", default: 0
-    t.text "qty_partial"
-    t.text "made_in"
-    t.string "material_size"
-    t.text "customer_orders"
-  end
-
-  create_table "storage_transactions", force: :cascade do |t|
-    t.integer "storage_id"
-    t.string "transaction_type"
-    t.integer "qty"
-    t.string "note"
-    t.string "whodunnit"
-    t.date "arrived_at"
-    t.string "batch_number"
-    t.text "qty_partial_before"
-    t.text "qty_partial_after"
-    t.integer "qty_before"
-    t.datetime "created_at"
-    t.datetime "updated_at"
-  end
-
-  create_table "storages", force: :cascade do |t|
-    t.string "seq"
-    t.string "itemno"
-    t.string "place"
-    t.string "qty"
-    t.text "remark"
-    t.boolean "notice"
-    t.integer "warn"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.string "part_number"
-    t.text "estimated_arrival_date"
-    t.text "made_in"
-    t.string "material_size"
-    t.text "customer_orders"
-    t.integer "qty_full", default: 0
-    t.text "qty_partial"
   end
 
   create_table "subscriptions", force: :cascade do |t|
@@ -2265,6 +2329,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_103000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "product_name"
+    t.boolean "tagged", default: false, null: false
+    t.string "note"
     t.index ["tag_extraction_run_id", "category", "email"], name: "index_tag_extraction_recipients_on_run_category_email", unique: true
     t.index ["tag_extraction_run_id"], name: "index_tag_extraction_recipients_on_tag_extraction_run_id"
   end
@@ -2392,11 +2458,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_103000) do
     t.index ["week_start"], name: "index_weekly_briefings_on_week_start", unique: true
   end
 
-  add_foreign_key "ig_broadcast_recipients", "ig_broadcasts", on_delete: :cascade
-  add_foreign_key "ig_broadcast_recipients", "ig_conversations", on_delete: :nullify
-  add_foreign_key "ig_broadcast_templates", "users"
-  add_foreign_key "ig_broadcasts", "ig_broadcast_templates", on_delete: :nullify
-  add_foreign_key "ig_broadcasts", "users", column: "created_by_id"
   add_foreign_key "albums", "shopline_customers"
   add_foreign_key "crm_customer_product_cycles", "users", column: "assigned_to_user_id"
   add_foreign_key "crm_customer_product_follow_up_events", "crm_customer_product_cycles", column: "cycle_id"
@@ -2414,6 +2475,11 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_103000) do
   add_foreign_key "group_buy_detections", "ig_posts"
   add_foreign_key "health_assessment_products", "products"
   add_foreign_key "health_assessment_products", "shopline_customer_health_assessments"
+  add_foreign_key "ig_broadcast_recipients", "ig_broadcasts", on_delete: :cascade
+  add_foreign_key "ig_broadcast_recipients", "ig_conversations", on_delete: :nullify
+  add_foreign_key "ig_broadcast_templates", "users"
+  add_foreign_key "ig_broadcasts", "ig_broadcast_templates", on_delete: :nullify
+  add_foreign_key "ig_broadcasts", "users", column: "created_by_id"
   add_foreign_key "ig_messages", "ig_conversations"
   add_foreign_key "ig_messages", "users", column: "sent_by_user_id"
   add_foreign_key "ig_posts", "ig_profiles"

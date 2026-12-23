@@ -6,6 +6,7 @@ class CrownMembersController < ApplicationController
   TZ = "Asia/Taipei"
   RECENT_MONTHS = 4
   VIEWS = {
+    "today"   => "📋 今天要跟進",
     "diamond" => "💎 鑽石皇冠",
     "gold"    => "👑 黃金皇冠",
     "urgent"  => "⚠️ 本月沒達標就降級／取消",
@@ -15,14 +16,17 @@ class CrownMembersController < ApplicationController
   def index
     @today = Time.current.in_time_zone(TZ).to_date
     @current = @today.beginning_of_month
-    @view = VIEWS.key?(params[:view]) ? params[:view] : "diamond"
+    @view = VIEWS.key?(params[:view]) ? params[:view] : "today"
     @level = params[:level].to_s.strip
 
     urgent = CrownMember.current.where("cardinality(missed_months) >= ?", CrownMember::GRACE_MONTHS)
+    today_queue = follow_up_queue(urgent)
     tiers = CrownMember.group(:tier).count
-    @counts = { "diamond" => tiers["diamond"].to_i, "gold" => tiers["gold"].to_i, "urgent" => urgent.count, "lapsed" => tiers[nil].to_i }
+    @counts = { "today" => today_queue.count, "diamond" => tiers["diamond"].to_i, "gold" => tiers["gold"].to_i,
+                "urgent" => urgent.count, "lapsed" => tiers[nil].to_i }
 
     scope = case @view
+            when "today"   then today_queue
             when "urgent"  then urgent
             when "lapsed"  then CrownMember.lapsed
             else CrownMember.where(tier: @view)
@@ -44,9 +48,36 @@ class CrownMembersController < ApplicationController
     @spend = monthly_spend(ids, @month_keys)
     @last_orders = last_orders(ids)
     @crown_gifts = PrGift.where(shopline_customer_id: ids, kind: PrGift::CROWN_KIND).recent_first.group_by(&:shopline_customer_id)
+    @follow_ups = CrownFollowUp.where(shopline_customer_id: ids).includes(:user).recent_first.group_by(&:shopline_customer_id)
+    @prep = CrownFollowUpPrep.call(@members.map(&:shopline_customer), today: @today)
+  end
+
+  # 記一筆跟進（狀況、客人怎麼回、下一步、下次跟進日期），存完回到原本的分頁
+  def follow_up
+    customer = ShoplineCustomer.find(params[:customer_id])
+    fu = CrownFollowUp.new(follow_up_params.merge(shopline_customer: customer, user: current_user))
+    fu.next_follow_up_on = nil if fu.ordered? && params.dig(:crown_follow_up, :next_follow_up_on).blank?
+    back = crown_members_path(params.permit(:view, :level, :page).to_h.compact_blank)
+    if fu.save
+      redirect_to back, notice: "已記錄 #{customer.full_name.presence || '客人'} 的跟進#{fu.next_follow_up_on ? "，下次 #{fu.next_follow_up_on.strftime('%-m/%-d')}" : ''}"
+    else
+      redirect_to "#{back}#crown-#{customer.id}", alert: "沒有存到：#{fu.errors.full_messages.join('、')}"
+    end
   end
 
   private
+
+  def follow_up_params
+    params.require(:crown_follow_up).permit(:situation, :reply, :next_step, :next_follow_up_on)
+  end
+
+  # 今天要跟進：最新一筆紀錄的下次跟進日已到；或從沒跟進過、本月沒達標就會掉級的人
+  def follow_up_queue(urgent)
+    due_ids = CrownFollowUp.latest_per_customer.where("next_follow_up_on <= ?", @today).select(:shopline_customer_id)
+    CrownMember.current.where(shopline_customer_id: due_ids)
+               .or(CrownMember.current.where(id: urgent.select(:id))
+                              .where.not(shopline_customer_id: CrownFollowUp.select(:shopline_customer_id)))
+  end
 
   # { customer_id => { 月初日期 => 金額 } }（已付款，同一張訂單取 MAX(total_amount)，台灣時間月份）
   def monthly_spend(ids, months)

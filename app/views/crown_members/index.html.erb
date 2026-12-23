@@ -36,12 +36,35 @@
   .crown-products { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
   .crown-product { font-size:14px; padding:1px 8px; border:1px solid #ddd; border-radius:12px; color:#555; background:#fafafa; white-space:nowrap; }
 
+
+  /* 跟進：準備資料＋紀錄＋表單（每位客人下面一列） */
+  .crown-follow-row td { border-top:none !important; padding:0 10px 18px !important; }
+  .crown-follow { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; background:#fbfaf6; border:1px solid #efe8d6; border-radius:8px; padding:12px 14px; font-size:16px; }
+  .crown-follow h6 { font-size:15px; font-weight:700; color:#8a6d1f; margin:0 0 6px; }
+  .crown-follow ul { margin:0 0 8px; padding-left:18px; }
+  .crown-follow li { margin-bottom:2px; }
+  .crown-follow .late { color:#b45309; font-weight:600; }
+  .crown-msg { font-size:15px; color:#555; border-left:3px solid #e5dcc3; padding-left:8px; margin-bottom:4px; }
+  .crown-msg.me { border-left-color:#c9d6e6; color:#777; }
+  .crown-due { display:inline-block; font-size:14px; padding:1px 8px; border-radius:10px; background:#fdecd2; color:#9a4a07; margin-top:4px; }
+  .crown-hint { color:#b45309; font-weight:600; margin-bottom:6px; }
+  .crown-log { font-size:15px; border-top:1px dashed #e5dcc3; padding-top:6px; margin-top:6px; }
+  .crown-log .sit { font-weight:700; }
+  .crown-form summary { cursor:pointer; color:#2f5d8a; font-weight:600; }
+  .crown-form .form-control { font-size:16px; }
+  .crown-form label { font-size:15px; color:#666; margin:6px 0 2px; }
+  .crown-steps { background:#f3f7fb; border-left:4px solid #2f5d8a; padding:10px 16px; margin-bottom:14px; line-height:1.8; font-size:16px; }
+  .crown-done { background:#eef6ee; color:#3f6b3f; padding:14px 16px; border-radius:8px; font-size:18px; }
+
   /* 平板、小筆電、手機：表格改成一人一張卡片（平板兩欄、手機一欄） */
   @media (max-width: 1199px) {
     .crown-table thead { display:none; }
     .crown-table, .crown-table tr, .crown-table td { display:block; width:100%; }
-    .crown-table tbody { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
-    .crown-table tr { border:1px solid #e5e5e5; border-radius:8px; padding:4px 14px; background:#fff; }
+    .crown-table tbody { display:block; }
+    .crown-table tr { border:1px solid #e5e5e5; border-radius:8px; padding:4px 14px; background:#fff; margin-top:12px; }
+    .crown-table tr.crown-follow-row { border:none; padding:0; margin-top:0; background:transparent; }
+    .crown-follow-row td { padding:6px 0 0 !important; }
+    .crown-follow { grid-template-columns:minmax(0,1fr); }
     .crown-table td { border-top:none; padding:8px 0; min-width:0 !important; max-width:none !important; }
     .crown-table td + td { border-top:1px dashed #eee; }
     .crown-table td[data-label]::before { content:attr(data-label); display:block; font-size:14px; color:#999; margin-bottom:2px; }
@@ -60,7 +83,6 @@
     .crown-card .n { font-size:26px; }
     .crown-levels .btn { margin-bottom:6px; }
     .crown-levels .text-muted { display:block; margin:4px 0 0 0 !important; }
-    .crown-table tbody { grid-template-columns:minmax(0, 1fr); }
     .crown-month { font-size:14px; }
   }
 </style>
@@ -88,6 +110,19 @@
     <% end %>
   </div>
 
+  <% if @view == "today" %>
+    <div class="crown-steps">
+      <strong>📋 每天訂單匯入後，一位一位處理：</strong><br>
+      1. 先看每位客人下面的<strong>準備資料</strong>（上次買什麼、平常固定買什麼、大概什麼時候吃完、最近私訊）<br>
+      2. 聯絡後選<strong>客人目前的狀況</strong><br>
+      3. 記下<strong>客人怎麼回、下一步、下次跟進日期</strong>（「暫時沒回覆」會自動帶入建議日期）<br>
+      <strong>下班前，這一頁要清空。</strong>
+    </div>
+    <% if @total.zero? %>
+      <div class="crown-done mb-3">🎉 今天要跟進的都處理完了</div>
+    <% end %>
+  <% end %>
+
   <div class="crown-levels">
     卡別：
     <% %w[黑卡 金卡 銀卡 白卡 一般會員].each do |lv| %>
@@ -113,7 +148,9 @@
           <% c = m.shopline_customer %>
           <% last = @last_orders[m.shopline_customer_id] %>
           <% cur = @spend.dig(m.shopline_customer_id, @current).to_f %>
-          <tr>
+          <% fus = Array(@follow_ups[m.shopline_customer_id]) %>
+          <% latest = fus.first %>
+          <tr id="crown-<%= m.shopline_customer_id %>">
             <td style="min-width:170px;">
               <div class="crown-name"><%= link_to (c&.full_name.presence || "(無名)"), customer_path(m.shopline_customer_id) %></div>
               <div class="crown-tier" style="color:<%= m.color %>;"><%= m.label %></div>
@@ -121,6 +158,11 @@
                 <%= c&.membership_level.presence || "一般會員" %>
                 <% if c&.instagram_account.present? %>・<a href="https://instagram.com/<%= c.instagram_account %>" target="_blank" rel="noopener noreferrer"><%= c.instagram_account %></a><% end %>
               </div>
+              <% if latest&.next_follow_up_on %>
+                <div class="crown-due"><%= latest.next_follow_up_on <= @today ? "⏰ 該跟進了（#{latest.next_follow_up_on.strftime('%-m/%-d')}）" : "下次跟進 #{latest.next_follow_up_on.strftime('%-m/%-d')}" %></div>
+              <% elsif latest.nil? && m.last_chance? %>
+                <div class="crown-due">還沒跟進過</div>
+              <% end %>
               <% bought = Array(c&.customer_profile&.shengting_product_tags) %>
               <% if bought.any? %>
                 <% order = CustomerProfile::SHENGTING_PRODUCT_OPTIONS %>
@@ -187,6 +229,80 @@
               <% else %>—<% end %>
             </td>
           </tr>
+
+          <% pr = @prep[m.shopline_customer_id] || {} %>
+          <tr class="crown-follow-row">
+            <td colspan="5">
+              <div class="crown-follow">
+                <div>
+                  <h6>準備資料</h6>
+                  <ul>
+                    <li><strong>上次買：</strong><% if last %><%= last[:date].strftime(last[:date].year == @today.year ? "%-m/%-d" : "%Y/%-m/%-d") %> <%= last[:items] %>（<%= money.(last[:amount]) %>）<% else %>—<% end %></li>
+                    <li><strong>平常固定買：</strong>
+                      <% if pr[:usual].present? %>
+                        <%= safe_join(pr[:usual].map { |u| "#{u[:label]} 買過 #{u[:times]} 次#{u[:every] ? "・約 #{u[:every]} 天補一次" : ''}" }, "；") %>
+                      <% else %>還沒有回購過同一款<% end %>
+                      <% if pr[:cycle] %><span class="crown-sub">（她平均 <%= pr[:cycle] %> 天下一次單）</span><% end %>
+                    </li>
+                    <li><strong>大概什麼時候吃完：</strong>
+                      <% if pr[:runout].present? %>
+                        <%= safe_join(pr[:runout].map { |r|
+                              left = (r[:runout_on] - @today).to_i
+                              txt = "#{r[:label]} #{r[:bottles]} 瓶（#{r[:bought_on].strftime('%-m/%-d')} 買）→ " + (left.negative? ? "約 #{-left} 天前就該吃完" : "約 #{r[:runout_on].strftime('%-m/%-d')} 吃完")
+                              content_tag(:span, txt, class: (left <= 14 ? "late" : nil))
+                            }, "；") %>
+                      <% else %>—<% end %>
+                    </li>
+                  </ul>
+                  <h6>最近 IG 私訊</h6>
+                  <% if pr[:messages].present? %>
+                    <% pr[:messages].each do |msg| %>
+                      <div class="crown-msg <%= 'me' unless msg[:from_customer] %>"><%= msg[:at].strftime("%-m/%-d %H:%M") %> <%= msg[:from_customer] ? "客人" : "我們" %>：<%= msg[:text].to_s.squish.truncate(90) %></div>
+                    <% end %>
+                  <% else %>
+                    <div class="crown-sub">沒有私訊紀錄<%= "（IG 欄位不是帳號）" if c&.instagram_account.present? && pr[:messages].nil? %></div>
+                  <% end %>
+                </div>
+
+                <div>
+                  <h6>跟進紀錄</h6>
+                  <% if latest && pr[:last_order_on] && pr[:last_order_on] > latest.created_at.in_time_zone("Asia/Taipei").to_date %>
+                    <div class="crown-hint">⚠️ 上次聯絡後又下單了（<%= pr[:last_order_on].strftime("%-m/%-d") %>），先看訂單再聯絡</div>
+                  <% end %>
+                  <% if fus.empty? %>
+                    <div class="crown-sub">還沒有紀錄</div>
+                  <% end %>
+                  <% fus.first(3).each do |f| %>
+                    <div class="crown-log">
+                      <%= f.created_at.in_time_zone("Asia/Taipei").strftime("%-m/%-d") %>
+                      <span class="sit"><%= f.situation_label %></span>
+                      <span class="crown-sub"><%= f.user&.username %></span>
+                      <% if f.reply.present? %><div>客人：<%= f.reply %></div><% end %>
+                      <% if f.next_step.present? %><div>下一步：<%= f.next_step %></div><% end %>
+                      <% if f.next_follow_up_on %><div class="crown-sub">下次跟進 <%= f.next_follow_up_on.strftime("%-m/%-d") %></div><% end %>
+                    </div>
+                  <% end %>
+                  <% if fus.size > 3 %><div class="crown-sub">還有 <%= fus.size - 3 %> 筆較早的紀錄</div><% end %>
+
+                  <details class="crown-form mt-2" <%= "open" if @view == "today" %>>
+                    <summary>＋ 記錄這次跟進</summary>
+                    <%= form_with url: crown_member_follow_ups_path(m.shopline_customer_id, view: @view, level: @level.presence, page: (@page if @page > 1)), scope: :crown_follow_up, local: true, data: { turbolinks: false } do |f| %>
+                      <label>客人目前的狀況</label>
+                      <%= f.select :situation, CrownFollowUp::SITUATIONS.map { |k, v| [v, k] }, { include_blank: "請選擇" },
+                            class: "form-control crown-situation", required: true, data: { suggest: pr[:suggest]&.iso8601 } %>
+                      <label>客人怎麼回</label>
+                      <%= f.text_area :reply, rows: 2, class: "form-control", placeholder: "例：全能還很多，薑黃快沒了" %>
+                      <label>下一步要做什麼</label>
+                      <%= f.text_area :next_step, rows: 2, class: "form-control", placeholder: "例：1/5 再問薑黃要補幾瓶" %>
+                      <label>下次跟進日期 <span class="crown-hint-sm crown-sub"></span></label>
+                      <%= f.date_field :next_follow_up_on, class: "form-control crown-next", min: @today.iso8601 %>
+                      <%= f.submit "儲存", class: "btn btn-primary mt-2" %>
+                    <% end %>
+                  </details>
+                </div>
+              </div>
+            </td>
+          </tr>
         <% end %>
         <% if @members.empty? %>
           <tr><td colspan="5" class="text-center text-muted">沒有符合的客人</td></tr>
@@ -197,3 +313,18 @@
 
   <%= render "shared/simple_pager", page: @page, total_pages: @total_pages, path_for: ->(n) { q.call(page: n) } %>
 </div>
+
+<script>
+  // 選「暫時沒回覆」自動帶入建議日期（客人自己的補貨週期）；「已下單」可以不填日期
+  document.querySelectorAll(".crown-situation").forEach(function (sel) {
+    sel.addEventListener("change", function () {
+      var form = sel.closest("form"), date = form.querySelector(".crown-next"), hint = form.querySelector(".crown-hint-sm");
+      date.required = sel.value !== "ordered";
+      hint.textContent = sel.value === "ordered" ? "（已下單可以不填）" : "";
+      if (sel.value === "no_reply" && sel.dataset.suggest) {
+        if (!date.value) date.value = sel.dataset.suggest;
+        hint.textContent = "（依她自己的補貨週期建議，可以改）";
+      }
+    });
+  });
+</script>
