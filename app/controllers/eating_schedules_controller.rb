@@ -45,7 +45,10 @@ class EatingSchedulesController < ApplicationController
       @schedule.rows = (unchanged_rows && was_auto) || edited == @schedule.auto_rows ? [] : edited
       @schedule.tips = (unchanged_tips && was_auto) || tips == @schedule.auto_tips.strip ? nil : tips.presence
     end
-    if @schedule.save
+    saved = @schedule.save
+    if saved && params[:then_print].present?
+      redirect_to print_customer_eating_schedule_path(@customer)
+    elsif saved
       redirect_to customer_eating_schedule_path(@customer), notice: params[:regenerate].present? ? "已依設定重新排好表格。" : "吃法表已儲存，可以按「列印」。"
     else
       redirect_to customer_eating_schedule_path(@customer), alert: "沒有儲存：#{@schedule.errors.full_messages.to_sentence}"

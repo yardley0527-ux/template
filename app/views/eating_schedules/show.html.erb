@@ -25,12 +25,12 @@
 
 <div class="alert alert-info py-2">
   <b>怎麼做：</b>① 先問客人一天吃幾餐、大概幾點吃 → ② 勾她現在在吃的產品（最近 <%= CustomerEatingSchedule::LOOKBACK_DAYS %> 天買過的已先勾好）、選日常或加強 → ③ 表格每一格都能直接改 → ④ 按「儲存」，右邊就是要印的表，再按「列印」放進包裹。
-  <% unless sch.persisted? %><div class="mt-1 text-danger">這位客人還沒有吃法表，右邊是系統先排的草稿，存檔後才能列印。</div><% end %>
+  <% unless sch.persisted? %><div class="mt-1 text-danger">這位客人還沒有吃法表，右邊是系統先排的草稿；確認後按右上角「🖨 儲存並列印」。</div><% end %>
 </div>
 
 <div class="row">
   <div class="col-lg-6 mb-3">
-    <%= form_with url: customer_eating_schedule_path(@customer), method: :patch, scope: :schedule, local: true, class: "es-form" do |f| %>
+    <%= form_with url: customer_eating_schedule_path(@customer), method: :patch, scope: :schedule, local: true, class: "es-form", id: "es-form" do |f| %>
       <div class="card"><div class="card-body">
         <h6 class="mt-0">① 客人一天吃幾餐 <span class="text-danger">（最重要）</span></h6>
         <% [3, 2].each do |n| %>
@@ -97,7 +97,13 @@
 
   <div class="col-lg-6 mb-3">
     <div class="card es-preview"><div class="card-body">
-      <div class="small text-muted mb-2">預覽（改完按儲存才會更新）</div>
+      <div class="d-flex flex-wrap align-items-center justify-content-between mb-2" style="gap:8px">
+        <span class="small text-muted">預覽（改完按儲存才會更新）</span>
+        <span class="d-flex" style="gap:6px">
+          <button type="submit" form="es-form" class="btn btn-sm btn-outline-primary">儲存</button>
+          <button type="submit" form="es-form" name="then_print" value="1" class="btn btn-sm btn-dark">🖨 儲存並列印</button>
+        </span>
+      </div>
       <%= render "eating_schedules/sheet", plan: @plan, schedule: sch, customer: @customer %>
     </div></div>
   </div>

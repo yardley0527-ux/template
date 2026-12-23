@@ -138,4 +138,13 @@ class EatingSchedulesTest < ActionDispatch::IntegrationTest
     assert_not s.customized?
     assert_equal "早餐飯後", s.table_rows.first["when"]
   end
+
+  test "草稿可以直接按「儲存並列印」" do
+    get customer_eating_schedule_path(@c)
+    assert_select "button[name=then_print][form=es-form]"
+    patch customer_eating_schedule_path(@c), params: { then_print: "1", schedule: { meals_per_day: "3", keys: %w[omnipotent] } }
+    assert_redirected_to print_customer_eating_schedule_path(@c)
+    follow_redirect!
+    assert_includes response.body, "回去修改"
+  end
 end
