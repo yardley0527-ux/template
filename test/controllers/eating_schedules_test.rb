@@ -147,4 +147,21 @@ class EatingSchedulesTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_includes response.body, "回去修改"
   end
+
+  test "吃法表後面附產品 DM（正反兩張），可以取消某個產品的 DM；預覽看得到縮圖" do
+    patch customer_eating_schedule_path(@c), params: { then_print: "1", schedule: {
+      meals_per_day: "3", keys: %w[omnipotent glutathione], dms_submitted: "1", dms: %w[omnipotent] } }
+    follow_redirect!
+    body = response.body
+    assert_includes body, "/eating_dm/omnipotent-1.jpg"
+    assert_includes body, "/eating_dm/omnipotent-2.jpg"
+    assert_not_includes body, "/eating_dm/glutathione-1.jpg"
+    assert_includes body, "吃法表 1 頁＋DM 2 頁"
+
+    get customer_eating_schedule_path(@c)
+    assert_select ".es-dm-thumbs img", 2
+    assert_select "input[name='schedule[dms][]'][value=omnipotent][checked]"
+    assert_select "input[name='schedule[dms][]'][value=glutathione]:not([checked])"
+    assert_select "input[name='schedule[dms][]'][value=collagen]", 0 # 沒有 DM 的產品不顯示勾選
+  end
 end

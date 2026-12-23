@@ -21,7 +21,8 @@ class EatingSchedulesController < ApplicationController
       times: (p[:times]&.to_unsafe_h || {}).slice(*CustomerEatingSchedule::TIME_KEYS).transform_values { |v| v.to_s.strip.first(10) },
       exercise: p[:exercise] == "1",
       items: EatingSchedulePlan::RULES.keys.select { |k| picked.include?(k) }.map { |k|
-        { "key" => k, "level" => levels[k] == "strong" ? "strong" : "normal", "note" => item_notes[k].to_s.strip.first(200) }
+        { "key" => k, "level" => levels[k] == "strong" ? "strong" : "normal", "note" => item_notes[k].to_s.strip.first(200),
+          "dm" => p[:dms_submitted].blank? || Array(p[:dms]).include?(k) ? "1" : "0" }
       },
       note: p[:note].to_s.strip.first(1000),
       updated_by: current_user

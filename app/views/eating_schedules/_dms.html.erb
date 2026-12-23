@@ -1,0 +1,19 @@
+<%# 附上的產品 DM。mode: :thumbs（設定頁預覽，小圖可點開）／:pages（列印，一張一頁） %>
+<% dms = plan.dms %>
+<% if mode == :thumbs %>
+  <div class="es-dm-thumbs">
+    <div class="es-notes-title mt-3">附上的 DM（<%= dms.sum { |d| d[:images].size } %> 張）</div>
+    <% if dms.empty? %><div class="small text-muted">沒有要附的 DM</div><% end %>
+    <% dms.each do |d| %>
+      <div class="es-dm-row"><span class="es-dm-label"><%= d[:label] %></span>
+        <% d[:images].each do |src| %><a href="<%= src %>" target="_blank" rel="noopener" title="點開看大圖"><img src="<%= src %>" alt="<%= d[:label] %> DM" loading="lazy"></a><% end %>
+      </div>
+    <% end %>
+  </div>
+<% else %>
+  <% dms.each do |d| %>
+    <% d[:images].each do |src| %>
+      <div class="page dm-page"><img src="<%= src %>" alt="<%= d[:label] %> DM"></div>
+    <% end %>
+  <% end %>
+<% end %>

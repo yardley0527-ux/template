@@ -58,6 +58,20 @@ class EatingSchedulePlan
 
   MEAL_NAMES = { 3 => %w[早餐 午餐 晚餐], 2 => %w[第一餐 第二餐] }.freeze
 
+  # 產品 DM（正面、背面）：public/eating_dm/<key>-1.jpg、-2.jpg；沒有檔案的產品（例如膠原蛋白）就不附
+  def self.dm_images(key)
+    %w[1 2].filter_map { |n| "/eating_dm/#{key}-#{n}.jpg" if File.exist?(Rails.public_path.join("eating_dm", "#{key}-#{n}.jpg")) }
+  end
+
+  # 要附 DM 的產品：[{ key:, label:, images: [...] }]（items 的 "dm" 是 "0" 就不附）
+  def dms
+    items.filter_map do |it|
+      next if it["dm"] == "0"
+      imgs = self.class.dm_images(it["key"])
+      { key: it["key"], label: RULES[it["key"]][:label], images: imgs } if imgs.any?
+    end
+  end
+
   attr_reader :schedule
 
   def initialize(schedule)

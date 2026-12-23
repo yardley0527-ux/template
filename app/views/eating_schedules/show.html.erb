@@ -13,7 +13,7 @@
   @media (max-width: 991px) { .es-times { grid-template-columns: repeat(3, 1fr); } .es-prod { grid-template-columns: 1fr; } }
 </style>
 
-<% sch = @schedule; selected = sch.item_keys; levels = Array(sch.items).to_h { |i| [i["key"], i["level"]] }; inotes = Array(sch.items).to_h { |i| [i["key"], i["note"]] } %>
+<% sch = @schedule; selected = sch.item_keys; levels = Array(sch.items).to_h { |i| [i["key"], i["level"]] }; inotes = Array(sch.items).to_h { |i| [i["key"], i["note"]] }; dm_off = Array(sch.items).select { |i| i["dm"] == "0" }.map { |i| i["key"] } %>
 <div class="subheader">
   <h1 class="subheader-title">🖨 專屬吃法表
     <small><%= link_to "← #{@customer.full_name.presence || '客人'} 的資料", customer_path(@customer) %><%= crown_badge(@customer.crown_member) if respond_to?(:crown_badge) %></small>
@@ -25,7 +25,7 @@
 
 <div class="alert alert-info py-2">
   <b>怎麼做：</b>① 先問客人一天吃幾餐、大概幾點吃 → ② 勾她現在在吃的產品（最近 <%= CustomerEatingSchedule::LOOKBACK_DAYS %> 天買過的已先勾好）、選日常或加強 → ③ 表格每一格都能直接改 → ④ 按「儲存」，右邊就是要印的表，再按「列印」放進包裹。
-  <% unless sch.persisted? %><div class="mt-1 text-danger">這位客人還沒有吃法表，右邊是系統先排的草稿；確認後按右上角「🖨 儲存並列印」。</div><% end %>
+  <% unless sch.persisted? %><div class="mt-1 text-danger">這位客人還沒有吃法表，右邊是系統先排的草稿；確認後按右上角「👁 儲存並預覽列印」。</div><% end %>
 </div>
 
 <div class="row">
@@ -44,7 +44,8 @@
           <% end %>
         </div>
 
-        <h6>② 現在在吃的產品</h6>
+        <h6>② 現在在吃的產品 <small class="text-muted">（勾「附 DM」會把產品 DM 正反兩張一起印在吃法表後面）</small></h6>
+        <input type="hidden" name="schedule[dms_submitted]" value="1">
         <% EatingSchedulePlan::RULES.each do |key, r| %>
           <div class="es-prod">
             <label class="mb-0"><input type="checkbox" name="schedule[keys][]" value="<%= key %>" <%= "checked" if selected.include?(key) %>> <%= r[:label] %>
@@ -52,6 +53,9 @@
             <span class="text-nowrap small">
               <label class="mb-0 mr-2"><input type="radio" name="schedule[levels][<%= key %>]" value="normal" <%= "checked" unless levels[key] == "strong" %>> 日常</label>
               <label class="mb-0"><input type="radio" name="schedule[levels][<%= key %>]" value="strong" <%= "checked" if levels[key] == "strong" %>> 加強</label>
+              <% if EatingSchedulePlan.dm_images(key).any? %>
+                <label class="mb-0 ml-2"><input type="checkbox" name="schedule[dms][]" value="<%= key %>" <%= "checked" unless dm_off.include?(key) %>> 附 DM</label>
+              <% end %>
             </span>
             <input type="text" class="form-control form-control-sm" name="schedule[item_notes][<%= key %>]" value="<%= inotes[key] %>" placeholder="給這位客人的補充（選填）">
           </div>
@@ -101,10 +105,11 @@
         <span class="small text-muted">預覽（改完按儲存才會更新）</span>
         <span class="d-flex" style="gap:6px">
           <button type="submit" form="es-form" class="btn btn-sm btn-outline-primary">儲存</button>
-          <button type="submit" form="es-form" name="then_print" value="1" class="btn btn-sm btn-dark">🖨 儲存並列印</button>
+          <button type="submit" form="es-form" name="then_print" value="1" class="btn btn-sm btn-dark">👁 儲存並預覽列印</button>
         </span>
       </div>
       <%= render "eating_schedules/sheet", plan: @plan, schedule: sch, customer: @customer %>
+      <%= render "eating_schedules/dms", plan: @plan, mode: :thumbs %>
     </div></div>
   </div>
 </div>
