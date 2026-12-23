@@ -301,7 +301,7 @@
                       <%= f.text_area :next_step, rows: 2, class: "form-control", placeholder: "例：1/5 再問薑黃要補幾瓶" %>
                       <label>下次跟進日期 <span class="crown-hint-sm crown-sub"></span></label>
                       <%= f.date_field :next_follow_up_on, class: "form-control crown-next", min: @today.iso8601 %>
-                      <%= f.submit "儲存", class: "btn btn-primary mt-2" %>
+                      <%= f.button "儲存", type: "submit", class: "btn btn-primary mt-2" %>
                     <% end %>
                   </details>
                 </div>
