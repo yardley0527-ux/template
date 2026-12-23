@@ -88,6 +88,9 @@
   <li class="nav-item">
     <%= link_to "舊客（#{@old_count}）", daily_orders_path(start_date: @start_date, end_date: @end_date, tab: "old", series_filter: @series_filter, first_purchase_only: @first_purchase_only ? "1" : nil, ig_search: @ig_search), class: "nav-link #{@tab == 'old' ? 'active fw-bold' : 'text-muted'}" %>
   </li>
+  <li class="nav-item">
+    <%= link_to "剛回購的新客（#{@new_repeat.size}）", daily_orders_path(start_date: @start_date, end_date: @end_date, tab: "new_repeat"), class: "nav-link #{@tab == 'new_repeat' ? 'active fw-bold' : 'text-muted'}" %>
+  </li>
 </ul>
 
 <% if @tab == "new" %>
@@ -115,7 +118,11 @@
   </div>
 <% end %>
 
-<% visible_groups = @tab == "new" ? @groups.first(1) : @groups.drop(1) %>
+<% if @tab == "new_repeat" %>
+  <%= render "new_repeat", rows: @new_repeat %>
+<% end %>
+
+<% visible_groups = case @tab when "new" then @groups.first(1) when "old" then @groups.drop(1) else [] end %>
 
 <% visible_groups.each do |label, rows| %>
   <div class="card border-0 shadow-sm mb-4">

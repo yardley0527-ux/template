@@ -41,13 +41,15 @@ class DailyOrdersController < ApplicationController
     if !@ig_search && clamp_end_date!
       flash.now[:alert] = "查詢區間最多 #{MAX_RANGE_DAYS} 天，已自動縮短為 #{@start_date.strftime('%Y/%m/%d')}～#{@end_date.strftime('%Y/%m/%d')}"
     end
-    @tab = %w[new old].include?(params[:tab]) ? params[:tab] : "new"
+    @tab = %w[new old new_repeat].include?(params[:tab]) ? params[:tab] : "new"
     @series_options = CrmProduct.series_labels_for_filter
     @series_filter  = params[:series_filter].presence
     @first_purchase_only = params[:first_purchase_only] == "1"
     @groups = build_groups(@start_date, @end_date)
     @new_count = @groups.first.last.size
     @old_count = @groups.drop(1).sum { |_, rows| rows.size }
+    # 剛回購的新客（第二張單、第一張在 60 天內）：SOP 步驟四每天從這裡做客製吃法表
+    @new_repeat = @ig_search.present? ? [] : NewRepeatCustomers.call(@start_date, @end_date)
 
     # IG 搜尋時結果可能全部落在另一個 tab（例如搜到的人今天不是新客），
     # 自動切去有資料的 tab，不然會看起來像搜不到東西
