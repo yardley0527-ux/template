@@ -2,7 +2,7 @@
 <% content_for :page_title, "Muse 公告" %>
 <% base = request.base_url %>
 <% setup_text = <<~TXT
-【CRM 公告】請加進每天的排程：每天 07:55（送資料前）先讀 CRM 公告
+【CRM 公告】請加進每天的排程：每天 07:55（送資料前）和 13:55 各讀一次 CRM 公告
 GET #{base}/muse/notices
 Header：Authorization: Bearer <跟送資料同一把金鑰>
 
@@ -47,7 +47,7 @@ TXT
   <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
     <div>
       <h4 class="fw-bold mb-1">Muse 公告</h4>
-      <p class="text-muted mb-0">在這裡發公告給各產品 Muse，Muse 每天送資料前會來讀，並回報「已收到／已套用／卡住」。不用再一個一個轉貼。</p>
+      <p class="text-muted mb-0">在這裡發公告給各產品 Muse，Muse 每天 07:55（送資料前）和 13:55 會來讀，並回報「已收到／已套用／卡住」。不用再一個一個轉貼。</p>
     </div>
   </div>
 
