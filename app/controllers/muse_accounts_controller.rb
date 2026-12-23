@@ -2,7 +2,8 @@
 # 非 admin 要在使用者管理勾這頁權限才看得到。
 class MuseAccountsController < ApplicationController
   def index
-    @accounts = MuseAccount.all
+    # 已經填推薦碼的排到最下面，還沒填的在上面方便處理；同一組內照原本順序
+    @accounts = MuseAccount.all.to_a.sort_by.with_index { |a, i| [a.referral_code.present? ? 1 : 0, i] }
     @record_counts = MuseRecord.group(:muse_account_id).count
     today = Time.current.in_time_zone("Asia/Taipei")
     @queries_today = MuseMemberQuery.where(created_at: today.beginning_of_day..today.end_of_day)

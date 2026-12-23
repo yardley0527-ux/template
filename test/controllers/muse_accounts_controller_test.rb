@@ -36,6 +36,11 @@ class MuseAccountsControllerTest < ActionDispatch::IntegrationTest
     assert @other.reload.referral_redeemed
     patch muse_account_path(@other), params: { muse_account: { product_name: "代謝錠", referral_redeemed: "0" } }
     assert_not @other.reload.referral_redeemed
+    @other.update!(referral_code: nil)
+    @account.update!(referral_code: "FIRST1")
+    get muse_accounts_path
+    rows = response.body.scan(/id="muse-(\d+)"/).flatten.map(&:to_i)
+    assert_equal [@other.id, @account.id], rows
   end
 
   test "查會員紀錄頁列出查詢，可依帳號篩選" do
