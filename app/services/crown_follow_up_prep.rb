@@ -2,7 +2,7 @@
 
 # 皇冠會員跟進前的準備資料（維護人員不用自己翻訂單）：
 #   usual    平常固定買什麼、多久補一次（同一品項買過 2 次以上才算）
-#   runout   最近買的 3 個品項，依那次的瓶數推估什麼時候吃完（CrmRepurchaseCycleConfig 的回購週期）
+#   runout   最近買的品項（最多 5 個），依那次的瓶數推估什麼時候吃完（CrmRepurchaseCycleConfig 的回購週期）
 #   cycle    客人自己的補貨週期（相鄰兩張單隔幾天的中位數）
 #   suggest  「暫時沒回覆」建議的下次跟進日：上一單＋自己的補貨週期；已經過了就 7 天後
 #   messages 最近 3 則 IG 私訊（IG 欄位不像帳號時是 nil）
@@ -12,6 +12,7 @@ class CrownFollowUpPrep
   ADDON_DAYS = 3         # 隔不到 3 天的同品項視為加購，不算一次補貨
   RUNOUT_LOOKBACK = 400  # 超過這麼久沒買的品項不推估吃完日
   MAX_RUNOUT_DAYS = 365
+  RUNOUT_SHOW = 5
   NO_HISTORY_DAYS = 14
   OVERDUE_RETRY_DAYS = 7
 
@@ -114,7 +115,7 @@ class CrownFollowUpPrep
     end.sort_by { |u| -u[:times] }.first(3)
   end
 
-  # 最近買的 3 個品項，各自依那次的瓶數推估吃完日
+  # 最近買的品項（最多 RUNOUT_SHOW 個，同一天買的瓶數多的在前），各自依那次的瓶數推估吃完日
   def runout(by_product, labels, medians)
     by_product.filter_map do |key, per_day|
       last_on = per_day.keys.max
@@ -125,7 +126,7 @@ class CrownFollowUpPrep
       next unless days
 
       { label: labels[key] || key, bought_on: last_on, bottles: bottles, runout_on: last_on + days }
-    end.sort_by { |r| r[:bought_on] }.reverse.first(3)
+    end.sort_by { |r| [r[:bought_on], r[:bottles]] }.reverse.first(RUNOUT_SHOW)
   end
 
   # 設定表內的瓶數照原本內插；買得比設定表最大瓶數還多，就照最大那級的速度往上推（最多 MAX_RUNOUT_DAYS）
