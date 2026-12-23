@@ -53,6 +53,6 @@ class MuseAccountsController < ApplicationController
   private
 
   def account_params
-    params.require(:muse_account).permit(:product_name, :muse_name, :email, :can_query_members)
+    params.require(:muse_account).permit(:product_name, :muse_name, :email, :referral_code, :can_query_members)
   end
 end

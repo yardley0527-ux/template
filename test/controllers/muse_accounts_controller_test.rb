@@ -27,6 +27,13 @@ class MuseAccountsControllerTest < ActionDispatch::IntegrationTest
     assert_not @other.reload.can_query_members
   end
 
+  test "可以存推薦碼並顯示在頁面" do
+    patch muse_account_path(@other), params: { muse_account: { product_name: "代謝錠", referral_code: "ABC123" } }
+    assert_equal "ABC123", @other.reload.referral_code
+    get muse_accounts_path
+    assert_includes response.body, 'value="ABC123"'
+  end
+
   test "查會員紀錄頁列出查詢，可依帳號篩選" do
     MuseMemberQuery.create!(muse_account: @account, endpoint: "批次查詢", ig_accounts: %w[fish00713 gina282189],
                             queried_count: 2, found_count: 1, ip: "1.2.3.4", created_at: Time.current)
