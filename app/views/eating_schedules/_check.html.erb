@@ -1,0 +1,66 @@
+<%# 每日總量／次數核對：伺服器先算一次（依目前存的表格），JS 會跟著表格輸入即時重算；有問題送出前再提醒一次 %>
+<% checks = schedule.checks %>
+<div class="es-check" id="es-check" data-expected="<%= schedule.plan.expected.to_json %>">
+  <div class="small"><b>每日總量核對</b>（看表格跟規則一不一致；改了表格會即時更新）</div>
+  <table>
+    <thead><tr><th>產品</th><th>表上一天</th><th>規則</th><th></th></tr></thead>
+    <tbody>
+      <% checks.each do |c| %>
+        <tr data-key="<%= c[:key] %>">
+          <td><%= c[:label] %>（<%= c[:level] %>）</td>
+          <td class="on-table"><%= c[:times_on_table] %> 次<%= "・共 #{c[:total_on_table]} #{c[:unit]}" if c[:total_on_table] %></td>
+          <td><%= c[:times] %> 次<%= "・共 #{c[:total]} #{c[:unit]}" if c[:total] %></td>
+          <td class="msg <%= 'warn' if c[:warnings].any? %>"><%= c[:warnings].any? ? "⚠️ #{c[:warnings].join('；')}" : "✓" %></td>
+        </tr>
+      <% end %>
+      <% if checks.empty? %><tr><td colspan="4" class="text-muted">還沒有勾產品</td></tr><% end %>
+    </tbody>
+  </table>
+</div>
+<script>
+(function () {
+  var box = document.getElementById("es-check"); if (!box) return;
+  var form = document.getElementById("es-form");
+  var expected = JSON.parse(box.dataset.expected || "{}");
+  function meals() { var r = form.querySelector("input[name='schedule[meals_per_day]']:checked"); return r ? parseInt(r.value, 10) : 3; }
+  function compute() {
+    var counted = {};
+    form.querySelectorAll("input[name$='[what]']").forEach(function (inp) {
+      var tr = inp.closest("tr"); var del = tr && tr.querySelector("input[name$='[delete]']");
+      if (del && del.checked) return;
+      inp.value.split(/[、，,]\s*/).forEach(function (w) {
+        w = w.trim(); if (!w) return;
+        Object.keys(expected).forEach(function (k) {
+          if (w.indexOf(expected[k].label) !== 0) return;
+          var c = counted[k] = counted[k] || { times: 0, total: 0, exact: true };
+          var q = (w.match(/\d+(?:\s*[–-]\s*\d+)?/) || [])[0];
+          c.times += 1;
+          if (q && /^\d+$/.test(q)) c.total += parseInt(q, 10); else c.exact = false;
+        });
+      });
+    });
+    var all = [];
+    Object.keys(expected).forEach(function (k) {
+      var ex = expected[k], c = counted[k] || { times: 0, total: 0, exact: true }, msgs = [];
+      var total = c.exact ? c.total : null;
+      if (k === "metabolism" && c.times < 3) msgs.push(meals() === 2 ? "客人一天吃兩餐，目前排了 " + c.times + " 次。請依已確認的產品用法核對排程後，再提供給客人。" : ex.label + "一天至少 3 次，目前排了 " + c.times + " 次。");
+      if (c.times !== ex.times) msgs.push("表上一天 " + c.times + " 次，" + ex.level + "規則是 " + ex.times + " 次");
+      if (total !== null && ex.total !== null && total !== ex.total) msgs.push("表上一天共 " + total + " " + ex.unit + "，" + ex.level + "規則是 " + ex.total + " " + ex.unit);
+      var tr = box.querySelector("tr[data-key='" + k + "']");
+      if (tr) {
+        tr.querySelector(".on-table").textContent = c.times + " 次" + (total !== null ? "・共 " + total + " " + ex.unit : "");
+        var m = tr.querySelector(".msg"); m.textContent = msgs.length ? "⚠️ " + msgs.join("；") : "✓"; m.classList.toggle("warn", msgs.length > 0);
+      }
+      msgs.forEach(function (x) { all.push(ex.label + "：" + x); });
+    });
+    return all;
+  }
+  form.addEventListener("input", compute);
+  form.addEventListener("change", compute);
+  form.addEventListener("submit", function (e) {
+    if (e.submitter && e.submitter.name === "regenerate") return;
+    var warns = compute();
+    if (warns.length && !confirm("請先核對：\n\n" + warns.join("\n") + "\n\n確定要照目前的表格儲存嗎？")) e.preventDefault();
+  });
+})();
+</script>

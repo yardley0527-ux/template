@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_23_170000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_23_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -696,6 +696,21 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_170000) do
     t.datetime "updated_at", null: false
     t.boolean "hidden", default: false, null: false
     t.index ["ig_username"], name: "index_dianbopopo_kocs_on_ig_username", unique: true
+  end
+
+  create_table "eating_follow_ups", force: :cascade do |t|
+    t.bigint "shopline_customer_id", null: false
+    t.string "product_key", null: false
+    t.text "usage_note"
+    t.text "next_step"
+    t.date "next_on"
+    t.text "gift_note"
+    t.string "restock_status"
+    t.bigint "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["next_on"], name: "index_eating_follow_ups_on_next_on"
+    t.index ["shopline_customer_id", "product_key", "created_at"], name: "index_eating_follow_ups_on_customer_product"
   end
 
   create_table "faq_categories", force: :cascade do |t|

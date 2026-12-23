@@ -18,7 +18,8 @@ class ApplicationController < ActionController::Base
     "group_buy_detections#update"        => %w[group_buy_posts],
     "eating_schedules#show"              => %w[customers crown_members],
     "eating_schedules#update"            => %w[customers crown_members],
-    "eating_schedules#print"             => %w[customers crown_members]
+    "eating_schedules#print"             => %w[customers crown_members],
+    "eating_schedules#follow_up"         => %w[customers crown_members]
   }.freeze
 
   private

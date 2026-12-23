@@ -8,6 +8,25 @@ class EatingSchedulesController < ApplicationController
     @schedule = @customer.customer_eating_schedule || CustomerEatingSchedule.draft_for(@customer)
     @plan = @schedule.plan
     @recent_keys = CustomerEatingSchedule.recent_product_keys(@customer, today)
+    @follow_ups = EatingFollowUp.where(shopline_customer_id: @customer.id).includes(:user).recent_first.group_by(&:product_key)
+    @follow_up_keys = (@schedule.item_keys + @recent_keys + @follow_ups.keys).uniq & EatingSchedulePlan::RULES.keys
+  end
+
+  # 回訪紀錄（按品項，只有同事看得到）
+  def follow_up
+    p = params.fetch(:follow_up, {})
+    f = EatingFollowUp.new(shopline_customer_id: @customer.id, user: current_user,
+                           product_key: p[:product_key].to_s,
+                           usage_note: p[:usage_note].to_s.strip.first(1000).presence,
+                           next_step: p[:next_step].to_s.strip.first(1000).presence,
+                           gift_note: p[:gift_note].to_s.strip.first(1000).presence,
+                           restock_status: p[:restock_status].presence,
+                           next_on: (Date.parse(p[:next_on]) rescue nil))
+    if f.save
+      redirect_to customer_eating_schedule_path(@customer, anchor: "fu-#{f.product_key}"), notice: "已記錄 #{f.label} 的回訪。"
+    else
+      redirect_to customer_eating_schedule_path(@customer, anchor: "fu-#{f.product_key}"), alert: "沒有記錄：#{f.errors.full_messages.to_sentence}"
+    end
   end
 
   def update
@@ -22,7 +41,8 @@ class EatingSchedulesController < ApplicationController
       exercise: p[:exercise] == "1",
       items: EatingSchedulePlan::RULES.keys.select { |k| picked.include?(k) }.map { |k|
         { "key" => k, "level" => levels[k] == "strong" ? "strong" : "normal", "note" => item_notes[k].to_s.strip.first(200),
-          "dm" => p[:dms_submitted].blank? || Array(p[:dms]).include?(k) ? "1" : "0" }
+          "dm" => p[:dms_submitted].blank? || Array(p[:dms]).include?(k) ? "1" : "0",
+          "meal" => (p[:meals]&.to_unsafe_h || {})[k].to_s.presence }.compact
       },
       note: p[:note].to_s.strip.first(1000),
       updated_by: current_user

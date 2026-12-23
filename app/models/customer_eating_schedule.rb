@@ -22,9 +22,11 @@ class CustomerEatingSchedule < ApplicationRecord
   # 表格每一列 { "when", "time", "what" }：客服改過就用客服的
   def table_rows = Array(rows).presence || auto_rows
 
-  def auto_rows
-    plan.slots.map { |s| { "when" => s.label, "time" => s.time.to_s, "what" => s.entries.map { |e| "#{e.label} #{e.qty} #{e.unit}" }.join("、") } }
-  end
+  def auto_rows = plan.rows
+
+  # 每款產品的每日次數／總量核對（表格可能被同事改過）
+  def checks = plan.check(table_rows)
+  def warnings = checks.flat_map { |c| c[:warnings].map { |w| "#{c[:label]}：#{w}" } }
 
   def tip_lines = (tips.presence || auto_tips).lines.map(&:strip).reject(&:blank?)
 
@@ -34,10 +36,10 @@ class CustomerEatingSchedule < ApplicationRecord
 
   def customized? = Array(rows).any? || tips.present?
 
-  # 第一次打開：依最近買過的產品預先勾好（還沒存檔）
+  # 第一次打開：不預先勾產品。「最近有買」只是提示，「目前有在吃」要同事跟客人確認後再勾
+  #（一次買很多的客人，有些正在吃、有些打算等手上的吃完再開）
   def self.draft_for(customer, today: Time.current.in_time_zone("Asia/Taipei").to_date)
-    new(shopline_customer: customer, meals_per_day: 3,
-        items: recent_product_keys(customer, today).map { |k| { "key" => k, "level" => "normal" } })
+    new(shopline_customer: customer, meals_per_day: 3, items: [])
   end
 
   # 最近買過、而且 EatingSchedulePlan 有規則的產品 key，最近買的在前

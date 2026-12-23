@@ -76,7 +76,10 @@ class CrownMembersController < ApplicationController
   # 今天要跟進：最新一筆紀錄的下次跟進日已到；或從沒跟進過、本月沒達標就會掉級的人
   def follow_up_queue(urgent)
     due_ids = CrownFollowUp.latest_per_customer.where("next_follow_up_on <= ?", @today).select(:shopline_customer_id)
+    # 吃法表回訪紀錄（按品項）排的下次回訪日到了，也要出現在今天要跟進
+    eating_due = EatingFollowUp.latest_per_product.where("next_on <= ?", @today).select(:shopline_customer_id)
     CrownMember.current.where(shopline_customer_id: due_ids)
+               .or(CrownMember.current.where(shopline_customer_id: eating_due))
                .or(CrownMember.current.where(id: urgent.select(:id))
                               .where.not(shopline_customer_id: CrownFollowUp.select(:shopline_customer_id)))
   end

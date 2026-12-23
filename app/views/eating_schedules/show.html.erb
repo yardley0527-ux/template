@@ -6,6 +6,15 @@
   .es-prod .badge { font-weight:500; }
   .es-prod input[type=text] { font-size:13px; }
   .es-edit td { padding:3px 4px; vertical-align:middle; }
+  .es-sub-opt { grid-column: 1 / -1; color:#8a6d1f; }
+  .es-check { border:1px solid #e6e1d3; border-radius:4px; padding:8px 10px; margin-top:8px; background:#fcfbf7; }
+  .es-check table { width:100%; font-size:13px; margin:0; }
+  .es-check td, .es-check th { padding:2px 6px; }
+  .es-check .warn { color:#b45309; font-weight:600; }
+  .es-fu { border-top:1px dashed #ddd; padding:10px 0; }
+  .es-fu-grid { display:grid; grid-template-columns: 1fr 1fr; gap:6px 10px; }
+  .es-fu-hist { font-size:13px; color:#555; margin-bottom:6px; }
+  @media (max-width: 991px) { .es-fu-grid { grid-template-columns: 1fr; } }
   .es-times { display:grid; grid-template-columns: repeat(5, 1fr); gap:6px; }
   .es-times label { font-size:12px; color:#777; margin-bottom:2px; }
   .es-preview { position:sticky; top:12px; }
@@ -44,7 +53,8 @@
           <% end %>
         </div>
 
-        <h6>② 現在在吃的產品 <small class="text-muted">（勾「附 DM」會把產品 DM 正反兩張＋吃法卡一起印在吃法表後面）</small></h6>
+        <h6>② 目前有在吃的產品 <small class="text-danger">（跟客人確認後再勾）</small></h6>
+        <div class="small text-muted mb-1">「最近有買」只是提示：一次買很多的客人，可能有幾款正在吃、有幾款打算等手上的吃完再開，要問過才勾。勾「附 DM」會把產品 DM 正反兩張＋吃法卡印在吃法表後面。</div>
         <input type="hidden" name="schedule[dms_submitted]" value="1">
         <% EatingSchedulePlan::RULES.each do |key, r| %>
           <div class="es-prod">
@@ -58,6 +68,16 @@
               <% end %>
             </span>
             <input type="text" class="form-control form-control-sm" name="schedule[item_notes][<%= key %>]" value="<%= inotes[key] %>" placeholder="給這位客人的補充（選填）">
+            <% if key == "cleanse_powder" %>
+              <div class="es-sub-opt small">她哪一餐最油膩、澱粉最多？清纖粉排在那一餐前：
+                <% cm = EatingSchedulePlan.meal_of(Array(sch.items).find { |i| i["key"] == key }, sch.meals_per_day) %>
+                <select name="schedule[meals][cleanse_powder]" class="form-control form-control-sm d-inline-block" style="width:auto">
+                  <% (1..3).each do |i| %>
+                    <option value="<%= i %>" <%= "selected" if cm == i %>><%= { 1 => "第一餐（早餐）", 2 => "第二餐（午餐）", 3 => "第三餐（晚餐，三餐才有）" }[i] %></option>
+                  <% end %>
+                </select>
+              </div>
+            <% end %>
           </div>
         <% end %>
 
@@ -82,6 +102,7 @@
         <input type="hidden" name="was_auto" value="<%= sch.customized? ? 0 : 1 %>">
         <label class="small text-muted mb-1">小提醒（一行一點，可以改）</label>
         <textarea name="schedule[tips]" class="form-control form-control-sm" rows="5"><%= sch.tip_lines.join("\n") %></textarea>
+        <%= render "eating_schedules/check", schedule: sch %>
         <div class="small text-muted mt-1">改了①②（餐數、產品）想讓系統重新排表格，按下面「依設定重新排」；會蓋掉你在③改過的內容。</div>
 
         <h6>④ 給客人的話（選填，會印在表上）</h6>
@@ -113,3 +134,42 @@
     </div></div>
   </div>
 </div>
+
+<div class="card mb-4" id="follow-ups"><div class="card-body">
+  <h5 class="mb-1">🔒 回訪紀錄 <small class="text-muted">只有同事看得到，不會印給客人</small></h5>
+  <div class="small text-muted mb-2">按品項記：同一個人可能全能還很多、清纖粉快沒了。填了「下次回訪日」，到那天這位客人會出現在皇冠會員「今天要跟進」。</div>
+  <% if @follow_up_keys.empty? %><div class="text-muted">先在上面勾產品，或客人最近有買過，這裡就會出現對應的品項。</div><% end %>
+  <% @follow_up_keys.each do |key| %>
+    <% hist = Array(@follow_ups[key]); last = hist.first %>
+    <div class="es-fu" id="fu-<%= key %>">
+      <div class="d-flex flex-wrap align-items-center" style="gap:8px">
+        <b><%= EatingSchedulePlan::RULES[key][:label] %></b>
+        <% if selected.include?(key) %><span class="badge badge-success">目前有在吃</span><% end %>
+        <% if @recent_keys.include?(key) %><span class="badge badge-warning">最近有買</span><% end %>
+        <% if last&.next_on %><span class="badge <%= last.next_on <= Time.current.in_time_zone('Asia/Taipei').to_date ? 'badge-danger' : 'badge-light' %>">下次回訪 <%= last.next_on.strftime("%-m/%-d") %></span><% end %>
+        <% if last&.restock_label %><span class="badge badge-info">補貨：<%= last.restock_label %></span><% end %>
+      </div>
+      <% hist.first(3).each do |f| %>
+        <div class="es-fu-hist"><%= f.created_at.in_time_zone("Asia/Taipei").strftime("%-m/%-d") %> <%= f.user.try(:username) %>：
+          <%= safe_join([f.usage_note && "使用／存量：#{f.usage_note}", f.next_step && "下一步：#{f.next_step}", f.gift_note && "贈品／回饋：#{f.gift_note}", f.restock_label && "補貨：#{f.restock_label}"].compact, "｜") %></div>
+      <% end %>
+      <details <%= "open" if hist.empty? && selected.include?(key) %>><summary class="small text-primary" style="cursor:pointer">＋ 記一筆</summary>
+        <%= form_with url: customer_eating_follow_ups_path(@customer), scope: :follow_up, local: true do |f| %>
+          <%= f.hidden_field :product_key, value: key %>
+          <div class="es-fu-grid mt-1">
+            <div><label class="small text-muted mb-0">使用狀況與存量</label><%= f.text_area :usage_note, rows: 2, class: "form-control form-control-sm", placeholder: "例：有固定吃，還有 8 瓶" %></div>
+            <div><label class="small text-muted mb-0">下一步</label><%= f.text_area :next_step, rows: 2, class: "form-control form-control-sm", placeholder: "例：先問要不要補；依她的用量排下次關心" %></div>
+            <div><label class="small text-muted mb-0">贈品與回饋</label><%= f.text_area :gift_note, rows: 2, class: "form-control form-control-sm", placeholder: "例：已用「＋記錄贈品」登錄寄出，回訪時問有沒有開始用" %></div>
+            <div>
+              <label class="small text-muted mb-0">補貨結果</label>
+              <%= f.select :restock_status, EatingFollowUp::RESTOCK.invert, { include_blank: "—" }, class: "form-control form-control-sm" %>
+              <label class="small text-muted mb-0 mt-1">下次回訪日</label>
+              <%= f.date_field :next_on, class: "form-control form-control-sm" %>
+            </div>
+          </div>
+          <%= f.button "記錄", type: "submit", class: "btn btn-sm btn-primary mt-2" %>
+        <% end %>
+      </details>
+    </div>
+  <% end %>
+</div></div>

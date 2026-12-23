@@ -25,11 +25,12 @@ class EatingSchedulesTest < ActionDispatch::IntegrationTest
 
   def slot_text(plan) = plan.slots.to_h { |s| [s.label, s.entries.map { |e| "#{e.label}#{e.qty}" }] }
 
-  test "第一次打開：先勾好最近買過的產品，草稿不能列印" do
+  test "第一次打開：最近有買只標提示、不預勾（目前有在吃要同事確認），草稿不能列印" do
     get customer_eating_schedule_path(@c)
     assert_response :success
-    assert_select "input[name='schedule[keys][]'][value=omnipotent][checked]"
-    assert_select "input[name='schedule[keys][]'][value=metabolism]:not([checked])" # 400 天前買的不預勾
+    assert_select "input[name='schedule[keys][]'][value=omnipotent]:not([checked])"
+    assert_includes response.body, "最近有買"
+    assert_includes response.body, "跟客人確認後再勾"
     assert_includes response.body, "系統先排的草稿"
 
     get print_customer_eating_schedule_path(@c)
@@ -164,5 +165,49 @@ class EatingSchedulesTest < ActionDispatch::IntegrationTest
     assert_select "input[name='schedule[dms][]'][value=omnipotent][checked]"
     assert_select "input[name='schedule[dms][]'][value=glutathione]:not([checked])"
     assert_equal ["/eating_dm/collagen-3.jpg"], EatingSchedulePlan.dm_images("collagen") # 膠原只有吃法卡
+  end
+
+  test "代謝錠要隔 5 分鐘：表格拆成下一列；清纖粉可以選排在哪一餐，小提醒跟著改" do
+    sch = CustomerEatingSchedule.new(meals_per_day: 3, items: [{ "key" => "omnipotent", "level" => "normal" }, { "key" => "metabolism", "level" => "normal" },
+                                                              { "key" => "cleanse_powder", "level" => "normal", "meal" => "2" }])
+    rows = sch.table_rows
+    i = rows.index { |r| r["when"] == "早餐飯後" }
+    assert_equal "全能 4 顆", rows[i]["what"]
+    assert_equal({ "when" => "與上一項間隔 5 分鐘", "time" => "", "what" => "代謝錠 5 顆" }, rows[i + 1])
+    assert_equal "清纖粉 1 包", rows.find { |r| r["when"] == "午餐前 30 分鐘" }["what"]
+    assert_nil rows.find { |r| r["when"] == "晚餐前 30 分鐘" }
+    assert(sch.tip_lines.any? { |l| l.include?("排在午餐前") })
+    assert_empty sch.warnings
+  end
+
+  test "每日總量核對：兩餐只排 2 次代謝錠、手改數量都會提醒" do
+    sch = CustomerEatingSchedule.new(meals_per_day: 2, items: [{ "key" => "metabolism", "level" => "normal" }],
+                                     rows: [{ "when" => "第一餐飯後", "time" => "", "what" => "代謝錠 5 顆" },
+                                            { "when" => "第二餐飯後", "time" => "", "what" => "代謝錠 7 顆" }])
+    w = sch.warnings.join
+    assert_includes w, "客人一天吃兩餐，目前排了 2 次"
+    assert_includes w, "表上一天共 12 顆，日常規則是 15 顆"
+
+    get customer_eating_schedule_path(@c)
+    assert_select "#es-check"
+  end
+
+  test "回訪紀錄按品項記，只有同事看得到；排的回訪日到了會進皇冠今天要跟進" do
+    post customer_eating_follow_ups_path(@c), params: { follow_up: { product_key: "omnipotent", usage_note: "有固定吃，還有 8 瓶",
+                                                                     next_step: "依用量排下次關心", restock_status: "waiting", next_on: Date.current.to_s } }
+    assert_redirected_to customer_eating_schedule_path(@c, anchor: "fu-omnipotent")
+    f = EatingFollowUp.last
+    assert_equal ["omnipotent", "waiting", @user.id], [f.product_key, f.restock_status, f.user_id]
+
+    post customer_eating_follow_ups_path(@c), params: { follow_up: { product_key: "omnipotent" } }
+    assert_equal 1, EatingFollowUp.count # 全空不記
+
+    get customer_eating_schedule_path(@c)
+    assert_includes response.body, "有固定吃，還有 8 瓶"
+    assert_includes response.body, "補貨：待回覆"
+
+    CustomerEatingSchedule.create!(shopline_customer: @c, meals_per_day: 3, items: [{ "key" => "omnipotent", "level" => "normal" }])
+    get print_customer_eating_schedule_path(@c)
+    assert_not_includes response.body, "有固定吃，還有 8 瓶" # 客人版不會出現
   end
 end
