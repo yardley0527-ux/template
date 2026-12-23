@@ -30,7 +30,7 @@ class EatingSchedulesTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "input[name='schedule[keys][]'][value=omnipotent][checked]"
     assert_select "input[name='schedule[keys][]'][value=metabolism]:not([checked])" # 400 天前買的不預勾
-    assert_includes response.body, "存檔後才能列印"
+    assert_includes response.body, "系統先排的草稿"
 
     get print_customer_eating_schedule_path(@c)
     assert_redirected_to customer_eating_schedule_path(@c)
