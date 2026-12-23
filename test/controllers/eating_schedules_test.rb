@@ -75,7 +75,7 @@ class EatingSchedulesTest < ActionDispatch::IntegrationTest
     assert_includes body, "一天 2 餐"
     assert_includes body, "第一餐飯後"
     assert_includes body, "11:30"
-    assert_includes body, "全能</b> 6 顆"
+    assert_includes body, "全能 6 顆"
     assert_includes body, "她容易忘，放包包"
     assert_includes body, "有問題私訊 Chloe"
     assert_not_includes body, "page-sidebar" # 列印頁不套後台版面
@@ -97,5 +97,45 @@ class EatingSchedulesTest < ActionDispatch::IntegrationTest
     role.page_permissions.create!(controller_name: "customers")
     get customer_eating_schedule_path(@c)
     assert_response :success
+  end
+
+  test "表格可以直接改、加列、刪列；按依設定重新排會回到系統排的；沒動表格只改餐數會跟著重排" do
+    patch customer_eating_schedule_path(@c), params: { schedule: { meals_per_day: "3", keys: %w[omnipotent] } }
+    s = @c.reload.customer_eating_schedule
+    assert_not s.customized?
+    auto = s.table_rows
+
+    # 沒動表格、只改成兩餐 → 還是自動，跟著變成「第一餐」
+    patch customer_eating_schedule_path(@c), params: { was_auto: "1", shown_rows: auto.to_json, shown_tips: s.tip_lines.join("\n"),
+      schedule: { meals_per_day: "2", keys: %w[omnipotent], rows: auto.each_with_index.to_h { |r, i| [i.to_s, r] }, tips: s.tip_lines.join("\n") } }
+    s.reload
+    assert_not s.customized?
+    assert_equal "第一餐飯後", s.table_rows.first["when"]
+
+    # 客服改內容、加一列、刪一列、改小提醒
+    patch customer_eating_schedule_path(@c), params: { was_auto: "1", shown_rows: s.table_rows.to_json, shown_tips: s.tip_lines.join("\n"),
+      schedule: { meals_per_day: "2", keys: %w[omnipotent], tips: "全能：早餐後吃，配溫水\n有問題找 Chloe",
+        rows: { "0" => { when: "第一餐飯後", time: "10:00", what: "全能 2 顆、維他命 1 顆", delete: "0" },
+                "1" => { when: "下午點心後", time: "15:00", what: "全能 2 顆" },
+                "2" => { when: "不要這列", what: "x", delete: "1" } } } }
+    s.reload
+    assert s.customized?
+    assert_equal [{ "when" => "第一餐飯後", "time" => "10:00", "what" => "全能 2 顆、維他命 1 顆" },
+                  { "when" => "下午點心後", "time" => "15:00", "what" => "全能 2 顆" }], s.table_rows
+    get print_customer_eating_schedule_path(@c)
+    assert_includes response.body, "下午點心後"
+    assert_includes response.body, "維他命 1 顆"
+    assert_includes response.body, "有問題找 Chloe"
+    assert_not_includes response.body, "不要這列"
+
+    # 客服改過之後再存（沒動表格）→ 保留客服的
+    patch customer_eating_schedule_path(@c), params: { was_auto: "0", shown_rows: s.table_rows.to_json, shown_tips: s.tip_lines.join("\n"),
+      schedule: { meals_per_day: "3", keys: %w[omnipotent], rows: s.table_rows.each_with_index.to_h { |r, i| [i.to_s, r] }, tips: s.tip_lines.join("\n") } }
+    assert_equal "下午點心後", s.reload.table_rows.last["when"]
+
+    patch customer_eating_schedule_path(@c), params: { regenerate: "1", schedule: { meals_per_day: "3", keys: %w[omnipotent] } }
+    s.reload
+    assert_not s.customized?
+    assert_equal "早餐飯後", s.table_rows.first["when"]
   end
 end

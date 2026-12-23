@@ -26,8 +26,27 @@ class EatingSchedulesController < ApplicationController
       note: p[:note].to_s.strip.first(1000),
       updated_by: current_user
     )
+    if params[:regenerate].present?
+      @schedule.rows = []
+      @schedule.tips = nil
+    else
+      # 跟系統排的一樣就不存，之後改餐數、產品時表格會自動跟著重排
+      edited = Array(p[:rows]&.to_unsafe_h&.values || p[:rows]).filter_map { |r|
+        r = r.to_h.transform_keys(&:to_s)
+        next if r["delete"] == "1" || (r["when"].to_s.strip.empty? && r["what"].to_s.strip.empty?)
+        %w[when time what].to_h { |k| [k, r[k].to_s.strip.first(200)] }
+      }
+      tips = p[:tips].to_s.gsub("\r\n", "\n").strip.first(3000)
+      # 表格沒被動過（跟打開時看到的一樣）：原本是自動的就繼續自動（餐數、產品改了會跟著重排）
+      shown_rows = (JSON.parse(params[:shown_rows].to_s) rescue nil)
+      was_auto = params[:was_auto] == "1"
+      unchanged_rows = edited == shown_rows
+      unchanged_tips = tips == params[:shown_tips].to_s.gsub("\r\n", "\n").strip
+      @schedule.rows = (unchanged_rows && was_auto) || edited == @schedule.auto_rows ? [] : edited
+      @schedule.tips = (unchanged_tips && was_auto) || tips == @schedule.auto_tips.strip ? nil : tips.presence
+    end
     if @schedule.save
-      redirect_to customer_eating_schedule_path(@customer), notice: "吃法表已儲存，可以按「列印」。"
+      redirect_to customer_eating_schedule_path(@customer), notice: params[:regenerate].present? ? "已依設定重新排好表格。" : "吃法表已儲存，可以按「列印」。"
     else
       redirect_to customer_eating_schedule_path(@customer), alert: "沒有儲存：#{@schedule.errors.full_messages.to_sentence}"
     end

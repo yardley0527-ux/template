@@ -1,5 +1,5 @@
 <%# 吃法表本體：設定頁的預覽和列印頁共用 %>
-<% slots = plan.slots %>
+<% rows = schedule.table_rows %>
 <div class="es-sheet">
   <div class="es-head">
     <div>
@@ -8,16 +8,16 @@
     </div>
   </div>
 
-  <% if slots.empty? %>
+  <% if rows.empty? %>
     <div class="es-empty">還沒有勾選產品</div>
   <% else %>
     <table class="es-table">
       <thead><tr><th style="width:34%">什麼時候</th><th>吃什麼</th><th style="width:12%">✔</th></tr></thead>
       <tbody>
-        <% slots.each do |s| %>
+        <% rows.each do |r| %>
           <tr>
-            <td class="es-when"><%= s.label %><% if s.time %><div class="es-time"><%= s.time %></div><% end %></td>
-            <td><% s.entries.each do |e| %><span class="es-item"><b><%= e.label %></b> <%= e.qty %> <%= e.unit %></span><% end %></td>
+            <td class="es-when"><%= r["when"] %><% if r["time"].present? %><div class="es-time"><%= r["time"] %></div><% end %></td>
+            <td><% r["what"].to_s.split(/[、，,]\s*/).each do |w| %><span class="es-item"><%= w %></span><% end %></td>
             <td class="es-check"></td>
           </tr>
         <% end %>
@@ -27,8 +27,9 @@
     <div class="es-notes">
       <div class="es-notes-title">小提醒</div>
       <ul>
-        <% plan.notes.each do |n| %>
-          <li><b><%= n[:label] %></b>（<%= n[:level] %>）：<%= n[:note] %><% if n[:extra] %>　<span class="es-extra"><%= n[:extra] %></span><% end %></li>
+        <% schedule.tip_lines.each do |line| %>
+          <% head, body = line.split("：", 2) %>
+          <li><% if body %><b><%= head %></b>：<%= body %><% else %><%= line %><% end %></li>
         <% end %>
       </ul>
       <% if schedule.note.present? %>
