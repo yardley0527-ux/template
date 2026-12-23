@@ -1,0 +1,79 @@
+<%= render "eating_schedules/sheet_css" %>
+<style>
+  .es-form .card-body { padding:16px 18px; }
+  .es-form h6 { font-weight:700; margin:14px 0 6px; }
+  .es-prod { display:grid; grid-template-columns: 1.3fr auto 1.6fr; gap:6px 10px; align-items:center; padding:5px 0; border-bottom:1px dashed #eee; }
+  .es-prod .badge { font-weight:500; }
+  .es-prod input[type=text] { font-size:13px; }
+  .es-times { display:grid; grid-template-columns: repeat(5, 1fr); gap:6px; }
+  .es-times label { font-size:12px; color:#777; margin-bottom:2px; }
+  .es-preview { position:sticky; top:12px; }
+  .es-preview .card-body { padding:20px 22px; }
+  @media (max-width: 991px) { .es-times { grid-template-columns: repeat(3, 1fr); } .es-prod { grid-template-columns: 1fr; } }
+</style>
+
+<% sch = @schedule; selected = sch.item_keys; levels = Array(sch.items).to_h { |i| [i["key"], i["level"]] }; inotes = Array(sch.items).to_h { |i| [i["key"], i["note"]] } %>
+<div class="subheader">
+  <h1 class="subheader-title">🖨 專屬吃法表
+    <small><%= link_to "← #{@customer.full_name.presence || '客人'} 的資料", customer_path(@customer) %><%= crown_badge(@customer.crown_member) if respond_to?(:crown_badge) %></small>
+  </h1>
+</div>
+
+<% if flash[:notice] %><div class="alert alert-success"><%= flash[:notice] %></div><% end %>
+<% if flash[:alert] %><div class="alert alert-danger"><%= flash[:alert] %></div><% end %>
+
+<div class="alert alert-info py-2">
+  <b>怎麼做：</b>① 先問客人一天吃幾餐、大概幾點吃 → ② 勾她現在在吃的產品（最近 <%= CustomerEatingSchedule::LOOKBACK_DAYS %> 天買過的已先勾好）、選日常或加強 → ③ 按「儲存」，右邊就是排好的表 → ④ 按「列印」放進包裹。
+  <% unless sch.persisted? %><div class="mt-1 text-danger">這位客人還沒有吃法表，右邊是系統先排的草稿，存檔後才能列印。</div><% end %>
+</div>
+
+<div class="row">
+  <div class="col-lg-6 mb-3">
+    <%= form_with url: customer_eating_schedule_path(@customer), method: :patch, scope: :schedule, local: true, class: "es-form" do |f| %>
+      <div class="card"><div class="card-body">
+        <h6 class="mt-0">① 客人一天吃幾餐 <span class="text-danger">（最重要）</span></h6>
+        <% [3, 2].each do |n| %>
+          <label class="mr-3"><input type="radio" name="schedule[meals_per_day]" value="<%= n %>" <%= "checked" if sch.meals_per_day == n %>> <%= n == 3 ? "三餐（早、午、晚）" : "兩餐" %></label>
+        <% end %>
+        <label class="ml-2"><input type="checkbox" name="schedule[exercise]" value="1" <%= "checked" if sch.exercise %>> 有固定運動習慣</label>
+
+        <div class="es-times mt-2">
+          <% { "wake" => "起床", "m1" => "第一餐", "m2" => "第二餐", "m3" => "第三餐（三餐才填）", "bed" => "睡覺" }.each do |k, lbl| %>
+            <div><label><%= lbl %>大約幾點</label><input type="text" class="form-control form-control-sm" name="schedule[times][<%= k %>]" value="<%= (sch.times || {})[k] %>" placeholder="例 08:00"></div>
+          <% end %>
+        </div>
+
+        <h6>② 現在在吃的產品</h6>
+        <% EatingSchedulePlan::RULES.each do |key, r| %>
+          <div class="es-prod">
+            <label class="mb-0"><input type="checkbox" name="schedule[keys][]" value="<%= key %>" <%= "checked" if selected.include?(key) %>> <%= r[:label] %>
+              <% if @recent_keys.include?(key) %><span class="badge badge-warning">最近有買</span><% end %></label>
+            <span class="text-nowrap small">
+              <label class="mb-0 mr-2"><input type="radio" name="schedule[levels][<%= key %>]" value="normal" <%= "checked" unless levels[key] == "strong" %>> 日常</label>
+              <label class="mb-0"><input type="radio" name="schedule[levels][<%= key %>]" value="strong" <%= "checked" if levels[key] == "strong" %>> 加強</label>
+            </span>
+            <input type="text" class="form-control form-control-sm" name="schedule[item_notes][<%= key %>]" value="<%= inotes[key] %>" placeholder="給這位客人的補充（選填）">
+          </div>
+        <% end %>
+
+        <h6>③ 給客人的話（選填，會印在表上）</h6>
+        <textarea name="schedule[note]" class="form-control" rows="3" placeholder="例：家裡兩個孩子一起吃冰晶，記得每人每天 3 顆就好"><%= sch.note %></textarea>
+
+        <div class="mt-3 d-flex flex-wrap align-items-center" style="gap:8px">
+          <button type="submit" class="btn btn-primary">儲存</button>
+          <% if sch.persisted? %>
+            <%= link_to "🖨 列印", print_customer_eating_schedule_path(@customer), class: "btn btn-outline-dark", target: "_blank", rel: "noopener" %>
+            <span class="small text-muted">上次儲存：<%= sch.updated_at.in_time_zone("Asia/Taipei").strftime("%-m/%-d %H:%M") %><%= "・#{sch.updated_by.try(:username) || sch.updated_by.try(:email)}" if sch.updated_by %></span>
+          <% end %>
+        </div>
+      </div></div>
+    <% end %>
+  </div>
+
+  <div class="col-lg-6 mb-3">
+    <div class="card es-preview"><div class="card-body">
+      <div class="small text-muted mb-2">預覽（改完按儲存才會更新）</div>
+      <%= render "eating_schedules/sheet", plan: @plan, schedule: sch, customer: @customer %>
+    </div></div>
+  </div>
+</div>

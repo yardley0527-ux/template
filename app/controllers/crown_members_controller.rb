@@ -50,6 +50,8 @@ class CrownMembersController < ApplicationController
     @crown_gifts = PrGift.where(shopline_customer_id: ids, kind: PrGift::CROWN_KIND).recent_first.group_by(&:shopline_customer_id)
     @follow_ups = CrownFollowUp.where(shopline_customer_id: ids).includes(:user).recent_first.group_by(&:shopline_customer_id)
     @prep = CrownFollowUpPrep.call(@members.map(&:shopline_customer), today: @today)
+    @eating = CustomerEatingSchedule.where(shopline_customer_id: ids).pluck(:shopline_customer_id, :updated_at, :meals_per_day)
+                                    .to_h { |id, at, n| [id, { at: at, meals: n }] }
   end
 
   # 記一筆跟進（狀況、客人怎麼回、下一步、下次跟進日期），存完回到原本的分頁

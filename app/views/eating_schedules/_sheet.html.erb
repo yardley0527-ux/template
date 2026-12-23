@@ -1,0 +1,40 @@
+<%# 吃法表本體：設定頁的預覽和列印頁共用 %>
+<% slots = plan.slots %>
+<div class="es-sheet">
+  <div class="es-head">
+    <div>
+      <div class="es-title"><%= customer.full_name.presence || "親愛的" %> 的專屬補充時間表</div>
+      <div class="es-sub">一天 <%= schedule.meals_per_day %> 餐<%= "・有運動習慣" if schedule.exercise %>　｜　<%= (schedule.updated_at || Time.current).in_time_zone("Asia/Taipei").strftime("%Y/%-m/%-d") %> 製表</div>
+    </div>
+  </div>
+
+  <% if slots.empty? %>
+    <div class="es-empty">還沒有勾選產品</div>
+  <% else %>
+    <table class="es-table">
+      <thead><tr><th style="width:34%">什麼時候</th><th>吃什麼</th><th style="width:12%">✔</th></tr></thead>
+      <tbody>
+        <% slots.each do |s| %>
+          <tr>
+            <td class="es-when"><%= s.label %><% if s.time %><div class="es-time"><%= s.time %></div><% end %></td>
+            <td><% s.entries.each do |e| %><span class="es-item"><b><%= e.label %></b> <%= e.qty %> <%= e.unit %></span><% end %></td>
+            <td class="es-check"></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+
+    <div class="es-notes">
+      <div class="es-notes-title">小提醒</div>
+      <ul>
+        <% plan.notes.each do |n| %>
+          <li><b><%= n[:label] %></b>（<%= n[:level] %>）：<%= n[:note] %><% if n[:extra] %>　<span class="es-extra"><%= n[:extra] %></span><% end %></li>
+        <% end %>
+      </ul>
+      <% if schedule.note.present? %>
+        <div class="es-personal"><%= simple_format(schedule.note) %></div>
+      <% end %>
+      <div class="es-foot">吃的時間、身體狀況有變化，或正在懷孕、哺乳、吃藥，都可以直接私訊我們，幫你重新排。</div>
+    </div>
+  <% end %>
+</div>

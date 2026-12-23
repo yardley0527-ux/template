@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_23_150000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_23_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -388,6 +388,19 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_150000) do
     t.datetime "updated_at", null: false
     t.index ["next_follow_up_on"], name: "index_crown_follow_ups_on_next_follow_up_on"
     t.index ["shopline_customer_id", "created_at"], name: "index_crown_follow_ups_on_shopline_customer_id_and_created_at"
+  end
+
+  create_table "customer_eating_schedules", force: :cascade do |t|
+    t.bigint "shopline_customer_id", null: false
+    t.integer "meals_per_day", default: 3, null: false
+    t.jsonb "times", default: {}, null: false
+    t.boolean "exercise", default: false, null: false
+    t.jsonb "items", default: [], null: false
+    t.text "note"
+    t.bigint "updated_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["shopline_customer_id"], name: "index_customer_eating_schedules_on_shopline_customer_id", unique: true
   end
 
   create_table "customer_edit_logs", force: :cascade do |t|

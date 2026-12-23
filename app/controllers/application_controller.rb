@@ -15,7 +15,10 @@ class ApplicationController < ActionController::Base
     "weekly_briefing_todos#preview"      => %w[weekly_briefings],
     "weekly_briefing_todos#create_task"  => %w[weekly_briefings],
     "group_buy_detections#edit"          => %w[group_buy_posts],
-    "group_buy_detections#update"        => %w[group_buy_posts]
+    "group_buy_detections#update"        => %w[group_buy_posts],
+    "eating_schedules#show"              => %w[customers crown_members],
+    "eating_schedules#update"            => %w[customers crown_members],
+    "eating_schedules#print"             => %w[customers crown_members]
   }.freeze
 
   private

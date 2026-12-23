@@ -85,6 +85,9 @@ Rails.application.routes.draw do
   get '/livestream_scripts', to: 'livestream_scripts#index', as: :livestream_scripts
   get '/crown_members', to: 'crown_members#index', as: :crown_members
   post '/crown_members/:customer_id/follow_ups', to: 'crown_members#follow_up', as: :crown_member_follow_ups
+  get   '/customers/:customer_id/eating_schedule',       to: 'eating_schedules#show',   as: :customer_eating_schedule
+  patch '/customers/:customer_id/eating_schedule',       to: 'eating_schedules#update'
+  get   '/customers/:customer_id/eating_schedule/print', to: 'eating_schedules#print',  as: :print_customer_eating_schedule
   get '/chloe_playbook', to: 'chloe_playbook#index', as: :chloe_playbook
   get  '/malicious_returns',      to: 'malicious_returns#index', as: :malicious_returns
   post '/malicious_returns/sync', to: 'malicious_returns#sync',  as: :sync_malicious_returns

@@ -6,6 +6,7 @@ class ShoplineCustomer < ApplicationRecord
   has_many :albums, dependent: :destroy
   has_many :pr_gifts, dependent: :destroy
   has_one :crown_member, dependent: :delete
+  has_one :customer_eating_schedule, dependent: :delete
 
   has_one :customer_profile
 
