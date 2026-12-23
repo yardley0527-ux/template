@@ -89,6 +89,13 @@ class MuseMultiIgTest < ActiveSupport::TestCase
     assert_includes text, "私訊後已下單 1 人（成交率 100.0%）・$3,960"
     assert_not_includes text, "@amy"
 
+    # 連了粉專但官方只有自家帳號（Chloe 測試）的對話：Meta 沒給客人私訊，照舊用 Muse
+    IgConversation.create!(account_key: "shengting.bodyfit", conversation_id: "c3", customer_igsid: "333", customer_username: "chloechao0527",
+                           last_message_at: Time.zone.parse("2026-12-21 10:00"), awaiting_reply: true)
+    ENV["META_IG_ACCOUNTS"] = [{ key: "chloechao0527", page_id: "p", ig_user_id: "i", token: "t" },
+                               { key: "shengting.bodyfit", page_id: "p2", ig_user_id: "i2", token: "t2" }].to_json
+    assert_equal :muse, Muse::IgPerformance.new(@account, from: @day, to: @day, ig: "shengting.bodyfit").dm_source
+
     # 公司 IG 沒接官方私訊：照舊用 Muse 送的
     assert_equal :muse, Muse::IgPerformance.new(@account, from: @day, to: @day, ig: "shengting_official").dm_source
   end

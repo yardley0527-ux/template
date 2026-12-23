@@ -74,7 +74,13 @@ module Muse
       return @api_dm_key if defined?(@api_dm_key)
 
       key = @ig || @primary_ig
-      @api_dm_key = key && page_linked?(key) && IgConversation.where(account_key: key).exists? ? key : nil
+      @api_dm_key = key && page_linked?(key) && real_customer_dms?(key) ? key : nil
+    end
+
+    # 只有自家帳號（例如 Chloe 測試）的對話不算：Meta 沒給客人私訊時（App 權限不足）日報繼續用 Muse 送的
+    def real_customer_dms?(key)
+      own = IgInbox::Client.accounts.map(&:key)
+      IgConversation.where(account_key: key).where.not(customer_username: own).exists?
     end
 
     def page_linked?(key)
