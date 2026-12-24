@@ -123,11 +123,11 @@ class CrownMembersFollowUpTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "第二次沒回"
   end
 
-  test "系統先判斷狀況：有一款兩週內吃完就選快用完了，都還久就選還有很多" do
+  test "系統先判斷狀況：有一款兩週內吃完就選快吃完了，都還久就選還有很多" do
     buy(@urgent, (@today - 110).iso8601, "全能12")
     get crown_members_path(view: "today")
     assert_includes response.body, "系統判斷"
-    assert_includes response.body, "快用完了：全能 兩週內吃完或已吃完"
+    assert_includes response.body, "快吃完了：全能 兩週內吃完或已吃完"
     assert_select "select.crown-situation option[selected][value=running_low]"
 
     j = CrownFollowUp.judge([{ label: "全能", runout_on: @today + 40 }], @today)

@@ -4,7 +4,7 @@
 # 每位客人以最新一筆為準：下次跟進日期到了（或從沒跟進過、本月沒達標就會掉級）就出現在「今天要跟進」。
 class CrownFollowUp < ApplicationRecord
   SITUATIONS = {
-    "running_low" => "快用完了",
+    "running_low" => "快吃完了",
     "stocked"     => "還有很多（買了大組數）",
     "not_started" => "沒開始吃或有疑問",
     "asks_other"  => "主動問別的產品",
@@ -48,7 +48,7 @@ class CrownFollowUp < ApplicationRecord
   RUNNING_LOW_DAYS = 14 # 準備資料裡兩週內吃完或已吃完的品項標橘色
 
   # 聯絡前系統先判斷要選哪個狀況、私訊要提哪幾款（只看吃完日；聯絡後再依她的回覆改）
-  #   橘色（兩週內吃完或已吃完）有任何一款 → 快用完了，私訊只提橘色那幾款
+  #   橘色（兩週內吃完或已吃完）有任何一款 → 快吃完了，私訊只提橘色那幾款
   #   都還久 → 還有很多
   # 回傳 { situation:, products: [...], text: } 或 nil（沒有可推估的品項）
   def self.judge(runout, today)
@@ -59,7 +59,7 @@ class CrownFollowUp < ApplicationRecord
     if low.any?
       names = low.map { |r| r[:label] }.uniq
       { situation: "running_low", products: names,
-        text: "快用完了：#{names.join('、')} 兩週內吃完或已吃完，私訊只提這#{names.size > 1 ? "幾" : "一"}款" }
+        text: "快吃完了：#{names.join('、')} 兩週內吃完或已吃完，私訊只提這#{names.size > 1 ? "幾" : "一"}款" }
     else
       { situation: "stocked", products: [],
         text: "還有很多：每款都還要兩週以上才吃完，只關心吃的狀況，不推銷" }

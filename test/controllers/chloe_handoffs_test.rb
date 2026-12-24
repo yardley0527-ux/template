@@ -18,25 +18,21 @@ class ChloeHandoffsTest < ActionDispatch::IntegrationTest
                           total_amount: 17_000, product_name: "全能12", quantity: 1, order_date: Time.current)
   end
 
-  test "差 $5,000 以內的皇冠會員：按了已告知 Chloe 就顯示誰、哪天告知" do
+  test "皇冠會員不用交給 Chloe；已告知 Chloe 會記下誰告知的" do
     get crown_members_path(view: "today")
     assert_response :success
-    assert_includes response.body, "交給 Chloe"
-    assert_includes response.body, "已在 LINE 告知 Chloe"
+    assert_not_includes response.body, "交給 Chloe"
 
     assert_difference -> { ChloeHandoff.count }, 1 do
-      post customer_chloe_handoffs_path(@c), params: { reason: "near_crown", back: "/crown_members?view=today" }
+      post customer_chloe_handoffs_path(@c), params: { reason: "new_repeat_15k", back: "/crown_members?view=today" }
     end
     assert_redirected_to "/crown_members?view=today"
     assert_equal @user, ChloeHandoff.last.user
 
-    get crown_members_path(view: "today")
-    assert_includes response.body, "已告知 Chloe 接手"
-    assert_not_includes response.body, "已在 LINE 告知 Chloe"
   end
 
   test "不接受外部網址當回去的頁面、不接受亂填的原因" do
-    post customer_chloe_handoffs_path(@c), params: { reason: "near_crown", back: "//evil.example.com" }
+    post customer_chloe_handoffs_path(@c), params: { reason: "new_repeat_15k", back: "//evil.example.com" }
     assert_no_match "evil", response.location.to_s
     assert_no_difference -> { ChloeHandoff.count } do
       post customer_chloe_handoffs_path(@c), params: { reason: "whatever" }

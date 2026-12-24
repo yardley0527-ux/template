@@ -1,14 +1,11 @@
 # frozen_string_literal: true
 
-# 交給 Chloe 接手的紀錄：同事在 LINE 群組告知 Chloe 後按「已告知 Chloe 接手」記一筆，
+# 交給 Chloe 接手的紀錄（剛回購新客本月滿 $15,000）：同事在 LINE 群組告知 Chloe 後按「已告知 Chloe 接手」記一筆，
 # 畫面上就會顯示誰、哪天告知的，避免漏交或重複交。
 class ChloeHandoff < ApplicationRecord
   REASONS = {
-    "near_crown" => "差一點就達標（皇冠）",
     "new_repeat_15k" => "剛回購新客本月滿 $15,000"
   }.freeze
-
-  NEAR_CROWN_GAP = 5_000 # 皇冠會員這個月沒達標就掉級、而且還差這麼多以內 → 交給 Chloe
 
   belongs_to :shopline_customer
   belongs_to :user, optional: true
