@@ -47,6 +47,7 @@ class CrownFollowUpPrep
         cycle: cycle,
         suggest: suggest(dates.last, cycle),
         messages: (ig = normalize_ig(c.instagram_account)) ? (msgs[ig] || []) : nil,
+        ig: ig,
         last_order_on: dates.last
       }]
     end

@@ -1,14 +1,18 @@
 <%# 一則 IG 訊息：有文字顯示文字；圖片、影片顯示縮圖（網址失效就只剩類型）；分享貼文顯示連結。locals: text, kind, url, link, truncate %>
 <% kind = local_assigns[:kind].presence %>
+<% cant = "CRM 顯示不出來，請到 IG 對話裡看" %>
 <% if kind %>
   <span class="ig-media">
     <% if url.present? && %w[image video sticker story_mention].include?(kind) %>
-      <%= link_to (link.presence || url), target: "_blank", rel: "noopener noreferrer" do %><img src="<%= url %>" alt="<%= IgMessage::MEDIA_LABELS[kind] %>" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'（縮圖已失效）'}))"><% end %>
+      <%= link_to (link.presence || url), target: "_blank", rel: "noopener noreferrer" do %><img src="<%= url %>" alt="<%= IgMessage::MEDIA_LABELS[kind] %>" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ig-cant',textContent:'（縮圖已失效，<%= cant %>）'}))"><% end %>
     <% end %>
     <span class="ig-media-kind"><%= kind == "video" ? "🎬" : kind == "share" ? "🔗" : "🖼" %> <%= IgMessage::MEDIA_LABELS[kind] || "圖片、貼圖或分享貼文" %></span>
+    <% if (url.blank? && link.blank?) || %w[unknown unsupported audio].include?(kind) %><span class="ig-cant">（<%= cant %>）</span><% end %>
     <% if link.present? && !%w[image sticker].include?(kind) %><%= link_to "點開看", link, target: "_blank", rel: "noopener noreferrer" %><% end %>
     <% if text.present? && text != IgMessage.label_for(kind) %><span><%= local_assigns[:truncate] ? text.to_s.squish.truncate(truncate) : text %></span><% end %>
   </span>
+<% elsif text == IgMessage::OLD_PLACEHOLDER %>
+  <span class="ig-media-kind">🖼 圖片、貼圖或分享貼文</span> <span class="ig-cant">（<%= cant %>）</span>
 <% else %>
   <%= local_assigns[:truncate] ? text.to_s.squish.truncate(truncate) : text %>
 <% end %>

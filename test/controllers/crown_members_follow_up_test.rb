@@ -154,4 +154,19 @@ class CrownMembersFollowUpTest < ActionDispatch::IntegrationTest
     assert_select "#crown-#{@urgent.id}", 0
     assert_includes response.body, "今天已處理 1 位"
   end
+
+  test "最近 IG 私訊有一鍵打開 IG 對話；顯示不出來的訊息有說明" do
+    @urgent.update!(instagram_account: "may.lin")
+    conv = IgConversation.create!(account_key: "chloechao0527", conversation_id: "cv1", customer_igsid: "U9", customer_username: "may.lin")
+    IgMessage.create!(ig_conversation: conv, message_id: "mm1", from_customer: false, text: IgMessage::OLD_PLACEHOLDER, sent_at: 1.day.ago)
+    get crown_members_path(view: "today")
+    assert_includes response.body, 'href="https://ig.me/m/may.lin"'
+    assert_includes response.body, "CRM 顯示不出來，請到 IG 對話裡看"
+  end
+
+  test "跟進表單顯示客製吃法表做了沒" do
+    get crown_members_path(view: "today")
+    assert_includes response.body, "⚠️ 還沒做：私訊問完三件事後"
+    assert_includes response.body, "另外也要做：<strong>客製吃法表還沒做</strong>"
+  end
 end
