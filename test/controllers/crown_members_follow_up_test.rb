@@ -100,4 +100,26 @@ class CrownMembersFollowUpTest < ActionDispatch::IntegrationTest
     prep = CrownFollowUpPrep.call([@urgent], today: @today + 90)[@urgent.id]
     assert_equal @today + 97, prep[:suggest], "已經過了補貨日就 7 天後"
   end
+
+  test "暫時沒回覆：第一次帶 2 個上班日後，第二次才照補貨週期" do
+    fri = Date.new(2026, 12, 25)
+    assert_equal Date.new(2026, 12, 29), CrownFollowUp.workdays_after(fri, 2), "週五沒回 → 下週二"
+    assert_equal Date.new(2026, 12, 30), CrownFollowUp.workdays_after(Date.new(2026, 12, 28), 2)
+
+    cycle = @today + 50
+    date, hint = CrownFollowUp.no_reply_suggestion(nil, cycle, @today)
+    assert_equal CrownFollowUp.workdays_after(@today, 2), date
+    assert_match "第一次沒回", hint
+
+    first = CrownFollowUp.create!(shopline_customer: @urgent, situation: "running_low", next_follow_up_on: @today)
+    assert_equal CrownFollowUp.workdays_after(@today, 2), CrownFollowUp.no_reply_suggestion(first, cycle, @today).first
+
+    again = CrownFollowUp.create!(shopline_customer: @urgent, situation: "no_reply", next_follow_up_on: @today)
+    date, hint = CrownFollowUp.no_reply_suggestion(again, cycle, @today)
+    assert_equal cycle, date
+    assert_match "第二次沒回", hint
+
+    get crown_members_path(view: "today")
+    assert_includes response.body, "第二次沒回"
+  end
 end

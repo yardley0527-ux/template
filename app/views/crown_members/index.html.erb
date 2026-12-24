@@ -116,7 +116,7 @@
       <strong>📋 每天訂單匯入後，一位一位處理：</strong><br>
       1. 先看每位客人下面的<strong>準備資料</strong>（上次買什麼、平常固定買什麼、大概什麼時候吃完、最近私訊）<br>
       2. 聯絡後選<strong>客人目前的狀況</strong><br>
-      3. 記下<strong>客人怎麼回、下一步、下次跟進日期</strong>（「暫時沒回覆」會自動帶入建議日期）<br>
+      3. 記下<strong>客人怎麼回、下一步、下次跟進日期</strong>（「暫時沒回覆」會自動帶入日期：第一次 2 個上班日後，第二次照她的補貨週期，不用天天追）<br>
       <strong>下班前，這一頁要清空。</strong>
     </div>
     <% if @total.zero? %>
@@ -297,10 +297,11 @@
 
                   <details class="crown-form mt-2" <%= "open" if @view == "today" %>>
                     <summary>＋ 記錄這次跟進</summary>
+                    <% nr_date, nr_hint = CrownFollowUp.no_reply_suggestion(latest, pr[:suggest], @today) %>
                     <%= form_with url: crown_member_follow_ups_path(m.shopline_customer_id, view: @view, level: @level.presence, page: (@page if @page > 1)), scope: :crown_follow_up, local: true, data: { turbolinks: false } do |f| %>
                       <label>客人目前的狀況</label>
                       <%= f.select :situation, CrownFollowUp::SITUATIONS.map { |k, v| [v, k] }, { include_blank: "請選擇" },
-                            class: "form-control crown-situation", required: true, data: { suggest: pr[:suggest]&.iso8601 } %>
+                            class: "form-control crown-situation", required: true, data: { suggest: nr_date&.iso8601, suggest_hint: nr_hint } %>
                       <label>客人怎麼回</label>
                       <%= f.text_area :reply, rows: 2, class: "form-control", placeholder: "例：全能還很多，薑黃快沒了" %>
                       <label>下一步要做什麼</label>
@@ -326,15 +327,15 @@
 </div>
 
 <script>
-  // 選「暫時沒回覆」自動帶入建議日期（客人自己的補貨週期）；「已下單」可以不填日期
+  // 選「暫時沒回覆」自動帶入日期：第一次 2 個上班日後，第二次照她自己的補貨週期；「已下單」可以不填日期
   document.querySelectorAll(".crown-situation").forEach(function (sel) {
     sel.addEventListener("change", function () {
       var form = sel.closest("form"), date = form.querySelector(".crown-next"), hint = form.querySelector(".crown-hint-sm");
       date.required = sel.value !== "ordered";
       hint.textContent = sel.value === "ordered" ? "（已下單可以不填）" : "";
       if (sel.value === "no_reply" && sel.dataset.suggest) {
-        if (!date.value) date.value = sel.dataset.suggest;
-        hint.textContent = "（依她自己的補貨週期建議，可以改）";
+        date.value = sel.dataset.suggest;
+        hint.textContent = sel.dataset.suggestHint;
       }
     });
   });

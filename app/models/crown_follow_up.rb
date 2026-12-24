@@ -12,6 +12,9 @@ class CrownFollowUp < ApplicationRecord
     "ordered"     => "已下單"
   }.freeze
 
+  # 「暫時沒回覆」最多追兩次：第一次 2 個上班日後再看，第二次（上一筆也是沒回覆）才照她自己的補貨週期，不天天追
+  FIRST_NO_REPLY_WORKDAYS = 2
+
   belongs_to :shopline_customer
   belongs_to :user, optional: true
 
@@ -24,6 +27,22 @@ class CrownFollowUp < ApplicationRecord
   def self.latest_per_customer
     from(select("DISTINCT ON (shopline_customer_id) crown_follow_ups.*")
            .order(:shopline_customer_id, created_at: :desc, id: :desc), :crown_follow_ups)
+  end
+
+  # date 之後第 n 個上班日（跳過週六日）
+  def self.workdays_after(date, n)
+    d = date
+    n.times { d += 1; d += 1 while d.saturday? || d.sunday? }
+    d
+  end
+
+  # 這次選「暫時沒回覆」要帶入的日期與說明；latest 是她目前最新的一筆紀錄
+  def self.no_reply_suggestion(latest, cycle_date, today)
+    if latest&.situation == "no_reply"
+      [cycle_date, "（第二次沒回：補傳一則關心，之後照她的補貨週期再問，不用再追，可以改）"]
+    else
+      [workdays_after(today, FIRST_NO_REPLY_WORKDAYS), "（第一次沒回：2 個上班日後再看一次，可以改）"]
+    end
   end
 
   def ordered? = situation == "ordered"
