@@ -25,6 +25,7 @@
   .crown-status.ok { color:#3f6b3f; }
   .crown-status.wait { color:#555; }
   .crown-status.warn { color:#b45309; font-weight:600; }
+  .crown-judge { background:#fff7e0; border-left:3px solid #d97706; padding:6px 10px; margin:2px 0 6px; font-size:0.85rem; }
   .crown-status.off { color:#777; }
   .crown-months { display:grid; grid-template-columns:repeat(4, auto); gap:6px; justify-content:start; }
   .crown-month { font-size:15px; padding:3px 6px; border-radius:4px; background:#f4f4f4; color:#999; white-space:nowrap; text-align:center; }
@@ -190,6 +191,10 @@
                   <span class="nw">⚠️ 還差 <%= money.(m.threshold - cur) %></span><br>
                   <span class="nw">沒買到的話，</span><span class="nw"><%= nm %> 月<%= falls_to_gold ? "降為黃金皇冠" : "取消皇冠" %></span>
                 </div>
+                <% if m.threshold - cur <= ChloeHandoff::NEAR_CROWN_GAP %>
+                  <div class="crown-status warn mt-1">差 <%= money.(ChloeHandoff::NEAR_CROWN_GAP) %> 以內：交給 Chloe</div>
+                  <%= render "chloe_handoffs/button", customer: m.shopline_customer, handoff: @handoffs[m.shopline_customer_id], reason: "near_crown" %>
+                <% end %>
                 <% if m.tier == "diamond" && !falls_to_gold %>
                   <div class="crown-sub"><span class="nw">買滿 <%= money.(CrownMember::GOLD_THRESHOLD) %></span><span class="nw">&nbsp;可以保留黃金</span></div>
                 <% end %>
@@ -250,7 +255,7 @@
                         <%= safe_join(pr[:runout].map { |r|
                               left = (r[:runout_on] - @today).to_i
                               txt = "#{r[:label]} #{r[:bottles]} 瓶（#{r[:bought_on].strftime('%-m/%-d')} 買）→ " + (left.negative? ? "約 #{-left} 天前就該吃完" : "約 #{r[:runout_on].strftime('%-m/%-d')} 吃完")
-                              content_tag(:span, txt, class: (left <= 14 ? "late" : nil))
+                              content_tag(:span, txt, class: (left <= CrownFollowUp::RUNNING_LOW_DAYS ? "late" : nil))
                             }, "；") %>
                       <% else %>—<% end %>
                     </li>
@@ -299,8 +304,12 @@
                     <summary>＋ 記錄這次跟進</summary>
                     <% nr_date, nr_hint = CrownFollowUp.no_reply_suggestion(latest, pr[:suggest], @today) %>
                     <%= form_with url: crown_member_follow_ups_path(m.shopline_customer_id, view: @view, level: @level.presence, page: (@page if @page > 1)), scope: :crown_follow_up, local: true, data: { turbolinks: false } do |f| %>
+                      <% judged = CrownFollowUp.judge(pr[:runout], @today) %>
                       <label>客人目前的狀況</label>
-                      <%= f.select :situation, CrownFollowUp::SITUATIONS.map { |k, v| [v, k] }, { include_blank: "請選擇" },
+                      <% if judged %>
+                        <div class="crown-judge">系統判斷：<strong><%= judged[:text] %></strong><br><span class="crown-sub">已先幫你選好。聯絡後依她的回覆改：沒回就改「暫時沒回覆」，已經全部補了就改「已下單」。</span></div>
+                      <% end %>
+                      <%= f.select :situation, CrownFollowUp::SITUATIONS.map { |k, v| [v, k] }, { include_blank: "請選擇", selected: judged&.dig(:situation) },
                             class: "form-control crown-situation", required: true, data: { suggest: nr_date&.iso8601, suggest_hint: nr_hint } %>
                       <label>客人怎麼回</label>
                       <%= f.text_area :reply, rows: 2, class: "form-control", placeholder: "例：全能還很多，薑黃快沒了" %>

@@ -1,6 +1,6 @@
 <%# 剛回購的新客：第二張已付款訂單落在查詢區間、第一張在 60 天內。SOP 步驟四：每人一張確認過的客製吃法表，並記下回訪日 %>
 <div class="alert alert-light border small mb-3">
-  第一張單後 <%= NewRepeatCustomers::WINDOW_DAYS %> 天內下了第二張單的新客人。每位都要建一張跟她確認過的<b>客製吃法表</b>，並記下回訪日；這個月已買到 $15,000 以上的，整理好資料交給 Chloe 私訊。
+  第一張單後 <%= NewRepeatCustomers::WINDOW_DAYS %> 天內下了第二張單的新客人。每位都要建一張跟她確認過的<b>客製吃法表</b>，並記下回訪日；這個月已買到 $15,000 以上的，整理好資料在 LINE 群組告知 Chloe 接手，再按「已在 LINE 告知 Chloe」記下來。
 </div>
 <div class="card border-0 shadow-sm mb-4">
   <div class="card-body p-0">
@@ -9,6 +9,7 @@
         <tr><th>客人</th><th>第一張單</th><th>這次（第二張）</th><th>隔幾天</th><th>本月已買</th><th>客製吃法表</th></tr>
       </thead>
       <tbody>
+        <% handoffs = ChloeHandoff.latest_by_customer(rows.map { |r| r.customer.id }, since: Time.current.in_time_zone("Asia/Taipei").beginning_of_month) %>
         <% rows.each do |r| %>
           <% c = r.customer; days = ((r.second_order.date - r.first_order.date) / 1.day).floor %>
           <tr>
@@ -19,7 +20,7 @@
             <td><%= r.first_order.date.in_time_zone("Asia/Taipei").strftime("%-m/%-d") %>・$<%= number_with_delimiter(r.first_order.amount) %><div class="text-muted small"><%= r.first_order.products %></div></td>
             <td><%= r.second_order.date.in_time_zone("Asia/Taipei").strftime("%-m/%-d") %>・$<%= number_with_delimiter(r.second_order.amount) %><div class="text-muted small"><%= r.second_order.products %></div></td>
             <td><%= days %> 天</td>
-            <td class="<%= 'text-danger fw-bold' if r.month_spend >= 15_000 %>">$<%= number_with_delimiter(r.month_spend) %><%= "<div class='small'>交給 Chloe</div>".html_safe if r.month_spend >= 15_000 %></td>
+            <td class="<%= 'text-danger fw-bold' if r.month_spend >= 15_000 %>">$<%= number_with_delimiter(r.month_spend) %><% if r.month_spend >= 15_000 %><div class="small">交給 Chloe</div><%= render "chloe_handoffs/button", customer: c, handoff: handoffs[c.id], reason: "new_repeat_15k" %><% end %></td>
             <td>
               <% if r.eating_schedule %>
                 <span class="badge badge-success">已做 <%= r.eating_schedule.updated_at.in_time_zone("Asia/Taipei").strftime("%-m/%-d") %></span>

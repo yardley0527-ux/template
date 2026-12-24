@@ -89,6 +89,7 @@ Rails.application.routes.draw do
   patch '/customers/:customer_id/eating_schedule',       to: 'eating_schedules#update'
   get   '/customers/:customer_id/eating_schedule/print', to: 'eating_schedules#print',  as: :print_customer_eating_schedule
   post  '/customers/:customer_id/eating_schedule/follow_ups', to: 'eating_schedules#follow_up', as: :customer_eating_follow_ups
+  post  '/customers/:customer_id/chloe_handoffs', to: 'chloe_handoffs#create', as: :customer_chloe_handoffs
   get '/chloe_playbook', to: 'chloe_playbook#index', as: :chloe_playbook
   get  '/malicious_returns',      to: 'malicious_returns#index', as: :malicious_returns
   post '/malicious_returns/sync', to: 'malicious_returns#sync',  as: :sync_malicious_returns

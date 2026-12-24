@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_23_180000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_24_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -198,6 +198,16 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_180000) do
     t.date "end_date"
     t.index ["event_date"], name: "index_calendar_events_on_event_date"
     t.index ["external_key"], name: "index_calendar_events_on_external_key", unique: true
+  end
+
+  create_table "chloe_handoffs", force: :cascade do |t|
+    t.bigint "shopline_customer_id", null: false
+    t.string "reason", null: false
+    t.text "note"
+    t.bigint "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["shopline_customer_id", "created_at"], name: "index_chloe_handoffs_on_shopline_customer_id_and_created_at"
   end
 
   create_table "crm_customer_product_cycles", force: :cascade do |t|

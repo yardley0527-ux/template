@@ -1,0 +1,10 @@
+<%# 交給 Chloe：已告知就顯示誰、哪天；還沒就顯示按鈕。locals: customer, handoff, reason %>
+<% if handoff %>
+  <div class="small text-success fw-bold">✅ 已告知 Chloe 接手（<%= handoff.created_at.in_time_zone("Asia/Taipei").strftime("%-m/%-d") %><%= "・#{handoff.user.username}" if handoff.user&.username.present? %>）</div>
+<% else %>
+  <%= form_with url: customer_chloe_handoffs_path(customer), local: true, class: "d-inline", data: { turbolinks: false } do %>
+    <%= hidden_field_tag :reason, reason %>
+    <%= hidden_field_tag :back, request.fullpath %>
+    <button type="submit" class="btn btn-sm btn-outline-danger mt-1" onclick="return confirm('已經在 LINE 群組告知 Chloe 接手這位客人了嗎？')">☐ 已在 LINE 告知 Chloe</button>
+  <% end %>
+<% end %>

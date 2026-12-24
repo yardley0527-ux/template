@@ -45,6 +45,27 @@ class CrownFollowUp < ApplicationRecord
     end
   end
 
+  RUNNING_LOW_DAYS = 14 # 準備資料裡兩週內吃完或已吃完的品項標橘色
+
+  # 聯絡前系統先判斷要選哪個狀況、私訊要提哪幾款（只看吃完日；聯絡後再依她的回覆改）
+  #   橘色（兩週內吃完或已吃完）有任何一款 → 快用完了，私訊只提橘色那幾款
+  #   都還久 → 還有很多
+  # 回傳 { situation:, products: [...], text: } 或 nil（沒有可推估的品項）
+  def self.judge(runout, today)
+    items = Array(runout)
+    return nil if items.empty?
+
+    low = items.select { |r| (r[:runout_on] - today).to_i <= RUNNING_LOW_DAYS }
+    if low.any?
+      names = low.map { |r| r[:label] }.uniq
+      { situation: "running_low", products: names,
+        text: "快用完了：#{names.join('、')} 兩週內吃完或已吃完，私訊只提這#{names.size > 1 ? "幾" : "一"}款" }
+    else
+      { situation: "stocked", products: [],
+        text: "還有很多：每款都還要兩週以上才吃完，只關心吃的狀況，不推銷" }
+    end
+  end
+
   def ordered? = situation == "ordered"
   def situation_label = SITUATIONS[situation]
 end
