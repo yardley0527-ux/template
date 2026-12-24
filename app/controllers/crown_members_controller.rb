@@ -22,6 +22,7 @@ class CrownMembersController < ApplicationController
     urgent = CrownMember.current.where("cardinality(missed_months) >= ?", CrownMember::GRACE_MONTHS)
     today_queue = follow_up_queue(urgent)
     tiers = CrownMember.group(:tier).count
+    @done_today = done_today_count(today_queue)
     @counts = { "today" => today_queue.count, "diamond" => tiers["diamond"].to_i, "gold" => tiers["gold"].to_i,
                 "urgent" => urgent.count, "lapsed" => tiers[nil].to_i }
 
@@ -50,6 +51,10 @@ class CrownMembersController < ApplicationController
     @crown_gifts = PrGift.where(shopline_customer_id: ids, kind: PrGift::CROWN_KIND).recent_first.group_by(&:shopline_customer_id)
     @follow_ups = CrownFollowUp.where(shopline_customer_id: ids).includes(:user).recent_first.group_by(&:shopline_customer_id)
     @prep = CrownFollowUpPrep.call(@members.map(&:shopline_customer), today: @today)
+    # 每位客人還有哪幾款吃法表回訪日到了（要到吃法表頁記回訪紀錄才會離開今天的清單）
+    @eating_due = EatingFollowUp.latest_per_product.where("next_on <= ?", @today).where(shopline_customer_id: ids)
+                                .pluck(:shopline_customer_id, :product_key)
+                                .group_by(&:first).transform_values { |rs| rs.map(&:last).uniq }
     @eating = CustomerEatingSchedule.where(shopline_customer_id: ids).pluck(:shopline_customer_id, :updated_at, :meals_per_day)
                                     .to_h { |id, at, n| [id, { at: at, meals: n }] }
   end
@@ -74,6 +79,14 @@ class CrownMembersController < ApplicationController
   end
 
   # 今天要跟進：最新一筆紀錄的下次跟進日已到；或從沒跟進過、本月沒達標就會掉級的人
+  # 今天已處理：今天有人記過跟進或回訪紀錄、而且已經不在今天清單上的皇冠會員
+  def done_today_count(today_queue)
+    since = @today.in_time_zone(TZ).beginning_of_day
+    touched = CrownMember.current.where(shopline_customer_id: CrownFollowUp.where("created_at >= ?", since).select(:shopline_customer_id))
+                         .or(CrownMember.current.where(shopline_customer_id: EatingFollowUp.where("created_at >= ?", since).select(:shopline_customer_id)))
+    touched.where.not(id: today_queue.select(:id)).count
+  end
+
   def follow_up_queue(urgent)
     due_ids = CrownFollowUp.latest_per_customer.where("next_follow_up_on <= ?", @today).select(:shopline_customer_id)
     # 吃法表回訪紀錄（按品項）排的下次回訪日到了，也要出現在今天要跟進

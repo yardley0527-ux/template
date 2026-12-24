@@ -134,4 +134,24 @@ class CrownMembersFollowUpTest < ActionDispatch::IntegrationTest
     assert_equal "stocked", j[:situation]
     assert_nil CrownFollowUp.judge([], @today)
   end
+
+  test "卡片寫出還要記什麼；記完會算進今天已處理" do
+    EatingFollowUp.create!(shopline_customer_id: @urgent.id, product_key: "omnipotent", next_on: @today - 1)
+    get crown_members_path(view: "today")
+    assert_includes response.body, "還要記才會離開今天的清單"
+    assert_includes response.body, "跟進紀錄（右下"
+    assert_includes response.body, "全能 的回訪紀錄"
+    assert_includes response.body, "今天已處理 0 位"
+
+    post crown_member_follow_ups_path(@urgent, view: "today"),
+         params: { crown_follow_up: { situation: "stocked", next_follow_up_on: (@today + 10).iso8601 } }
+    get crown_members_path(view: "today")
+    assert_select "#crown-#{@urgent.id}", 1, "吃法表回訪還沒記，還在清單上"
+    assert_not_includes response.body, "跟進紀錄（右下"
+
+    EatingFollowUp.create!(shopline_customer_id: @urgent.id, product_key: "omnipotent", next_on: @today + 30)
+    get crown_members_path(view: "today")
+    assert_select "#crown-#{@urgent.id}", 0
+    assert_includes response.body, "今天已處理 1 位"
+  end
 end

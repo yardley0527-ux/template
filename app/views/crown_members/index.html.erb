@@ -52,6 +52,9 @@
   .crown-follow a.btn-primary, .crown-follow a.btn-primary:hover { color:#fff !important; font-size:13px; }
   .crown-msg { font-size:15px; color:#555; border-left:3px solid #e5dcc3; padding-left:8px; margin-bottom:4px; }
   .crown-msg.me { border-left-color:#c9d6e6; color:#777; }
+  .crown-todo { margin-top:6px; font-size:13px; background:#eef4fb; border-left:3px solid #2f5d8a; padding:4px 8px; color:#1f3d5c; }
+  .crown-todo ul { margin:2px 0 0; padding-left:1.1em; }
+  .crown-card-sub { font-size:14px; font-weight:600; opacity:.9; margin-top:2px; }
   .crown-due { display:inline-block; font-size:14px; padding:1px 8px; border-radius:10px; background:#fdecd2; color:#9a4a07; margin-top:4px; }
   .crown-hint { color:#b45309; font-weight:600; margin-bottom:6px; }
   .crown-log { font-size:15px; border-top:1px dashed #e5dcc3; padding-top:6px; margin-top:6px; }
@@ -111,7 +114,8 @@
     <% CrownMembersController::VIEWS.each do |key, label| %>
       <%= link_to q.call(view: key, level: nil, page: nil), class: "crown-card #{'active' if @view == key} #{'urgent' if key == 'urgent'} #{key == 'today' ? (@counts[key].to_i.zero? ? 'today done' : 'today') : ''}" do %>
         <div class="n"><%= @counts[key] %></div>
-        <div><%= label %></div>
+        <div><%= key == "today" ? "#{label}・還剩" : label %></div>
+        <% if key == "today" %><div class="crown-card-sub">今天已處理 <%= @done_today %> 位</div><% end %>
       <% end %>
     <% end %>
   </div>
@@ -168,6 +172,16 @@
                 <div class="crown-due"><%= latest.next_follow_up_on <= @today ? "⏰ 該跟進了（#{latest.next_follow_up_on.strftime('%-m/%-d')}）" : "下次跟進 #{latest.next_follow_up_on.strftime('%-m/%-d')}" %></div>
               <% elsif latest.nil? && m.last_chance? %>
                 <div class="crown-due">還沒跟進過</div>
+              <% end %>
+              <% need_crown = (latest&.next_follow_up_on && latest.next_follow_up_on <= @today) || (latest.nil? && m.last_chance?) %>
+              <% need_eat = Array(@eating_due[m.shopline_customer_id]) %>
+              <% if need_crown || need_eat.any? %>
+                <div class="crown-todo"><strong>還要記才會離開今天的清單：</strong>
+                  <ul>
+                    <% if need_crown %><li>跟進紀錄（右下「＋ 記錄這次跟進」→ 儲存）</li><% end %>
+                    <% need_eat.each do |k| %><li><%= EatingSchedulePlan::RULES.dig(k, :label) || k %> 的回訪紀錄（按「🖨 編輯／列印吃法表」→ 最下面「🔒 回訪紀錄」→ ＋ 記一筆）</li><% end %>
+                  </ul>
+                </div>
               <% end %>
               <% bought = Array(c&.customer_profile&.shengting_product_tags) %>
               <% if bought.any? %>
