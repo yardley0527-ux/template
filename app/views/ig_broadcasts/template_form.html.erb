@@ -27,25 +27,17 @@
   <% slots = Array(@template.parts) + Array.new(IgBroadcastsController::TEMPLATE_SLOTS) { { "type" => "text", "text" => "" } } %>
   <div id="slots">
   <% slots.each_with_index do |p, i| %>
-    <div class="form-group slot">
-      <div class="d-flex align-items-center mb-1" style="gap:8px;">
-        <label class="mb-0 slot-label">第 <%= i + 1 %> 則</label>
-        <button type="button" class="btn btn-sm btn-outline-secondary move-up" title="往上移">↑ 往上</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary move-down" title="往下移">↓ 往下</button>
-        <button type="button" class="btn btn-sm btn-outline-primary copy-slot" title="複製這則，貼到 IG 私訊">複製</button>
-      </div>
-      <% if p["type"] == "image" %>
-        <div class="mb-1"><img src="<%= p["url"] %>" alt="圖片" style="max-width:160px;border-radius:8px;"></div>
-        <%= text_field_tag "texts[]", "[圖片] #{p['url']}", class: "form-control" %>
-        <small class="muted">清空這格就會拿掉這張圖</small>
-      <% else %>
-        <%= text_area_tag "texts[]", p["text"], class: "form-control", rows: (p["text"].present? ? 8 : 3) %>
-      <% end %>
-    </div>
+    <%= render "template_slot", part: p, index: i %>
   <% end %>
   </div>
+  <div class="d-flex flex-wrap mb-3" style="gap:8px;">
+    <button type="button" class="btn btn-outline-primary" id="add-text">＋ 加一則文字</button>
+    <button type="button" class="btn btn-outline-primary" id="add-image">＋ 加一張圖片</button>
+    <span class="muted align-self-center">加在最後面，再用「↑ 往上」移到想要的位置；每一格也可以按「換成圖片」直接上傳</span>
+  </div>
+  <template id="slot-template"><%= render "template_slot", part: { "type" => "text", "text" => "" }, index: 0 %></template>
   <div class="form-group">
-    <label>加圖片（會接在最後面發）</label>
+    <label>一次加很多張圖片（儲存時會接在最後面）</label>
     <%= file_field_tag "images[]", multiple: true, accept: "image/*", class: "form-control-file" %>
   </div>
   <div class="d-flex" style="gap:10px;">
@@ -105,7 +97,56 @@
       navigator.clipboard.write([new ClipboardItem({ "image/png": blobPromise })])
         .then(function () { done(btn, true); }, function () { copyText(btn, url); });
     }
+    var form = box.closest("form");
+    var token = (form.querySelector("input[name=authenticity_token]") || {}).value;
+    var uploadUrl = "<%= upload_template_image_ig_broadcasts_path %>";
+    var tpl = document.getElementById("slot-template");
+
+    function newSlot() {
+      var node = tpl.content.firstElementChild.cloneNode(true);
+      box.appendChild(node); renumber();
+      return node;
+    }
+    function setImage(slot, url) {
+      var body = slot.querySelector(".slot-body");
+      body.innerHTML = "";
+      var prev = document.createElement("div"); prev.className = "mb-1";
+      var img = document.createElement("img"); img.src = url; img.alt = "圖片"; img.style.maxWidth = "160px"; img.style.borderRadius = "8px";
+      prev.appendChild(img);
+      var input = document.createElement("input"); input.type = "text"; input.name = "texts[]"; input.className = "form-control"; input.value = "[圖片] " + url;
+      var hint = document.createElement("small"); hint.className = "muted"; hint.textContent = "清空這格就會拿掉這張圖";
+      body.appendChild(prev); body.appendChild(input); body.appendChild(hint);
+    }
+    function upload(slot, file) {
+      var status = slot.querySelector(".upload-status");
+      status.textContent = "上傳中…"; status.className = "upload-status muted";
+      var fd = new FormData(); fd.append("image", file); fd.append("authenticity_token", token);
+      fetch(uploadUrl, { method: "POST", body: fd, headers: { "X-CSRF-Token": token, "Accept": "application/json" }, credentials: "same-origin" })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok || !res.j.url) throw new Error(res.j.error || "上傳失敗");
+          setImage(slot, res.j.url);
+          status.textContent = "已上傳 ✓ 記得按儲存"; status.className = "upload-status text-success";
+        })
+        .catch(function (err) { status.textContent = err.message || "上傳失敗"; status.className = "upload-status text-danger"; });
+    }
+    box.addEventListener("change", function (e) {
+      if (!e.target.classList.contains("slot-file") || !e.target.files[0]) return;
+      upload(e.target.closest(".slot"), e.target.files[0]);
+      e.target.value = "";
+    });
+    document.getElementById("add-text").addEventListener("click", function () {
+      var s = newSlot(); s.querySelector("textarea").focus(); s.scrollIntoView({ block: "center" });
+    });
+    document.getElementById("add-image").addEventListener("click", function () {
+      var s = newSlot(); s.scrollIntoView({ block: "center" }); s.querySelector(".slot-file").click();
+    });
+
     box.addEventListener("click", function (e) {
+      var pick = e.target.closest(".pick-image");
+      if (pick) return pick.closest(".slot").querySelector(".slot-file").click();
+      var del = e.target.closest(".remove-slot");
+      if (del) { del.closest(".slot").remove(); return renumber(); }
       var copyBtn = e.target.closest(".copy-slot");
       if (copyBtn) {
         var field = copyBtn.closest(".slot").querySelector("textarea, input[type=text]");

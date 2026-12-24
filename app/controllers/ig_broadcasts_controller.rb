@@ -101,6 +101,17 @@ class IgBroadcastsController < ApplicationController
     save_template
   end
 
+  # 編輯模板時，在任何一格直接上傳圖片，回傳網址放進那一格
+  def upload_template_image
+    file = params[:image]
+    return render(json: { error: "沒有選圖片" }, status: :unprocessable_entity) if file.blank?
+    return render(json: { error: "只能上傳圖片" }, status: :unprocessable_entity) unless file.content_type.to_s.start_with?("image/")
+
+    render json: { url: upload_image(file.path) }
+  rescue CloudinaryException => e
+    render json: { error: "圖片上傳失敗：#{e.message}" }, status: :unprocessable_entity
+  end
+
   def edit_template
     render :template_form
   end

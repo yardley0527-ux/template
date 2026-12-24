@@ -103,6 +103,10 @@
   <div class="col-lg-4">
     <div class="panel"><div class="panel-hdr"><h2>③ 要發的內容（模板）</h2></div>
     <div class="panel-container show"><div class="panel-content">
+      <div class="d-flex flex-wrap mb-2" style="gap:8px;">
+        <%= link_to "＋ 新增模板", new_template_ig_broadcasts_path, class: "btn btn-primary" %>
+        <% if @template %><%= link_to "編輯這個模板（加文字／圖片）", edit_template_ig_broadcast_path(@template), class: "btn btn-outline-primary" %><% end %>
+      </div>
       <% if @templates.any? %>
         <%= form_with url: ig_broadcasts_path, method: :get, local: true do %>
           <%= hidden_field_tag :hours, @hours %>
@@ -118,7 +122,6 @@
           <div class="bubble"><% if m[:image] %><img src="<%= m[:image] %>" alt="圖片"><% else %><%= m[:text] %><% end %></div>
         <% end %>
       <% end %>
-      <%= link_to "＋ 新增模板", new_template_ig_broadcasts_path, class: "btn btn-outline-primary mt-2" %>
     </div></div></div>
 
     <div class="panel"><div class="panel-hdr"><h2>發送紀錄</h2></div>

@@ -1,0 +1,21 @@
+<div class="form-group slot">
+  <div class="d-flex flex-wrap align-items-center mb-1" style="gap:8px;">
+    <label class="mb-0 slot-label">第 <%= index + 1 %> 則</label>
+    <button type="button" class="btn btn-sm btn-outline-secondary move-up" title="往上移">↑ 往上</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary move-down" title="往下移">↓ 往下</button>
+    <button type="button" class="btn btn-sm btn-outline-primary copy-slot" title="複製這則，貼到 IG 私訊">複製</button>
+    <button type="button" class="btn btn-sm btn-outline-primary pick-image" title="上傳一張圖片放在這一格">換成圖片</button>
+    <button type="button" class="btn btn-sm btn-outline-danger remove-slot" title="拿掉這一格">刪除</button>
+    <input type="file" accept="image/*" class="slot-file d-none">
+    <small class="upload-status muted"></small>
+  </div>
+  <div class="slot-body">
+  <% if part["type"] == "image" %>
+    <div class="mb-1"><img src="<%= part["url"] %>" alt="圖片" style="max-width:160px;border-radius:8px;"></div>
+    <%= text_field_tag "texts[]", "[圖片] #{part['url']}", class: "form-control", id: nil %>
+    <small class="muted">清空這格就會拿掉這張圖</small>
+  <% else %>
+    <%= text_area_tag "texts[]", part["text"], class: "form-control", rows: (part["text"].present? ? 8 : 3), id: nil %>
+  <% end %>
+  </div>
+</div>

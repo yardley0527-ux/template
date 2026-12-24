@@ -201,6 +201,7 @@ Rails.application.routes.draw do
       post :refresh
       get :new_template
       post :create_template
+      post :upload_template_image
     end
     member do
       post :resume

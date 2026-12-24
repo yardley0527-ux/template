@@ -97,6 +97,32 @@ class IgBroadcastsControllerTest < ActionDispatch::IntegrationTest
     get edit_template_ig_broadcast_path(t)
     assert_response :success
     assert_includes response.body, "↑ 往上"
+    assert_includes response.body, "換成圖片"
+    assert_includes response.body, "＋ 加一張圖片"
+  end
+
+  test "編輯模板時可以在任一格直接上傳圖片" do
+    file = Rack::Test::UploadedFile.new(StringIO.new("fakepng"), "image/png", original_filename: "a.png")
+    orig = IgBroadcastsController.instance_method(:upload_image)
+    IgBroadcastsController.define_method(:upload_image) { |_path| "https://img/new.png" }
+    begin
+      post upload_template_image_ig_broadcasts_path, params: { image: file }
+    ensure
+      IgBroadcastsController.define_method(:upload_image, orig)
+      IgBroadcastsController.send(:private, :upload_image)
+    end
+    assert_response :success
+    assert_equal "https://img/new.png", JSON.parse(response.body)["url"]
+
+    post upload_template_image_ig_broadcasts_path, params: {}
+    assert_response :unprocessable_entity
+  end
+
+  test "模板區塊上方有新增模板按鈕" do
+    t = IgBroadcastTemplate.create!(account_key: "chloechao0527", name: "A", parts: [{ "type" => "text", "text" => "hi" }])
+    get ig_broadcasts_path(template_id: t.id)
+    assert_includes response.body, "＋ 新增模板"
+    assert_includes response.body, "編輯這個模板（加文字／圖片）"
   end
 
   test "非 admin 沒權限不能進" do
