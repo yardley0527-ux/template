@@ -91,6 +91,12 @@
   <li class="nav-item">
     <%= link_to "剛回購的新客（#{@new_repeat.size}）", daily_orders_path(start_date: @start_date, end_date: @end_date, tab: "new_repeat"), class: "nav-link #{@tab == 'new_repeat' ? 'active fw-bold' : 'text-muted'}" %>
   </li>
+  <li class="nav-item">
+    <%= link_to "破萬還沒做吃法表（#{@high_spender.size}）", daily_orders_path(start_date: @start_date, end_date: @end_date, tab: "high_spender"), class: "nav-link #{@tab == 'high_spender' ? 'active fw-bold' : 'text-muted'}" %>
+  </li>
+  <li class="nav-item">
+    <%= link_to "回訪日到了（非皇冠）（#{@revisit_due.size}）", daily_orders_path(start_date: @start_date, end_date: @end_date, tab: "revisit_due"), class: "nav-link #{@tab == 'revisit_due' ? 'active fw-bold' : 'text-muted'}" %>
+  </li>
 </ul>
 
 <% if @tab == "new" %>
@@ -120,6 +126,14 @@
 
 <% if @tab == "new_repeat" %>
   <%= render "new_repeat", rows: @new_repeat %>
+<% end %>
+
+<% if @tab == "high_spender" %>
+  <%= render "high_spender", rows: @high_spender %>
+<% end %>
+
+<% if @tab == "revisit_due" %>
+  <%= render "revisit_due", rows: @revisit_due, today: @today %>
 <% end %>
 
 <% visible_groups = case @tab when "new" then @groups.first(1) when "old" then @groups.drop(1) else [] end %>

@@ -1,0 +1,29 @@
+<%# 破萬還沒做吃法表：區間內單筆滿 $10,000、還沒有客製吃法表。SOP 步驟三：第一次就破萬的新客排最前面 %>
+<div class="alert alert-light border small mb-3">
+  這段日期有單筆滿 $<%= number_with_delimiter(HighSpenderNoSchedule::MIN_AMOUNT) %> 訂單、但<b>還沒有客製吃法表</b>的客人。第一次就破萬的新客排在最前面：第一次聯絡重點是教她怎麼吃，不提補貨。皇冠會員、黑卡、金卡已在步驟一、二處理，這裡不列。做好吃法表後，她就會離開這個清單。
+</div>
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body p-0">
+    <table class="table table-sm mb-0" style="font-size:0.85rem;">
+      <thead class="thead-light">
+        <tr><th>客人</th><th>破萬訂單</th><th>買了什麼</th><th>客製吃法表</th></tr>
+      </thead>
+      <tbody>
+        <% rows.each do |r| %>
+          <% c = r.customer %>
+          <tr>
+            <td>
+              <%= link_to c.full_name.presence || c.email, customer_path(c) %>
+              <% if r.first_time %><span class="badge badge-warning ml-1">第一次就破萬</span><% end %>
+              <div class="text-muted small"><%= c.membership_level.presence || "非會員" %><% if c.instagram_account.present? %>・<%= link_to "@#{c.instagram_account.delete_prefix('@')}", "https://www.instagram.com/#{c.instagram_account.delete_prefix('@')}/", target: "_blank", rel: "noopener" %><% end %></div>
+            </td>
+            <td><%= r.date.in_time_zone("Asia/Taipei").strftime("%-m/%-d") %>・$<%= number_with_delimiter(r.amount) %><div class="text-muted small"><%= r.order_number %></div></td>
+            <td class="small"><%= r.products %></td>
+            <td><%= link_to "🖨 做吃法表", customer_eating_schedule_path(c), class: "btn btn-sm btn-primary", style: "color:#fff;" %></td>
+          </tr>
+        <% end %>
+        <% if rows.empty? %><tr><td colspan="4" class="text-muted text-center py-3">這段日期的破萬客人都做好吃法表了</td></tr><% end %>
+      </tbody>
+    </table>
+  </div>
+</div>

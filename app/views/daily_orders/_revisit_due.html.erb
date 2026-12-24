@@ -1,0 +1,37 @@
+<%# 回訪日到了（非皇冠）：吃法表回訪紀錄排的下次回訪日已到。不受上面的日期區間影響，永遠看到今天為止 %>
+<div class="alert alert-light border small mb-3">
+  吃法表回訪紀錄排的<b>下次回訪日已經到了</b>的客人（黑卡、金卡、破萬、剛回購的新客）。皇冠會員會自動出現在「皇冠會員 → 今天要跟進」，這裡不列。這個清單不看上面的日期，固定列出到今天為止到期的人。在吃法表頁最下面記一筆新的回訪紀錄，排新的回訪日或選「這次不用補」，她就會離開清單。
+</div>
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body p-0">
+    <table class="table table-sm mb-0" style="font-size:0.85rem;">
+      <thead class="thead-light">
+        <tr><th>客人</th><th>到期品項</th><th>上次記的狀況與下一步</th><th></th></tr>
+      </thead>
+      <tbody>
+        <% rows.each do |r| %>
+          <% c = r.customer; late = (today - r.next_on).to_i %>
+          <tr>
+            <td>
+              <%= link_to c.full_name.presence || c.email, customer_path(c) %>
+              <div class="text-muted small"><%= c.membership_level.presence || "非會員" %><% if c.instagram_account.present? %>・<%= link_to "@#{c.instagram_account.delete_prefix('@')}", "https://www.instagram.com/#{c.instagram_account.delete_prefix('@')}/", target: "_blank", rel: "noopener" %><% end %></div>
+            </td>
+            <td>
+              <% r.items.each do |i| %>
+                <div><b><%= i.label %></b>・<%= i.next_on.strftime("%-m/%-d") %></div>
+              <% end %>
+              <div class="small <%= late.positive? ? 'text-danger' : 'text-muted' %>"><%= late.positive? ? "已過 #{late} 天" : "今天到期" %></div>
+            </td>
+            <td class="small">
+              <% r.items.each do |i| %>
+                <div class="mb-1"><b><%= i.label %></b>：<%= [i.usage_note, i.next_step].compact_blank.join("｜").presence || "（沒有寫）" %></div>
+              <% end %>
+            </td>
+            <td><%= link_to "記回訪", customer_eating_schedule_path(c), class: "btn btn-sm btn-primary", style: "color:#fff;" %></td>
+          </tr>
+        <% end %>
+        <% if rows.empty? %><tr><td colspan="4" class="text-muted text-center py-3">今天沒有到期的回訪</td></tr><% end %>
+      </tbody>
+    </table>
+  </div>
+</div>
