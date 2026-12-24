@@ -42,7 +42,7 @@ module IgInbox
 
     # 最近更新的對話（新到舊），每個對話附最近 limit 則訊息；遇到比 since 舊的對話就停
     def conversations(since:, messages_limit: 10)
-      fields = "id,updated_time,participants,messages.limit(#{messages_limit}){id,message,from,created_time,story}"
+      fields = "id,updated_time,participants,messages.limit(#{messages_limit}){id,message,from,created_time,story,attachments,shares,is_unsupported}"
       url = "#{base}/#{node}/conversations?#{URI.encode_www_form(platform: 'instagram', fields: fields, limit: 25, access_token: @account.token)}"
       results = []
       while url

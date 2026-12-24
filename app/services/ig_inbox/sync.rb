@@ -21,6 +21,7 @@ module IgInbox
         next if @only && account.key != @only
 
         since = @since || ((IgConversation.where(account_key: account.key).maximum(:last_message_at) || FIRST_LOOKBACK.ago) - 1.hour)
+        since = [since, backfill_since(account)].compact.min
         Client.new(account).conversations(since: since).each do |c|
           result[:messages] += save_conversation(account, c)
           result[:conversations] += 1
@@ -39,6 +40,37 @@ module IgInbox
       reply["id"].presence || reply["link"].to_s[/[?&]asset_id=(\d+)/, 1]
     end
 
+    # 舊版同步沒抓附件，存成佔位字的訊息：往回多抓一次把類型和縮圖補上（補過就有 media_kind，不會再抓）
+    BACKFILL = 30.days
+    def backfill_since(account)
+      old = IgMessage.joins(:ig_conversation).where(ig_conversations: { account_key: account.key })
+                     .where(text: IgMessage::OLD_PLACEHOLDER, media_kind: nil).where("sent_at >= ?", BACKFILL.ago)
+      old.minimum(:sent_at)&.-(1.hour)
+    end
+
+    # 沒有文字的訊息：從附件或分享判斷是什麼，抓縮圖網址和連結
+    def media_of(m)
+      att = Array(m.dig("attachments", "data")).first || {}
+      share = Array(m.dig("shares", "data")).first || {}
+      image = att["image_data"] || {}
+      video = att["video_data"] || {}
+      kind =
+        if att["sticker"].present? || image["render_as_sticker"] || image["animated_gif_url"].present? then "sticker"
+        elsif image.present? then "image"
+        elsif video.present? then "video"
+        elsif att["audio_data"].present? then "audio"
+        elsif share.present? || att["generic_template"].present? then "share"
+        elsif att["file_url"].present? then "file"
+        elsif m.dig("story", "mention").present? then "story_mention"
+        elsif m["is_unsupported"] then "unsupported"
+        elsif m["message"].blank? then "unknown"
+        end
+      url = image["preview_url"].presence || image["url"].presence || video["preview_url"].presence ||
+            image["animated_gif_preview_url"].presence || att["sticker"].presence || m.dig("story", "mention", "link").presence
+      link = share["link"].presence || att.dig("generic_template", "url").presence || video["url"].presence || att["file_url"].presence
+      { media_kind: kind, media_url: url, media_link: link }
+    end
+
     def save_conversation(account, c)
       own_ids = [account.ig_user_id, account.page_id].compact_blank
       customer = Array(c.dig("participants", "data")).find do |p|
@@ -51,9 +83,11 @@ module IgInbox
 
       now = Time.current
       rows = Array(c.dig("messages", "data")).map do |m|
+        media = media_of(m)
         { ig_conversation_id: conversation.id, message_id: m["id"],
           from_customer: m.dig("from", "id").to_s == customer["id"].to_s,
-          text: m["message"].presence || "（圖片、貼圖或分享貼文）",
+          text: m["message"].presence || IgMessage.label_for(media[:media_kind]),
+          **media,
           sent_at: Time.zone.parse(m["created_time"].to_s),
           story_reply: m.dig("story", "reply_to").present?, story_id: story_id(m),
           created_at: now, updated_at: now }
@@ -62,7 +96,7 @@ module IgInbox
 
       before = conversation.ig_messages.count
       # 已存過的訊息只補「是不是回覆限動」，其他欄位不動
-      IgMessage.upsert_all(rows, unique_by: :message_id, update_only: %i[story_reply story_id])
+      IgMessage.upsert_all(rows, unique_by: :message_id, update_only: %i[story_reply story_id text media_kind media_url media_link])
       conversation.refresh_state!
       conversation.ig_messages.count - before
     end

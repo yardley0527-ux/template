@@ -3,6 +3,7 @@
 <style>
   .ig-bubble { display:inline-block; max-width:85%; padding:6px 10px; border-radius:12px; white-space:pre-line; word-break:break-word; }
   .ig-customer .ig-bubble { background:#f1f1f1; }
+  .ig-media img { display:block; max-width:200px; max-height:200px; border-radius:8px; margin:4px 0; }
   .ig-ours { text-align:right; }
   .ig-ours .ig-bubble { background:#e7f0ff; text-align:left; }
 </style>
@@ -79,7 +80,7 @@
         <div class="panel-container show"><div class="panel-content">
           <% c.ig_messages.sort_by(&:sent_at).last(6).each do |m| %>
             <div class="mb-2 <%= m.from_customer ? 'ig-customer' : 'ig-ours' %>">
-              <div class="ig-bubble"><%= m.text %></div>
+              <div class="ig-bubble"><%= render "ig_messages/content", text: m.text, kind: m.media_kind, url: m.media_url, link: m.media_link %></div>
               <div class="text-muted" style="font-size:11px;">
                 <%= l(m.sent_at, format: "%m/%d %H:%M") %><%= " · #{m.sent_by_user.username} 從 CRM 回" if m.sent_by_user %>
               </div>

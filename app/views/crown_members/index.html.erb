@@ -52,9 +52,12 @@
   .crown-follow a.btn-primary, .crown-follow a.btn-primary:hover { color:#fff !important; font-size:13px; }
   .crown-msg { font-size:15px; color:#555; border-left:3px solid #e5dcc3; padding-left:8px; margin-bottom:4px; }
   .crown-msg.me { border-left-color:#c9d6e6; color:#777; }
-  .crown-todo { margin-top:6px; font-size:13px; background:#eef4fb; border-left:3px solid #2f5d8a; padding:4px 8px; color:#1f3d5c; }
+  .crown-products-label { font-size:13px; color:#888; margin-top:8px; }
+  .crown-todo { margin:0 0 8px; font-size:15px; background:#eef4fb; border-left:3px solid #2f5d8a; padding:4px 8px; color:#1f3d5c; }
   .crown-todo ul { margin:2px 0 0; padding-left:1.1em; }
   .crown-card-sub { font-size:14px; font-weight:600; opacity:.9; margin-top:2px; }
+  .ig-media img { display:block; max-width:160px; max-height:160px; border-radius:8px; margin:4px 0; border:1px solid #e5e5e5; }
+  .ig-media-kind { color:#6b5a2e; }
   .crown-due { display:inline-block; font-size:14px; padding:1px 8px; border-radius:10px; background:#fdecd2; color:#9a4a07; margin-top:4px; }
   .crown-hint { color:#b45309; font-weight:600; margin-bottom:6px; }
   .crown-log { font-size:15px; border-top:1px dashed #e5dcc3; padding-top:6px; margin-top:6px; }
@@ -173,23 +176,6 @@
               <% elsif latest.nil? && m.last_chance? %>
                 <div class="crown-due">還沒跟進過</div>
               <% end %>
-              <% need_crown = (latest&.next_follow_up_on && latest.next_follow_up_on <= @today) || (latest.nil? && m.last_chance?) %>
-              <% need_eat = Array(@eating_due[m.shopline_customer_id]) %>
-              <% if need_crown || need_eat.any? %>
-                <div class="crown-todo"><strong>還要記才會離開今天的清單：</strong>
-                  <ul>
-                    <% if need_crown %><li>跟進紀錄（右下「＋ 記錄這次跟進」→ 儲存）</li><% end %>
-                    <% need_eat.each do |k| %><li><%= EatingSchedulePlan::RULES.dig(k, :label) || k %> 的回訪紀錄（按「🖨 編輯／列印吃法表」→ 最下面「🔒 回訪紀錄」→ ＋ 記一筆）</li><% end %>
-                  </ul>
-                </div>
-              <% end %>
-              <% bought = Array(c&.customer_profile&.shengting_product_tags) %>
-              <% if bought.any? %>
-                <% order = CustomerProfile::SHENGTING_PRODUCT_OPTIONS %>
-                <div class="crown-products" title="購買過苼莛的產品">
-                  <% bought.sort_by { |t| order.index(t) || 99 }.each do |t| %><span class="crown-product"><%= t %></span><% end %>
-                </div>
-              <% end %>
             </td>
 
             <td style="min-width:210px;max-width:280px;" data-label="<%= @view == "lapsed" ? "狀態" : "#{cm} 月狀態" %>">
@@ -253,6 +239,16 @@
           <% pr = @prep[m.shopline_customer_id] || {} %>
           <tr class="crown-follow-row">
             <td colspan="5">
+              <% need_crown = (latest&.next_follow_up_on && latest.next_follow_up_on <= @today) || (latest.nil? && m.last_chance?) %>
+              <% need_eat = Array(@eating_due[m.shopline_customer_id]) %>
+              <% if need_crown || need_eat.any? %>
+                <div class="crown-todo"><strong>📝 還要記才會離開今天的清單：</strong>
+                  <ul>
+                    <% if need_crown %><li>跟進紀錄（右下「＋ 記錄這次跟進」→ 儲存）</li><% end %>
+                    <% need_eat.each do |k| %><li><%= EatingSchedulePlan::RULES.dig(k, :label) || k %> 的回訪紀錄（按「🖨 編輯／列印吃法表」→ 最下面「🔒 回訪紀錄」→ ＋ 記一筆）</li><% end %>
+                  </ul>
+                </div>
+              <% end %>
               <div class="crown-follow">
                 <div>
                   <h6>準備資料</h6>
@@ -274,6 +270,15 @@
                       <% else %>—<% end %>
                     </li>
                   </ul>
+                  <% bought = Array(c&.customer_profile&.shengting_product_tags) %>
+                  <% if bought.any? %>
+                    <% order = CustomerProfile::SHENGTING_PRODUCT_OPTIONS %>
+                    <div class="crown-products-label">曾經買過的產品（從第一張單到現在全部，不是這次買的；灰色標籤只是讓你知道她吃過什麼）</div>
+                    <div class="crown-products" title="從第一張單到現在買過的苼莛產品">
+                      <% bought.sort_by { |t| order.index(t) || 99 }.each do |t| %><span class="crown-product"><%= t %></span><% end %>
+                    </div>
+                  <% end %>
+
                   <% es = @eating[m.shopline_customer_id] %>
                   <div class="mb-2 d-flex flex-wrap align-items-center" style="gap:8px"><strong>專屬吃法表：</strong>
                     <% if es %>
@@ -287,7 +292,7 @@
                   <h6>最近 IG 私訊</h6>
                   <% if pr[:messages].present? %>
                     <% pr[:messages].each do |msg| %>
-                      <div class="crown-msg <%= 'me' unless msg[:from_customer] %>"><%= msg[:at].strftime("%-m/%-d %H:%M") %> <%= msg[:from_customer] ? "客人" : "我們" %>：<%= msg[:text].to_s.squish.truncate(90) %></div>
+                      <div class="crown-msg <%= 'me' unless msg[:from_customer] %>"><%= msg[:at].strftime("%-m/%-d %H:%M") %> <%= msg[:from_customer] ? "客人" : "我們" %>：<%= render "ig_messages/content", text: msg[:text], kind: msg[:media_kind], url: msg[:media_url], link: msg[:media_link], truncate: 90 %></div>
                     <% end %>
                   <% else %>
                     <div class="crown-sub">沒有私訊紀錄<%= "（IG 欄位不是帳號）" if c&.instagram_account.present? && pr[:messages].nil? %></div>

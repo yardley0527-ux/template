@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_24_100000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_24_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -958,6 +958,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_24_100000) do
     t.datetime "updated_at", null: false
     t.boolean "story_reply", default: false, null: false
     t.string "story_id"
+    t.string "media_kind"
+    t.text "media_url"
+    t.text "media_link"
     t.index ["ig_conversation_id", "sent_at"], name: "index_ig_messages_on_ig_conversation_id_and_sent_at"
     t.index ["ig_conversation_id"], name: "index_ig_messages_on_ig_conversation_id"
     t.index ["message_id"], name: "index_ig_messages_on_message_id", unique: true

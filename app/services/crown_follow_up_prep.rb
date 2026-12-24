@@ -74,7 +74,7 @@ class CrownFollowUpPrep
 
     sql = <<~SQL
       SELECT * FROM (
-        SELECT lower(c.customer_username) u, COALESCE(m.sent_at, m.created_at) t, m.from_customer, m.text,
+        SELECT lower(c.customer_username) u, COALESCE(m.sent_at, m.created_at) t, m.from_customer, m.text, m.media_kind, m.media_url, m.media_link,
                row_number() OVER (PARTITION BY lower(c.customer_username) ORDER BY COALESCE(m.sent_at, m.created_at) DESC) rn
         FROM ig_conversations c JOIN ig_messages m ON m.ig_conversation_id = c.id
         WHERE lower(c.customer_username) IN (:names)
@@ -82,8 +82,9 @@ class CrownFollowUpPrep
     SQL
     rows = ActiveRecord::Base.connection.select_rows(ActiveRecord::Base.sanitize_sql([sql, { names: names }]))
     rows.group_by(&:first).transform_values do |rs|
-      rs.map do |_, t, from_customer, text, _|
-        { at: Time.find_zone("UTC").parse(t.to_s).in_time_zone(TZ), from_customer: ActiveModel::Type::Boolean.new.cast(from_customer), text: text.to_s }
+      rs.map do |_, t, from_customer, text, kind, url, link, _|
+        { at: Time.find_zone("UTC").parse(t.to_s).in_time_zone(TZ), from_customer: ActiveModel::Type::Boolean.new.cast(from_customer), text: text.to_s,
+          media_kind: kind, media_url: url, media_link: link }
       end
     end
   end
