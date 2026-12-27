@@ -66,6 +66,11 @@
                 <div class="small text-muted mt-1">
                   <%= link_to "今天 #{@queries_today[a.id] || 0}／#{MuseMemberQuery::DAILY_LIMIT}", queries_muse_accounts_path(account_id: a.id) %>
                 </div>
+                <input form="<%= form_id %>" type="hidden" name="muse_account[can_record_pr_gifts]" value="0">
+                <label class="d-flex align-items-center gap-1 mb-0 mt-2" title="讓這個 Muse 用 POST /muse/pr_gifts 記公關品">
+                  <input form="<%= form_id %>" type="checkbox" name="muse_account[can_record_pr_gifts]" value="1" <%= "checked" if a.can_record_pr_gifts %>>
+                  <span class="small">可記公關品</span>
+                </label>
               </td>
               <td class="text-nowrap">
                 <%= form_with model: a, url: muse_account_path(a), method: :patch, local: true, id: form_id, class: "d-inline" do %>

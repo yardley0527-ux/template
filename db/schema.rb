@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_24_120000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_27_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -1641,6 +1641,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_24_120000) do
     t.boolean "can_query_members", default: false, null: false
     t.string "referral_code"
     t.boolean "referral_redeemed", default: false, null: false
+    t.boolean "can_record_pr_gifts", default: false, null: false
     t.index ["webhook_token"], name: "index_muse_accounts_on_webhook_token", unique: true
   end
 
@@ -1849,8 +1850,21 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_24_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "kind", default: "公關品", null: false
+    t.string "status", default: "confirmed", null: false
+    t.string "source"
+    t.bigint "muse_account_id"
+    t.string "external_id"
+    t.string "reason"
+    t.string "order_number"
+    t.string "ig_account"
+    t.datetime "line_notified_at"
+    t.string "confirmed_by"
+    t.datetime "confirmed_at"
+    t.index ["muse_account_id", "external_id"], name: "index_pr_gifts_on_muse_account_id_and_external_id", unique: true, where: "(external_id IS NOT NULL)"
+    t.index ["muse_account_id"], name: "index_pr_gifts_on_muse_account_id"
     t.index ["shopline_customer_id", "given_on"], name: "index_pr_gifts_on_shopline_customer_id_and_given_on"
     t.index ["shopline_customer_id"], name: "index_pr_gifts_on_shopline_customer_id"
+    t.index ["status"], name: "index_pr_gifts_on_status"
   end
 
   create_table "product_mapping_components", force: :cascade do |t|

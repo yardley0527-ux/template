@@ -48,7 +48,7 @@ class CrownMembersController < ApplicationController
     @month_keys = (0...RECENT_MONTHS).map { |i| @current << (RECENT_MONTHS - 1 - i) }
     @spend = monthly_spend(ids, @month_keys)
     @last_orders = last_orders(ids)
-    @crown_gifts = PrGift.where(shopline_customer_id: ids, kind: PrGift::CROWN_KIND).recent_first.group_by(&:shopline_customer_id)
+    @crown_gifts = PrGift.confirmed.where(shopline_customer_id: ids, kind: PrGift::CROWN_KIND).recent_first.group_by(&:shopline_customer_id)
     @follow_ups = CrownFollowUp.where(shopline_customer_id: ids).includes(:user).recent_first.group_by(&:shopline_customer_id)
     @prep = CrownFollowUpPrep.call(@members.map(&:shopline_customer), today: @today)
     # 每位客人還有哪幾款吃法表回訪日到了（要到吃法表頁記回訪紀錄才會離開今天的清單）

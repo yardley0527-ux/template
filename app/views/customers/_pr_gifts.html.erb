@@ -13,9 +13,23 @@
       <% @pr_gifts.each do |gift| %>
         <li class="mb-2">
           <span class="text-muted"><%= gift.given_on.strftime("%Y/%m/%d") %></span>
+          <% if gift.pending? %><span class="badge badge-warning">待確認・<%= gift.created_by %> 建議</span><% end %>
           <% if gift.crown? %><span style="color:#8a6d1f;font-weight:700;">👑 皇冠會員贈品</span><% end %>
           <strong><%= gift.summary %></strong>
           <% if gift.note.present? %><span class="text-muted small">（<%= gift.note %>）</span><% end %>
+          <% if gift.reason.present? || gift.order_number.present? %>
+            <div class="small text-muted ml-1">
+              <%= "隨單 ##{gift.order_number}" if gift.order_number.present? %><%= "・" if gift.order_number.present? && gift.reason.present? %><%= gift.reason %>
+            </div>
+          <% end %>
+          <% if gift.from_muse? && !gift.pending? %>
+            <span class="small text-muted"><%= gift.confirmed_by.present? ? "#{gift.confirmed_by} 確認" : gift.created_by %>・<%= gift.line_notified_at ? "已 LINE 物流" : "LINE 沒發" %></span>
+          <% end %>
+
+          <% if is_owner && gift.pending? %>
+            <%= button_to "確認寄出", confirm_customer_pr_gift_path(customer, gift), method: :patch, class: "btn btn-sm btn-primary ml-1", form_class: "d-inline",
+                  onclick: "return confirm(#{"確認送 #{gift.summary}？會立刻 LINE 通知物流".to_json})" %>
+          <% end %>
 
           <% if is_owner %>
             <button type="button" class="btn btn-sm btn-outline-secondary ml-1" title="修改"

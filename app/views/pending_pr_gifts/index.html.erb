@@ -1,0 +1,47 @@
+<div class="subheader"><h1 class="subheader-title">🎁 待確認公關品 <small>Muse 建議送的，按「確認寄出」才算數，並立刻 LINE 通知物流</small></h1></div>
+
+<div class="card mb-3"><div class="card-body p-0">
+  <table class="table table-sm mb-0">
+    <thead><tr><th>建議時間</th><th>客人</th><th>要送</th><th>隨單</th><th>理由／備註</th><th>誰建議</th><th></th></tr></thead>
+    <tbody>
+      <% @gifts.each do |g| c = g.shopline_customer %>
+        <tr>
+          <td class="text-nowrap"><%= g.created_at.in_time_zone("Asia/Taipei").strftime("%m/%d %H:%M") %></td>
+          <td><%= link_to c.full_name.presence || "（沒有姓名）", customer_path(c, anchor: "pr-gifts") %>
+              <div class="small text-muted"><%= "IG @#{g.ig_account}｜" if g.ig_account.present? %><%= c.membership_level.presence || "一般" %></div></td>
+          <td><strong><%= g.summary %></strong><% if g.crown? %><div class="small" style="color:#8a6d1f;">👑 皇冠會員贈品</div><% end %></td>
+          <td><%= g.order_number.present? ? "##{g.order_number}" : "—" %></td>
+          <td class="small"><%= g.reason %><% if g.note.present? %><div class="text-muted"><%= g.note %></div><% end %></td>
+          <td class="small"><%= g.created_by %></td>
+          <td class="text-nowrap">
+            <%= button_to "確認寄出", confirm_customer_pr_gift_path(c, g, back: "pending"), method: :patch, class: "btn btn-sm btn-primary", form_class: "d-inline",
+                  onclick: "return confirm(#{"確認送 #{c.full_name} #{g.summary}？會立刻 LINE 通知物流".to_json})" %>
+            <%= button_to "不送", customer_pr_gift_path(c, g, back: "pending"), method: :delete, class: "btn btn-sm btn-outline-danger", form_class: "d-inline",
+                  onclick: "return confirm(#{"刪除這筆建議？".to_json})" %>
+          </td>
+        </tr>
+      <% end %>
+      <% if @gifts.empty? %><tr><td colspan="7" class="text-center text-muted py-4">目前沒有待確認的公關品</td></tr><% end %>
+    </tbody>
+  </table>
+</div></div>
+
+<h5 class="mt-4">最近 Muse 記的正式公關品</h5>
+<div class="card"><div class="card-body p-0">
+  <table class="table table-sm mb-0">
+    <thead><tr><th>日期</th><th>客人</th><th>送了</th><th>隨單</th><th>LINE 物流</th><th>誰記</th></tr></thead>
+    <tbody>
+      <% @recent.each do |g| c = g.shopline_customer %>
+        <tr>
+          <td><%= g.given_on.strftime("%m/%d") %></td>
+          <td><%= link_to c.full_name.presence || "（沒有姓名）", customer_path(c, anchor: "pr-gifts") %></td>
+          <td><%= g.summary %></td>
+          <td><%= g.order_number.present? ? "##{g.order_number}" : "—" %></td>
+          <td><%= g.line_notified_at ? "✓ #{g.line_notified_at.in_time_zone('Asia/Taipei').strftime('%m/%d %H:%M')}" : raw('<span class="text-danger">沒發</span>') %></td>
+          <td class="small"><%= g.confirmed_by.presence || g.created_by %></td>
+        </tr>
+      <% end %>
+      <% if @recent.empty? %><tr><td colspan="6" class="text-center text-muted py-3">還沒有</td></tr><% end %>
+    </tbody>
+  </table>
+</div></div>

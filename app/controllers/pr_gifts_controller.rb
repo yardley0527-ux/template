@@ -7,7 +7,7 @@ class PrGiftsController < ApplicationController
 
   before_action :require_owner!
   before_action :set_customer
-  before_action :set_gift, only: %i[update destroy]
+  before_action :set_gift, only: %i[update destroy confirm]
 
   def create
     gift = @customer.pr_gifts.new(gift_attributes.merge(created_by: current_user.username))
@@ -26,8 +26,23 @@ class PrGiftsController < ApplicationController
     end
   end
 
+  # Muse 建議的公關品 → 正式紀錄，並發 LINE 給物流
+  def confirm
+    return redirect_back_to_customer(alert: "這筆已經是正式紀錄") unless @gift.pending?
+
+    groups = @gift.confirm!(by: current_user.username)
+    sent = groups.positive? ? "，已 LINE 通知物流" : "（沒有群組訂閱「公關品出貨通知」，LINE 沒發）"
+    if params[:back] == "pending"
+      redirect_to pending_pr_gifts_path, notice: "已確認寄出：#{@gift.summary}#{sent}"
+    else
+      redirect_back_to_customer notice: "已確認寄出：#{@gift.summary}#{sent}"
+    end
+  end
+
   def destroy
     @gift.destroy
+    return redirect_to(pending_pr_gifts_path, notice: "已刪除建議：#{@gift.summary}") if params[:back] == "pending"
+
     redirect_back_to_customer notice: "已刪除公關品：#{@gift.summary}"
   end
 

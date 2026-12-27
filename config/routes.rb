@@ -193,6 +193,8 @@ Rails.application.routes.draw do
   post '/muse/webhook', to: 'muse_webhook#create'
   get  '/muse/members', to: 'muse_members#show'
   post '/muse/members/query', to: 'muse_members#query'
+  post '/muse/pr_gifts', to: 'muse_pr_gifts#create'
+  get  '/pr_gifts/pending', to: 'pending_pr_gifts#index', as: :pending_pr_gifts
   get  '/muse/notices', to: 'muse_notice_feed#index', as: :muse_notice_feed
   post '/muse/notices/ack', to: 'muse_notice_feed#ack', as: :muse_notice_ack
   resources :muse_notices, only: [:index, :create, :update, :destroy]
@@ -338,7 +340,9 @@ Rails.application.routes.draw do
   end
   resources :customers, only: [:index, :show, :edit, :update]do
     collection { get :stats }
-    resources :pr_gifts, only: [:create, :update, :destroy]
+    resources :pr_gifts, only: [:create, :update, :destroy] do
+      member { patch :confirm }
+    end
     resources :albums, only: [:index, :show, :new, :create, :edit, :update, :destroy] do
       resources :photos, only: [:create, :destroy]
     end

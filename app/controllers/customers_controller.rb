@@ -88,7 +88,7 @@ class CustomersController < ApplicationController
     @negative_tag     = params[:negative_tag].to_s.strip
     @crown            = params[:crown].to_s.strip
     @crown_counts     = CrownMember.group(:tier).count
-    @pr_gift_options  = PrGift.group(:product_name).order(Arel.sql("COUNT(*) DESC")).count
+    @pr_gift_options  = PrGift.confirmed.group(:product_name).order(Arel.sql("COUNT(*) DESC")).count
 
     @membership_order = %w[黑卡 金卡 銀卡 白卡 一般會員 非會員]
     @membership_levels = ShoplineCustomer.distinct.pluck(:membership_level)
@@ -167,7 +167,7 @@ class CustomersController < ApplicationController
 
     # 公關品：客人個人頁「🎁 公關品紀錄」登記過的產品（PR_GIFT_ANY＝收過任何公關品）
     if @pr_gift.present?
-      gifts = @pr_gift == PR_GIFT_ANY ? PrGift.all : PrGift.where(product_name: @pr_gift)
+      gifts = @pr_gift == PR_GIFT_ANY ? PrGift.confirmed : PrGift.confirmed.where(product_name: @pr_gift)
       scope = scope.where(id: gifts.select(:shopline_customer_id))
     end
 
@@ -265,7 +265,7 @@ class CustomersController < ApplicationController
 
 
     # 列表上顯示收過的公關品（有選公關品篩選時只顯示該產品）
-    gift_scope = PrGift.where(shopline_customer_id: @customers.map(&:id)).recent_first
+    gift_scope = PrGift.confirmed.where(shopline_customer_id: @customers.map(&:id)).recent_first
     gift_scope = gift_scope.where(product_name: @pr_gift) if @pr_gift.present? && @pr_gift != PR_GIFT_ANY
     @pr_gifts_by_customer = gift_scope.group_by(&:shopline_customer_id)
     @crowns = CrownMember.current.where(shopline_customer_id: @customers.map(&:id)).index_by(&:shopline_customer_id)
