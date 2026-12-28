@@ -41,27 +41,28 @@ module Muse
     end
 
     # 廣告報告：每支廣告（ads[]）的 image_url / image_base64 轉存成 crm_image_url。
-    # 同一份報告重送時，同名廣告沿用上次存好的圖，不重複上傳。
+    # 同一份報告重送時，同名廣告而且圖片網址沒換，沿用上次存好的圖，不重複上傳。
     def self.process_ad_report!(account, item, previous)
       ads = item["ads"]
       return item unless ads.is_a?(Array)
 
       kept = Array(previous.is_a?(Hash) ? previous["ads"] : nil).select { |a| a.is_a?(Hash) && a["crm_image_url"].present? }
-                                                                .to_h { |a| [a["ad_name"].to_s, a["crm_image_url"]] }
+                                                                .to_h { |a| [[a["ad_name"].to_s, a["crm_image_src"].to_s], a["crm_image_url"]] }
       configured = OrderBrief::ImageHost.config.cloud_name.present?
       out_ads = ads.first(100).map do |ad|
         next ad unless ad.is_a?(Hash)
 
         ad = ad.except("image_base64")
-        if (url = kept[ad["ad_name"].to_s])
-          next ad.merge("crm_image_url" => url)
+        # 同名廣告、圖片來源沒換才沿用上次存好的圖；換了網址（例如改送大圖）就重新轉存
+        if (url = kept[[ad["ad_name"].to_s, ad["image_url"].to_s]])
+          next ad.merge("crm_image_url" => url, "crm_image_src" => ad["image_url"].to_s)
         end
 
         b64 = item["ads"].find { |x| x.is_a?(Hash) && x["ad_name"] == ad["ad_name"] }&.dig("image_base64")
         src = b64.present? ? [:base64, b64] : (ad["image_url"].to_s.match?(%r{\Ahttps?://}i) ? [:url, ad["image_url"]] : nil)
         next ad unless src && configured
 
-        ad.merge("crm_image_url" => upload(account, *src))
+        ad.merge("crm_image_url" => upload(account, *src), "crm_image_src" => ad["image_url"].to_s)
       rescue StandardError => e
         ad.merge("crm_image_error" => e.message.truncate(120))
       end
