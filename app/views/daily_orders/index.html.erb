@@ -1,3 +1,11 @@
+<style>
+  .mt-st{display:inline-block;border-radius:10px;padding:1px 8px;margin-right:4px;font-weight:600}
+  .mt-st-box{margin-top:6px;border-radius:6px;padding:4px 7px;font-size:0.76rem;line-height:1.35;font-weight:400}
+  .mt-st.todo,.mt-st-box.todo{background:#fdecd9;color:#9a4a0b}
+  .mt-st.due,.mt-st-box.due{background:#fff4c2;color:#7a5a00}
+  .mt-st.done,.mt-st-box.done{background:#e3f4e1;color:#2f6b2a}
+  .mt-st.crown,.mt-st-box.crown{background:#eee;color:#666}
+</style>
 <%# app/views/daily_orders/index.html.erb %>
 <% content_for :page_title, "每日訂單明細" %>
 
@@ -144,6 +152,13 @@
       <span class="fw-bold"><%= label %></span>
       <% unless label == "新客" %>
         <span class="badge bg-secondary"><%= rows.size %></span>
+        <% st = rows.filter_map { |r| @maintenance[r.shopline_customer_id] }.group_by(&:key).transform_values(&:size) %>
+        <span class="small text-muted ms-2">
+          <% if st["todo"] %><span class="mt-st todo">還沒維護 <%= st["todo"] %></span><% end %>
+          <% if st["due"] %><span class="mt-st due">回訪日到了 <%= st["due"] %></span><% end %>
+          <% if st["done"] %><span class="mt-st done">已維護 <%= st["done"] %></span><% end %>
+          <% if st["crown"] %><span class="mt-st crown">皇冠 <%= st["crown"] %>（跳過）</span><% end %>
+        </span>
       <% end %>
     </div>
     <div class="card-body p-0 table-responsive">
@@ -151,8 +166,8 @@
         <% is_new = label == "新客" %>
         <thead style="background-color:#4a4a4a; color:white;">
           <tr>
-            <th class="ps-3" style="width:12%;">訂單號碼</th>
-            <th style="width:9%;">姓名</th>
+            <th class="ps-3" style="width:<%= is_new ? 12 : 9 %>%;">訂單號碼</th>
+            <th style="width:<%= is_new ? 9 : 16 %>%;">姓名<%= "／維護狀態" unless is_new %></th>
             <th style="width:11%;">IG</th>
             <th class="text-end" style="width:9%;">消費金額</th>
             <% if is_new %>
@@ -165,7 +180,7 @@
               <th class="text-center" style="width:6%;">略過訊息</th>
             <% else %>
               <th class="text-center" style="width:8%;">已加 IG tag</th>
-              <th style="width:15%;">是否購買過同產品</th>
+              <th style="width:11%;">是否購買過同產品</th>
               <th class="text-center" style="width:10%;">傳首購產品訊息</th>
               <th class="text-center" style="width:8%;">社群部維護訊息</th>
               <th class="text-center" style="width:6%;">CRM維護已讀</th>
@@ -186,6 +201,9 @@
                 <% end %>
                 <% if row.blacklisted %>
                   <span class="badge bg-danger ms-1" title="黑名單客人">不要傳訊</span>
+                <% end %>
+                <% if !is_new && (mt = @maintenance[row.shopline_customer_id]) %>
+                  <div class="mt-st-box <%= mt.key %>"><b><%= mt.label %></b><br><%= mt.hint %></div>
                 <% end %>
               </td>
               <td style="overflow:hidden;">

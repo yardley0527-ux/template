@@ -66,6 +66,8 @@ class DailyOrdersController < ApplicationController
     @line_bound_count = new_rows.count(&:line_bound)
 
     old_rows = @groups.drop(1).flat_map { |_, rows| rows }
+    # 舊客每位現在該怎麼維護：皇冠跳過／還沒維護／回訪日到了／已維護先不打擾（SOP 步驟二）
+    @maintenance = OldCustomerMaintenance.call(old_rows.map(&:shopline_customer_id), @today)
     all_order_nums = @groups.flat_map { |_, rows| rows.map(&:order_number) }
     @gift_records = OrderGiftRecord.where(order_number: all_order_nums).index_by(&:order_number)
 
