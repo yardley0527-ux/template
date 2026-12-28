@@ -13,6 +13,17 @@ class MuseRecordsController < ApplicationController
     @records = scope.offset((@page - 1) * PER_PAGE).limit(PER_PAGE)
   end
 
+  # 廣告日報／週報：aespa（Muse）每天早上用接收網址送 type「廣告報告」進來，這裡顯示最新一份，可切換日報、週報和以前的報告
+  AD_KINDS = %w[日報 週報].freeze
+
+  def ad_reports
+    all = MuseRecord.where(record_type: Muse::ImageStore::AD_REPORT).order(received_at: :desc, id: :desc).limit(200).to_a
+    @kind = AD_KINDS.include?(params[:kind]) ? params[:kind] : (all.first&.payload&.dig("period_type").presence_in(AD_KINDS) || "週報")
+    @list = all.select { |r| r.payload["period_type"] == @kind }
+    @report = (@list.find { |r| r.id == params[:report_id].to_i } if params[:report_id].present?) || @list.first
+    @counts = AD_KINDS.index_with { |k| all.count { |r| r.payload["period_type"] == k } }
+  end
+
   # IG 私訊管理：Muse 送來的 IG 名單（IG會員）＋私訊（IG私訊），同一個 IG 只留最新一筆，對 CRM 會員、看最後訊息後有沒有下單
   STATUS_TABS = [["todo", "待處理"], ["due", "今天要關心"], ["scheduled", "已排關心"], ["replied", "已回覆"], ["bought", "訊息後已下單"]].freeze
 

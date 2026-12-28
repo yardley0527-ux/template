@@ -98,6 +98,7 @@ class SidebarEntry
             { href: muse_accounts_path,         title: "Muse 帳號管理",  icon: "fa-user-circle" },
             { href: muse_records_path,          title: "Muse 資料",      icon: "fa-inbox" },
             { href: performance_muse_records_path, title: "Muse IG 成效", icon: "fa-chart-bar" },
+            { href: ad_reports_muse_records_path, title: "廣告日報／週報", icon: "fa-ad" },
             { href: ig_muse_records_path,       title: "Muse IG 私訊管理", icon: "fa-comments" },
             { href: muse_notices_path,          title: "Muse 公告",      icon: "fa-bullhorn" },
             { href: ig_insights_path,           title: "IG 官方成效",    icon: "fa-chart-line" },

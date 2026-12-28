@@ -187,6 +187,7 @@ Rails.application.routes.draw do
   resources :muse_records, only: [:index, :destroy] do
     get :ig, on: :collection
     get :performance, on: :collection
+    get :ad_reports, on: :collection
     post :send_report, on: :collection
   end
   post '/muse/webhook/:token', to: 'muse_webhook#create', as: :muse_webhook

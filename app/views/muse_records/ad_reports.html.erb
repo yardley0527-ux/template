@@ -1,0 +1,178 @@
+<%# app/views/muse_records/ad_reports.html.erb：aespa 送進來的廣告日報／週報 %>
+<% content_for :page_title, "廣告日報／週報" %>
+<%
+  p = @report&.payload || {}
+  acct = p["account"].is_a?(Hash) ? p["account"] : {}
+  camps = Array(p["campaigns"]).select { |c| c.is_a?(Hash) }
+  ads = Array(p["ads"]).select { |a| a.is_a?(Hash) }
+  n = ->(v) { v.nil? || v.to_s.strip.empty? ? nil : v.to_s.delete(",").to_f }
+  int = ->(v) { (x = n.(v)) ? number_with_delimiter(x.round) : "—" }
+  nt = ->(v) { (x = n.(v)) ? "NT$#{number_with_delimiter(x.round)}" : "—" }
+  pct = ->(v) { (x = n.(v)) ? "#{x.round(1).to_s.sub(/\.0\z/, '')}%" : "—" }
+  cpf = ->(r) { (s = n.(r["spend"])) && (f = n.(r["follows"])) && f.positive? ? s / f : nil }
+  limit = (n.(p["follow_cost_limit"]) || 180)
+  old = ->(r) { r["layer"].to_s == "舊活動" }
+  max_spend = camps.map { |c| n.(c["spend"]) || 0 }.max.to_f
+  follow_rows = camps.reject { |c| c["layer"].to_s.start_with?("導購") }.filter_map { |c| (v = cpf.(c)) && [c, v] }.sort_by(&:last)
+  max_cpf = [follow_rows.map(&:last).max.to_f, limit].max * 1.05
+  test_spend = camps.reject(&old).sum { |c| n.(c["spend"]) || 0 }
+%>
+<style>
+  .adr { font-size: 17px; }
+  .adr .muted { color: #6b7280; font-size: 15px; }
+  .adr .kpi { font-size: 30px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .adr .kpi-label { color: #57606a; font-size: 15px; }
+  .adr .card-x { background:#fff; border:1px solid #e5e7eb; border-radius:10px; padding:14px 16px; }
+  .adr .grid4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+  .adr .grid-ads { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:14px; }
+  .adr h5 { font-size:21px; font-weight:700; margin:26px 0 10px; }
+  .adr .bar-row { display:grid; grid-template-columns:minmax(110px,180px) 1fr; gap:10px; align-items:center; margin:6px 0; }
+  .adr .bar-name { text-align:right; font-size:15px; color:#374151; }
+  .adr .bar-track { position:relative; height:26px; }
+  .adr .bar { height:26px; border-radius:4px; display:flex; align-items:center; }
+  .adr .bar span { position:absolute; left:calc(var(--w) + 6px); font-size:14px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .adr .bar.test { background:#b8963e; } .adr .bar.old { background:#c9c9c9; } .adr .bar.bad { background:#d9480f; } .adr .bar.ok { background:#2f9e44; }
+  .adr .ref { position:absolute; top:-4px; bottom:-4px; border-left:2px dashed #555; }
+  .adr .ad-img { width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:8px; background:#f3f4f6; display:block; }
+  .adr .ad-noimg { width:100%; aspect-ratio:1/1; border-radius:8px; background:#f3f4f6; display:flex; align-items:center; justify-content:center; color:#9ca3af; font-size:14px; text-align:center; padding:10px; }
+  .adr .ad-name { font-weight:700; margin-top:8px; }
+  .adr .summary { white-space:pre-line; line-height:1.8; background:#fbfaf6; border:1px solid #efe8d6; border-radius:10px; padding:14px 18px; }
+  .adr table td, .adr table th { vertical-align:top; }
+  .adr .num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+</style>
+
+<div class="adr">
+  <div class="d-flex align-items-start justify-content-between flex-wrap mb-2">
+    <div>
+      <h4 class="fw-bold mb-1">廣告日報／週報</h4>
+      <p class="muted mb-2">aespa 每天早上整理 Meta 廣告數據送進來，這裡自動顯示最新一份。購買是 Meta 歸因回傳，只能當訊號，真的入帳要對 SHOPLINE 訂單。</p>
+    </div>
+    <div class="btn-group">
+      <% MuseRecordsController::AD_KINDS.each do |k| %>
+        <%= link_to "#{k}（#{@counts[k]}）", ad_reports_muse_records_path(kind: k), class: "btn btn-sm #{@kind == k ? 'btn-primary' : 'btn-outline-primary'}" %>
+      <% end %>
+    </div>
+  </div>
+
+  <% if @report.nil? %>
+    <div class="card-x">
+      <p class="mb-1"><strong>還沒有收到<%= @kind %>。</strong></p>
+      <p class="muted mb-0">請 aespa 用 Muse 的接收網址（<%= link_to "Muse 帳號管理", muse_accounts_path %> 那頁每個帳號的金鑰）送 <code>type: "廣告報告"</code> 的資料進來，格式見下方「aespa 要送的格式」。</p>
+    </div>
+  <% else %>
+    <form method="get" class="mb-3 d-flex align-items-center gap-2 flex-wrap">
+      <input type="hidden" name="kind" value="<%= @kind %>">
+      <label class="muted mb-0">期間</label>
+      <select name="report_id" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()">
+        <% @list.each do |r| %>
+          <option value="<%= r.id %>" <%= 'selected' if r.id == @report.id %>><%= r.payload["period"].presence || r.received_at.in_time_zone("Asia/Taipei").strftime("%Y/%-m/%-d") %></option>
+        <% end %>
+      </select>
+      <span class="muted">收到 <%= @report.received_at.in_time_zone("Asia/Taipei").strftime("%-m/%-d %H:%M") %>・<%= @report.muse_account&.product_name %></span>
+    </form>
+
+    <div class="grid4 mb-3">
+      <div class="card-x"><div class="kpi-label">總花費</div><div class="kpi"><%= nt.(acct["spend"]) %></div></div>
+      <div class="card-x"><div class="kpi-label">曝光</div><div class="kpi"><%= int.(acct["impressions"]) %></div></div>
+      <div class="card-x"><div class="kpi-label">連結點擊</div><div class="kpi"><%= int.(acct["link_clicks"]) %></div></div>
+      <div class="card-x"><div class="kpi-label">廣告帶來的追蹤</div><div class="kpi"><%= int.(acct["follows"]) %></div></div>
+    </div>
+
+    <% if p["summary"].present? %>
+      <h5>aespa 的分析</h5>
+      <div class="summary"><%= p["summary"] %></div>
+    <% end %>
+
+    <% if ads.any? %>
+      <h5>打了哪些廣告（<%= ads.size %> 支）</h5>
+      <div class="grid-ads">
+        <% ads.sort_by { |a| -(n.(a["spend"]) || 0) }.each do |a| %>
+          <div class="card-x">
+            <% img = a["crm_image_url"].presence || a["image_url"].presence %>
+            <% if img.to_s.match?(%r{\Ahttps?://}i) %>
+              <% href = a["link"].to_s.match?(%r{\Ahttps?://}i) ? a["link"] : img %>
+              <a href="<%= href %>" target="_blank" rel="noopener noreferrer"><img class="ad-img" src="<%= img %>" alt="<%= a["ad_name"] %>" loading="lazy"></a>
+            <% else %>
+              <div class="ad-noimg">沒有素材圖<br>（aespa 沒附 image_url）</div>
+            <% end %>
+            <div class="ad-name"><%= a["ad_name"].presence || "（沒有名稱）" %></div>
+            <div class="muted"><%= a["campaign"] %></div>
+            <div>花費 <%= nt.(a["spend"]) %>・追蹤 <%= int.(a["follows"]) %><% if (v = cpf.(a)) %>・一次約 <%= nt.(v) %><% end %></div>
+            <% if a["note"].present? %><div class="muted"><%= a["note"] %></div><% end %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+
+    <% if camps.any? %>
+      <h5>錢花在哪裡<% if (t = n.(acct["spend"])) && t.positive? %>：測試佔 <%= (100 * test_spend / t).round %>%<% end %></h5>
+      <div class="card-x">
+        <div class="muted mb-2"><span style="color:#b8963e">■</span> 7 天測試　<span style="color:#aaa">■</span> 舊活動</div>
+        <% camps.sort_by { |c| -(n.(c["spend"]) || 0) }.each do |c| %>
+          <% w = max_spend.positive? ? (100 * (n.(c["spend"]) || 0) / max_spend * 0.82).round(1) : 0 %>
+          <div class="bar-row"><div class="bar-name"><%= c["campaign"] %></div>
+            <div class="bar-track" style="--w:<%= w %>%"><div class="bar <%= old.(c) ? 'old' : 'test' %>" style="width:<%= w %>%"><span><%= nt.(c["spend"]) %></span></div></div></div>
+        <% end %>
+      </div>
+
+      <% if follow_rows.any? %>
+        <h5>一次追蹤要花多少（越低越好，虛線 NT$<%= limit.round %>）</h5>
+        <div class="card-x">
+          <% follow_rows.each do |c, v| %>
+            <% w = (100 * v / max_cpf * 0.82).round(1) %>
+            <div class="bar-row"><div class="bar-name"><%= c["campaign"] %></div>
+              <div class="bar-track" style="--w:<%= w %>%"><div class="bar <%= v > limit ? 'bad' : 'ok' %>" style="width:<%= w %>%"><span><%= nt.(v) %></span></div>
+                <div class="ref" style="left:<%= (100 * limit / max_cpf * 0.82).round(1) %>%"></div></div></div>
+          <% end %>
+          <div class="muted mt-2">導購看的是結帳和購買，不放在這張圖。</div>
+        </div>
+      <% end %>
+
+      <h5>性別：各活動男性曝光佔比</h5>
+      <div class="card-x">
+        <div class="muted mb-2">全帳戶花費：女性 <%= pct.(acct["female_spend_share"]) %>、男性 <%= pct.(acct["male_spend_share"]) %></div>
+        <% camps.sort_by { |c| -(n.(c["male_impr_share"]) || 0) }.each do |c| %>
+          <% m = n.(c["male_impr_share"]) || 0; w = (m * 0.82).round(1) %>
+          <div class="bar-row"><div class="bar-name"><%= c["campaign"] %></div>
+            <div class="bar-track" style="--w:<%= w %>%"><div class="bar <%= m.positive? ? 'bad' : 'ok' %>" style="width:<%= [w, 0.6].max %>%"><span><%= pct.(c["male_impr_share"]) %></span></div></div></div>
+        <% end %>
+      </div>
+
+      <h5>全部活動</h5>
+      <div class="card-x table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>活動</th><th>層級</th><th>狀態</th><th class="num">花費</th><th class="num">追蹤</th><th class="num">每次追蹤</th><th class="num">點擊</th><th class="num">開始結帳</th><th class="num">購買回傳</th><th class="num">購買金額</th><th class="num">男性曝光</th><th>備註</th></tr></thead>
+          <tbody>
+            <% camps.each do |c| %>
+              <tr><td><%= c["campaign"] %></td><td><%= c["layer"] %></td><td><%= c["status"] %></td>
+                <td class="num"><%= nt.(c["spend"]) %></td><td class="num"><%= int.(c["follows"]) %></td><td class="num"><%= (v = cpf.(c)) ? nt.(v) : "—" %></td>
+                <td class="num"><%= int.(c["clicks"]) %></td><td class="num"><%= int.(c["checkouts"]) %></td><td class="num"><%= int.(c["purchases"]) %></td>
+                <td class="num"><%= (n.(c["purchases"]).to_f.positive? && n.(c["purchase_value"]).nil?) ? "沒回傳" : nt.(c["purchase_value"]) %></td>
+                <td class="num"><%= pct.(c["male_impr_share"]) %></td><td class="muted"><%= c["note"] %></td></tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+  <% end %>
+
+  <details class="mt-4">
+    <summary class="muted">aespa 要送的格式</summary>
+    <pre class="mt-2" style="white-space:pre-wrap;font-size:13px;background:#f6f8fa;padding:12px;border-radius:8px;">POST <%= request.base_url %>/muse/webhook/&lt;金鑰&gt;
+{
+  "type": "廣告報告",
+  "id": "ad-週報-2026-12-21",          ← 同一份重送只會更新，不會重複
+  "period_type": "週報",               ← 週報 或 日報
+  "period": "2026-12-21 至 2026-12-27",
+  "summary": "口語分析全文",
+  "account": { "spend": 31968, "impressions": 192909, "link_clicks": 13869, "follows": 268,
+               "female_spend_share": 88.8, "male_spend_share": 11.1 },
+  "campaigns": [ { "campaign": "再行銷媽媽 PDRN", "layer": "再行銷（測試）", "status": "進行中",
+                   "spend": 3740, "follows": 104, "clicks": 4104, "checkouts": null, "purchases": null,
+                   "purchase_value": null, "frequency": null, "male_impr_share": 0, "note": "加預算後成本沒變貴" } ],
+  "ads": [ { "ad_name": "媽媽PDRN-素材A", "campaign": "再行銷媽媽 PDRN", "spend": 1900, "follows": 60,
+             "image_url": "素材縮圖網址", "link": "廣告預覽或貼文連結（可不填）", "note": "一句重點" } ]
+}
+沒有的數字填 null，不要填 0。image_url 會自動轉存，網址過期也看得到圖。</pre>
+  </details>
+</div>

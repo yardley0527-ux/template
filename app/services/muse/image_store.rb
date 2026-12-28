@@ -14,7 +14,10 @@ module Muse
     TYPES = %w[IG貼文 IG限動].freeze
     MAX_IMAGES = 20
 
-    def self.process!(account, item)
+    AD_REPORT = "廣告報告"
+
+    def self.process!(account, item, previous: nil)
+      return process_ad_report!(account, item, previous) if (item["type"] || item["record_type"]) == AD_REPORT
       return item unless TYPES.include?(item["type"] || item["record_type"])
 
       sources = Array(item["image_base64"]) + Array(item["images_base64"])
@@ -35,6 +38,34 @@ module Muse
       out["crm_image_urls"] = (previous + stored).uniq if stored.any? || previous.any?
       out["crm_image_error"] = errors.join("；") if errors.any?
       out
+    end
+
+    # 廣告報告：每支廣告（ads[]）的 image_url / image_base64 轉存成 crm_image_url。
+    # 同一份報告重送時，同名廣告沿用上次存好的圖，不重複上傳。
+    def self.process_ad_report!(account, item, previous)
+      ads = item["ads"]
+      return item unless ads.is_a?(Array)
+
+      kept = Array(previous.is_a?(Hash) ? previous["ads"] : nil).select { |a| a.is_a?(Hash) && a["crm_image_url"].present? }
+                                                                .to_h { |a| [a["ad_name"].to_s, a["crm_image_url"]] }
+      configured = OrderBrief::ImageHost.config.cloud_name.present?
+      out_ads = ads.first(100).map do |ad|
+        next ad unless ad.is_a?(Hash)
+
+        ad = ad.except("image_base64")
+        if (url = kept[ad["ad_name"].to_s])
+          next ad.merge("crm_image_url" => url)
+        end
+
+        b64 = item["ads"].find { |x| x.is_a?(Hash) && x["ad_name"] == ad["ad_name"] }&.dig("image_base64")
+        src = b64.present? ? [:base64, b64] : (ad["image_url"].to_s.match?(%r{\Ahttps?://}i) ? [:url, ad["image_url"]] : nil)
+        next ad unless src && configured
+
+        ad.merge("crm_image_url" => upload(account, *src))
+      rescue StandardError => e
+        ad.merge("crm_image_error" => e.message.truncate(120))
+      end
+      item.merge("ads" => out_ads)
     end
 
     # 有 API 金鑰就簽名上傳；正式站只有 CLOUDINARY_CLOUD_NAME 時，用頁面上傳圖片同一個未簽名 preset（ml_default）
