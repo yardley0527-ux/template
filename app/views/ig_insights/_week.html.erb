@@ -101,14 +101,14 @@
       <tbody>
         <% @week_rows.each do |r| %>
           <tr>
-            <td><b><%= r[:product] %></b> <span class="igb-muted">@<%= r[:key] %></span></td>
+            <td><b><%= r[:product] %></b> <span class="igb-muted">@<%= r[:key] %></span><% if r[:source] == "Muse" %> <span class="muse" title="這個帳號還沒接 Meta，觸及、連結點擊、粉絲用 Muse 每天回報的數字">Muse</span><% end %></td>
             <td><%= r[:story_days] %> / 7 天</td>
             <td><%= r[:cards] %></td>
             <td><%= n.(r[:avg_first]) %></td>
             <td><%= n.(r[:best_first]) %></td>
             <td><%= r[:avg_keep] ? "#{r[:avg_keep]}%" : "—" %></td>
             <td><%= n.(r[:clicks]) %></td>
-            <td><%= r[:media] %> 則<% if r[:media_reach] %><span class="igb-muted">・觸及 <%= n.(r[:media_reach]) %></span><% end %></td>
+            <td><% if r[:source] == "Muse" %><%= r[:muse_posts] || 0 %> 則<% else %><%= r[:media] %> 則<% end %><% if r[:media_reach] %><span class="igb-muted">・觸及 <%= n.(r[:media_reach]) %></span><% end %></td>
             <td><%= n.(r[:reach]) %></td>
             <td><%= n.(r[:website_clicks]) %></td>
             <td><%= n.(r[:followers]) %><% if r[:follower_change] %> <span class="<%= r[:follower_change].negative? ? 'text-danger' : 'text-success' %>">（<%= r[:follower_change].positive? ? "+" : "" %><%= n.(r[:follower_change]) %>）</span><% end %></td>
@@ -117,7 +117,7 @@
       </tbody>
     </table>
   </div>
-  <p class="igb-muted">帳號觸及是每天的觸及加起來，同一個人不同天會重複算。粉絲變化＝這 7 天最後一天減第一天。</p>
+  <p class="igb-muted">標 <span class="muse">Muse</span> 的帳號還沒接 Meta，觸及、網站點擊（主頁連結點擊）、粉絲、發文數用 Muse 每天回報的數字。帳號觸及是每天的觸及加起來，同一個人不同天會重複算。粉絲變化＝這 7 天最後一天減第一天。</p>
 </section>
 
 <% if @week_best.any? %>

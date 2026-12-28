@@ -146,4 +146,23 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
       assert_includes body, "只發了 1 天：@shengting.slim"
     end
   end
+
+  test "一週總覽：沒接 Meta、也沒發限動的產品，用 Muse 每天的帳號數據列出來" do
+    travel_to Time.zone.parse("2026-12-28 12:00 +0800") do
+      meta_story("chloechao0527", "w1", "2026-12-22 21:00 +0800", 5958)
+      acc = MuseAccount.create!(product_name: "PDRN")
+      [["2026-12-21", 1000, 4], ["2026-12-27", 1015, 1]].each do |d, f, r|
+        MuseRecord.create!(muse_account: acc, record_type: "IG帳號每日數據", external_id: "daily-pdrn-#{d}", received_at: Time.current,
+                           payload: { "account" => "shengting.pdrn", "date" => d, "followers" => f, "account_reach" => r, "bio_link_taps" => 2, "posts_count" => 1 })
+      end
+      get ig_insights_path(tab: "week", day: "2026-12-27")
+      body = response.body
+      assert_includes body, "PDRN"
+      assert_match(/@shengting\.pdrn<\/span> <span class="muse"/, body)
+      assert_includes body, "1,015"
+      assert_includes body, "（+15）"
+      assert_includes body, "2 則"
+      assert_includes body, "整週沒發限動：PDRN"
+    end
+  end
 end

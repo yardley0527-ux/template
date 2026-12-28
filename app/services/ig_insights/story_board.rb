@@ -192,7 +192,7 @@ module IgInsights
     end
 
     def raw_products
-      MuseRecord.where(record_type: Muse::IgPerformance::CONTENT_TYPES.keys)
+      MuseRecord.where(record_type: Muse::IgPerformance::CONTENT_TYPES.keys + [Muse::IgPerformance::DAILY_TYPE])
                               .where("payload->>'account' IS NOT NULL")
                               .distinct.pluck(Arel.sql("payload->>'account'"), :muse_account_id)
                               .then { |pairs| names = MuseAccount.where(id: pairs.map(&:last)).pluck(:id, :product_name).to_h; pairs.to_h { |a, id| [a, names[id]] } }
