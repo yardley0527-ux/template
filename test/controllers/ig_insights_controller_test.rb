@@ -116,4 +116,27 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
     assert_includes body, "Reels 6 則"
     assert_includes body, "開頭：這是開頭第一句。"
   end
+
+  test "一週總覽：每天有沒有發的格子、每個帳號平均首張觸及、粉絲變化、這週最高的幾組" do
+    travel_to Time.zone.parse("2026-12-28 12:00 +0800") do
+      meta_story("chloechao0527", "w1", "2026-12-22 21:00 +0800", 5958)
+      meta_story("chloechao0527", "w2", "2026-12-22 21:05 +0800", 4740)
+      meta_story("chloechao0527", "w3", "2026-12-27 20:48 +0800", 1380)
+      meta_story("shengting.slim", "s1", "2026-12-25 21:00 +0800", 300)
+      IgInsightSnapshot.create!(account_key: "chloechao0527", kind: "account_day", external_id: "2026-12-22", day: Date.new(2026, 12, 22), metrics: { "reach" => 9000, "followers" => 142_600 }, fetched_at: Time.current)
+      IgInsightSnapshot.create!(account_key: "chloechao0527", kind: "account_day", external_id: "2026-12-27", day: Date.new(2026, 12, 27), metrics: { "reach" => 7000, "followers" => 142_741 }, fetched_at: Time.current)
+
+      get ig_insights_path(tab: "week", day: "2026-12-27")
+      assert_response :ok
+      body = response.body
+      assert_includes body, "12/21（一） – 12/27（日）"
+      assert_includes body, "每天有沒有發"
+      assert_includes body, "沒發"
+      assert_includes body, "2 / 7 天"
+      assert_includes body, "3,669"      # (5958 + 1380) / 2
+      assert_includes body, "16,000"     # 帳號觸及加總
+      assert_includes body, "（+141）"
+      assert_includes body, "這週首張觸及最高的 3 組"
+    end
+  end
 end

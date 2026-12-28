@@ -2,7 +2,7 @@
 # 總覽先回答「今晚要發什麼」：哪個開場值得再試、哪張真的有人點、每個帳號今晚怎麼改（IgInsights::StoryBoard）。
 class IgInsightsController < ApplicationController
   PER_PAGE = 50
-  TABS = { "home" => "總覽", "stories" => "限動", "media" => "貼文／Reels", "days" => "帳號每日", "ads" => "Meta 廣告" }.freeze
+  TABS = { "home" => "總覽", "week" => "一週總覽", "stories" => "限動", "media" => "貼文／Reels", "days" => "帳號每日", "ads" => "Meta 廣告" }.freeze
   AD_RANGES = { "7" => 7, "14" => 14, "30" => 30 }.freeze
   # 貼文／Reels 的重點指標（排序＋強調那一欄），觀看一律保留
   FOCUS = { "reach" => "觸及", "shares" => "分享", "saved" => "收藏", "comments" => "留言", "new" => "最新" }.freeze
@@ -27,6 +27,7 @@ class IgInsightsController < ApplicationController
 
     case @tab
     when "home", "stories" then load_board
+    when "week" then load_week
     when "media" then load_media
     when "days" then load_days
     when "ads" then load_ads
@@ -126,6 +127,46 @@ class IgInsightsController < ApplicationController
     @muse_days = MuseRecord.where(record_type: Muse::IgPerformance::DAILY_TYPE)
                            .where("payload->>'account' = ? AND payload->>'date' IN (?)", @account, days.presence || [""])
                            .order(:received_at).to_a.index_by { |r| r.payload["date"] }
+  end
+
+  # 一週總覽：選定那天往回 7 天，每個帳號發了幾天限動、首張觸及、留存、連結點擊、貼文／Reels、帳號觸及、粉絲變化，加上每天發布格子和這週最好的幾組
+  def load_week
+    @week_days = ((@day - 6)..@day).to_a
+    keys = @account ? [@account] : nil
+    @week_sets = @week_days.to_h { |d| [d, IgInsights::StoryBoard.new(day: d, keys: keys).sets] }
+    from = Time.find_zone(TZ).local(@week_days.first.year, @week_days.first.month, @week_days.first.day)
+    to = Time.find_zone(TZ).local(@day.year, @day.month, @day.day) + 1.day
+    acct_days = IgInsightSnapshot.where(kind: "account_day", day: @week_days.first..@day)
+    media = IgInsightSnapshot.where(kind: "media").where(posted_at: from...to)
+    if @account
+      acct_days = acct_days.where(account_key: @account)
+      media = media.where(account_key: @account)
+    end
+    acct_days = acct_days.to_a.group_by(&:account_key)
+    media = media.to_a.group_by(&:account_key)
+
+    week_keys = (@week_sets.values.flatten.map(&:key) + acct_days.keys + media.keys).uniq
+    @week_rows = week_keys.map do |k|
+      sets = @week_sets.values.flatten.select { |x| x.key == k }
+      firsts = sets.filter_map { |x| x.first&.reach }
+      keeps = sets.filter_map(&:keep_pct)
+      clicks = sets.filter_map(&:clicks)
+      days = acct_days[k].to_a.sort_by(&:day)
+      fol = days.filter_map { |r| r.m(:followers) }
+      ms = media[k].to_a
+      { key: k, product: @products[k].presence || "@#{k}", story_days: sets.size, cards: sets.sum { |x| x.cards.size },
+        avg_first: firsts.empty? ? nil : (firsts.sum.to_f / firsts.size).round, best_first: firsts.max,
+        avg_keep: keeps.empty? ? nil : (keeps.sum.to_f / keeps.size).round, clicks: clicks.empty? ? nil : clicks.sum,
+        media: ms.size, media_reach: ms.filter_map { |r| r.m(:reach) }.then { |v| v.empty? ? nil : v.sum },
+        reach: days.filter_map { |r| r.m(:reach) }.then { |v| v.empty? ? nil : v.sum },
+        website_clicks: days.filter_map { |r| r.m(:website_clicks) }.then { |v| v.empty? ? nil : v.sum },
+        followers: fol.last, follower_change: fol.size >= 2 ? fol.last - fol.first : nil }
+    end
+    @week_rows.sort_by! { |r| [-r[:story_days], -(r[:avg_first] || -1), r[:key]] }
+    @week_best = @week_sets.flat_map { |d, list| list.select { |x| x.first&.reach }.map { |x| [d, x] } }
+                           .sort_by { |_, x| -x.first.reach }.first(5)
+    ads = AdDailyMetric.where(day: @week_days.first..@day)
+    @week_ads = { spend: ads.sum(:spend).to_f, impressions: ads.sum(:impressions), clicks: ads.sum(:link_clicks), days: ads.distinct.count(:day) }
   end
 
   def median(vals)

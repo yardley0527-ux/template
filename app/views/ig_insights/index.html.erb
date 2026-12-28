@@ -9,6 +9,13 @@
   <header class="igb-head">
     <div class="igb-title">
       <h4>IG 官方成效</h4>
+      <% if @tab == "week" %>
+        <nav class="igb-days">
+          <%= link_to "‹ 上一週", ig_insights_path(keep.(day: (@day - 7).iso8601)) %>
+          <strong><%= fmt_day.(@day - 6) %> – <%= fmt_day.(@day) %></strong>
+          <% if @day < @today %><%= link_to "下一週 ›", ig_insights_path(keep.(day: [@day + 7, @today].min.iso8601)) %><% end %>
+        </nav>
+      <% end %>
       <% if @tab.in?(%w[home stories]) %>
         <nav class="igb-days">
           <%= link_to "‹ #{fmt_day.(@day - 1)}", ig_insights_path(keep.(day: (@day - 1).iso8601)) %>
@@ -46,6 +53,7 @@
   </nav>
 
   <% if @tab == "home" %><%= render "home", fmt_day: fmt_day %>
+  <% elsif @tab == "week" %><%= render "week", fmt_day: fmt_day %>
   <% elsif @tab == "stories" %><%= render "sets", fmt_day: fmt_day, sets: @sets, open_all: true %>
   <% elsif @tab == "media" %><%= render "media" %>
   <% elsif @tab == "days" %><%= render "days" %>

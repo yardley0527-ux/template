@@ -1,0 +1,102 @@
+<%# 一週總覽：選定那天往回 7 天。locals: fmt_day %>
+<% n = ->(v) { v.nil? ? "—" : number_with_delimiter(v) } %>
+<% wd = %w[日 一 二 三 四 五 六] %>
+<style>
+  .igw-tbl td, .igw-tbl th { white-space: nowrap; vertical-align: middle; }
+  .igw-grid { display: grid; grid-template-columns: minmax(130px, 170px) repeat(7, minmax(90px, 1fr)); gap: 6px; align-items: stretch; }
+  .igw-grid .h { font-size: 16px; color: var(--mute); text-align: center; }
+  .igw-grid .who { font-size: 17px; font-weight: 600; display: flex; align-items: center; }
+  .igw-cell { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 15px; text-align: center; text-decoration: none !important; display: block; min-height: 58px; }
+  .igw-cell.on { background: #fff7ed; border-color: #fdba74; }
+  .igw-cell.off { background: var(--soft); color: #9ca3af; }
+  .igw-cell b { display: block; font-size: 18px; }
+  .igw-best { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .igw-best .c { display: flex; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .igw-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .igw-kpis div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .igw-kpis b { display: block; font-size: 26px; }
+  @media (max-width: 900px) { .igw-grid { grid-template-columns: 110px repeat(7, 80px); overflow-x: auto; } }
+</style>
+
+<% total_story_days = @week_rows.sum { |r| r[:story_days] } %>
+<% firsts = @week_best.map { |_, x| x.first.reach } %>
+<section class="igb-sec">
+  <h5>這週一眼看</h5>
+  <div class="igw-kpis">
+    <div><span class="igb-muted">發限動（帳號 × 天）</span><b><%= total_story_days %></b><span class="igb-muted">共 <%= @week_rows.size %> 個帳號、7 天</span></div>
+    <div><span class="igb-muted">限動張數</span><b><%= n.(@week_rows.sum { |r| r[:cards] }) %></b></div>
+    <div><span class="igb-muted">連結點擊（Muse 回報）</span><b><%= n.(@week_rows.filter_map { |r| r[:clicks] }.then { |v| v.empty? ? nil : v.sum }) %></b></div>
+    <div><span class="igb-muted">貼文／Reels</span><b><%= n.(@week_rows.sum { |r| r[:media] }) %> 則</b></div>
+    <div><span class="igb-muted">Meta 廣告花費</span><b><%= @week_ads[:days].positive? ? "NT$#{number_with_delimiter(@week_ads[:spend].round)}" : "—" %></b><span class="igb-muted"><%= @week_ads[:days].positive? ? "#{@week_ads[:days]} 天有資料・點擊 #{n.(@week_ads[:clicks])}" : "這週沒有廣告資料" %></span></div>
+  </div>
+</section>
+
+<section class="igb-sec">
+  <h5>每天有沒有發（點格子看那天的限動）</h5>
+  <div class="igw-grid">
+    <div></div>
+    <% @week_days.each do |d| %><div class="h"><%= d.month %>/<%= d.day %>（<%= wd[d.wday] %>）</div><% end %>
+    <% @week_rows.each do |r| %>
+      <div class="who"><%= r[:product] %></div>
+      <% @week_days.each do |d| %>
+        <% s = @week_sets[d].find { |x| x.key == r[:key] } %>
+        <% if s %>
+          <%= link_to ig_insights_path(tab: "home", day: d.iso8601, account: r[:key]), class: "igw-cell on" do %>
+            <b><%= s.first&.reach ? n.(s.first.reach) : "—" %></b><%= s.cards.size %> 張<% if s.clicks %>・點 <%= s.clicks %><% end %>
+          <% end %>
+        <% else %>
+          <div class="igw-cell off">沒發</div>
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
+  <p class="igb-muted mt-2">格子大數字＝那天首張觸及。</p>
+</section>
+
+<section class="igb-sec">
+  <h5>每個帳號這週</h5>
+  <div class="table-responsive">
+    <table class="table table-sm igw-tbl">
+      <thead><tr><th>帳號</th><th>發限動</th><th>張數</th><th>平均首張觸及</th><th>最高首張</th><th>平均留存（末張÷首張）</th><th>連結點擊</th><th>貼文／Reels</th><th>帳號觸及（7 天加總）</th><th>網站點擊</th><th>粉絲</th></tr></thead>
+      <tbody>
+        <% @week_rows.each do |r| %>
+          <tr>
+            <td><b><%= r[:product] %></b> <span class="igb-muted">@<%= r[:key] %></span></td>
+            <td><%= r[:story_days] %> / 7 天</td>
+            <td><%= r[:cards] %></td>
+            <td><%= n.(r[:avg_first]) %></td>
+            <td><%= n.(r[:best_first]) %></td>
+            <td><%= r[:avg_keep] ? "#{r[:avg_keep]}%" : "—" %></td>
+            <td><%= n.(r[:clicks]) %></td>
+            <td><%= r[:media] %> 則<% if r[:media_reach] %><span class="igb-muted">・觸及 <%= n.(r[:media_reach]) %></span><% end %></td>
+            <td><%= n.(r[:reach]) %></td>
+            <td><%= n.(r[:website_clicks]) %></td>
+            <td><%= n.(r[:followers]) %><% if r[:follower_change] %> <span class="<%= r[:follower_change].negative? ? 'text-danger' : 'text-success' %>">（<%= r[:follower_change].positive? ? "+" : "" %><%= n.(r[:follower_change]) %>）</span><% end %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <p class="igb-muted">帳號觸及是每天的觸及加起來，同一個人不同天會重複算。粉絲變化＝這 7 天最後一天減第一天。</p>
+</section>
+
+<% if @week_best.any? %>
+<section class="igb-sec">
+  <h5>這週首張觸及最高的 <%= @week_best.size %> 組</h5>
+  <div class="igw-best">
+    <% @week_best.each do |d, s| %>
+      <div class="c">
+        <%= render "thumb", card: s.first, css: "igb-th" %>
+        <div>
+          <b><%= s.product %></b>
+          <div class="igb-muted"><%= fmt_day.(d) %>・<%= s.cards.size %> 張</div>
+          <div>首張觸及 <b><%= n.(s.first.reach) %></b><% if s.reach_pct %>（粉絲 <%= s.reach_pct %>%）<% end %></div>
+          <% if s.keep_pct %><div class="igb-muted">留到最後一張 <%= s.keep_pct %>%</div><% end %>
+          <% if s.first.topic.present? %><div class="igb-muted"><%= s.first.topic.to_s.truncate(30) %></div><% end %>
+          <%= link_to "看那天 →", ig_insights_path(tab: "home", day: d.iso8601, account: s.key) %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</section>
+<% end %>
