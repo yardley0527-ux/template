@@ -1,4 +1,4 @@
-# 一週總覽最上面的「這週結論」：照當週數字套規則產生，不是人寫的。
+# 一週總覽最上面的「當週結論」：照當週數字套規則產生，不是人寫的。
 # rows：IgInsightsController#load_week 的 @week_rows；sets：{日期 => [StoryBoard::Set]}
 module IgInsights
   class WeekSummary
@@ -31,7 +31,7 @@ module IgInsights
         findings << "#{name(top)} 首張觸及從 #{md(run.first[0])} 起連續 #{run.size - 1} 天往下：#{run.map { |_, v| fmt(v) }.join(' → ')}"
         head << "但從 #{md(run.first[0])} 起連續往下"
         best_day, = top_sets(top).max_by { |_, s| s.first.reach }
-        actions << "#{name(top)} 開場參考這週首張最高的 #{md(best_day)}（#{fmt(top_sets(top).to_h[best_day].first.reach)}）那組的第一張"
+        actions << "#{name(top)} 開場參考當週首張最高的 #{md(best_day)}（#{fmt(top_sets(top).to_h[best_day].first.reach)}）那組的第一張"
       end
 
       if (cmp = card_count_compare(top))
@@ -49,7 +49,7 @@ module IgInsights
         ratio = top[:media_reach].to_f / top[:media] / top[:avg_first]
         if ratio >= 1.5
           findings << "#{name(top)} 貼文／Reels #{top[:media]} 則，一則平均觸及 #{fmt((top[:media_reach].to_f / top[:media]).round)}，是限動首張的 #{ratio.round(1)} 倍"
-          actions << "#{name(top)} 多發 Reels：一則觸及約是限動首張的 #{ratio.round(1)} 倍，這週只發了 #{top[:media]} 則"
+          actions << "#{name(top)} 多發 Reels：一則觸及約是限動首張的 #{ratio.round(1)} 倍，當週只發了 #{top[:media]} 則"
         end
       end
 

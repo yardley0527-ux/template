@@ -117,7 +117,7 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
     assert_includes body, "開頭：這是開頭第一句。"
   end
 
-  test "一週總覽：每天有沒有發的格子、每個帳號平均首張觸及、粉絲變化、這週最高的幾組" do
+  test "一週總覽：每天有沒有發的格子、每個帳號平均首張觸及、粉絲變化、當週最高的幾組" do
     travel_to Time.zone.parse("2026-12-28 12:00 +0800") do
       meta_story("chloechao0527", "w1", "2026-12-22 21:00 +0800", 5958)
       meta_story("chloechao0527", "w2", "2026-12-22 21:05 +0800", 4740)
@@ -136,8 +136,8 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
       assert_includes body, "3,669"      # (5958 + 1380) / 2
       assert_includes body, "16,000"     # 帳號觸及加總
       assert_includes body, "（+141）"
-      assert_includes body, "這週首張觸及最高的 3 組"
-      assert_includes body, "這週結論"
+      assert_includes body, "當週首張觸及最高的 3 組"
+      assert_includes body, "當週結論"
       assert_match(/igw-cell on best[^>]*>\s*<b>5,958/, body)
       assert_match(/igw-cell on low[^>]*>\s*<b>1,380/, body)
       assert_includes body, "觸及主要靠 Chloe IG"

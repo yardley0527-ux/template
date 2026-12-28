@@ -35,7 +35,7 @@
 
 <% if @week_summary %>
 <section class="igb-sec igw-sum">
-  <h5>這週結論 <span class="igb-muted" style="font-size:15px;font-weight:400">（照這週數字自動產生）</span></h5>
+  <h5>當週結論 <span class="igb-muted" style="font-size:15px;font-weight:400">（照當週數字自動產生）</span></h5>
   <p class="igw-head"><%= @week_summary.headline %></p>
   <div class="igw-cols">
     <div>
@@ -56,13 +56,13 @@
 <% total_story_days = @week_rows.sum { |r| r[:story_days] } %>
 <% firsts = @week_best.map { |_, x| x.first.reach } %>
 <section class="igb-sec">
-  <h5>這週一眼看</h5>
+  <h5>當週一眼看</h5>
   <div class="igw-kpis">
     <div><span class="igb-muted">發限動（帳號 × 天）</span><b><%= total_story_days %></b><span class="igb-muted">共 <%= @week_rows.size %> 個帳號、7 天</span></div>
     <div><span class="igb-muted">限動張數</span><b><%= n.(@week_rows.sum { |r| r[:cards] }) %></b></div>
     <div><span class="igb-muted">連結點擊（Muse 回報）</span><b><%= n.(@week_rows.filter_map { |r| r[:clicks] }.then { |v| v.empty? ? nil : v.sum }) %></b></div>
     <div><span class="igb-muted">貼文／Reels</span><b><%= n.(@week_rows.sum { |r| r[:media] }) %> 則</b></div>
-    <div><span class="igb-muted">Meta 廣告花費</span><b><%= @week_ads[:days].positive? ? "NT$#{number_with_delimiter(@week_ads[:spend].round)}" : "—" %></b><span class="igb-muted"><%= @week_ads[:days].positive? ? "#{@week_ads[:days]} 天有資料・點擊 #{n.(@week_ads[:clicks])}" : "這週沒有廣告資料" %></span></div>
+    <div><span class="igb-muted">Meta 廣告花費</span><b><%= @week_ads[:days].positive? ? "NT$#{number_with_delimiter(@week_ads[:spend].round)}" : "—" %></b><span class="igb-muted"><%= @week_ads[:days].positive? ? "#{@week_ads[:days]} 天有資料・點擊 #{n.(@week_ads[:clicks])}" : "當週沒有廣告資料" %></span></div>
   </div>
 </section>
 
@@ -80,7 +80,7 @@
         <% if s %>
           <% v = s.first&.reach %>
           <% tone = avg && v ? (v == vals.max ? "best" : (v >= avg * 1.1 ? "good" : (v <= avg * 0.6 ? "low" : ""))) : "" %>
-          <%= link_to ig_insights_path(tab: "home", day: d.iso8601, account: r[:key]), class: "igw-cell on #{tone}", title: (avg ? "這個帳號這週平均首張 #{number_with_delimiter(avg.round)}" : nil) do %>
+          <%= link_to ig_insights_path(tab: "home", day: d.iso8601, account: r[:key]), class: "igw-cell on #{tone}", title: (avg ? "這個帳號當週平均首張 #{number_with_delimiter(avg.round)}" : nil) do %>
             <b><%= s.first&.reach ? n.(s.first.reach) : "—" %></b><%= s.cards.size %> 張<% if s.clicks %>・點 <%= s.clicks %><% end %>
           <% end %>
         <% else %>
@@ -89,12 +89,12 @@
       <% end %>
     <% end %>
   </div>
-  <p class="igb-muted mt-2">格子大數字＝那天首張觸及。顏色是跟<b>同一個帳號這週的平均</b>比（各帳號粉絲數差很多，不跨帳號比）：
-    <span class="igw-key best">這週最高</span><span class="igw-key good">高於平均 10% 以上</span><span class="igw-key on">差不多</span><span class="igw-key low">低於平均 40% 以上</span>　只發 1 天的帳號不上色。</p>
+  <p class="igb-muted mt-2">格子大數字＝那天首張觸及。顏色是跟<b>同一個帳號當週的平均</b>比（各帳號粉絲數差很多，不跨帳號比）：
+    <span class="igw-key best">當週最高</span><span class="igw-key good">高於平均 10% 以上</span><span class="igw-key on">差不多</span><span class="igw-key low">低於平均 40% 以上</span>　只發 1 天的帳號不上色。</p>
 </section>
 
 <section class="igb-sec">
-  <h5>每個帳號這週</h5>
+  <h5>每個帳號當週</h5>
   <div class="table-responsive">
     <table class="table table-sm igw-tbl">
       <thead><tr><th>帳號</th><th>發限動</th><th>張數</th><th>平均首張觸及</th><th>最高首張</th><th>平均留存（末張÷首張）</th><th>連結點擊</th><th>貼文／Reels</th><th>帳號觸及（7 天加總）</th><th>網站點擊</th><th>粉絲</th></tr></thead>
@@ -122,7 +122,7 @@
 
 <% if @week_best.any? %>
 <section class="igb-sec">
-  <h5>這週首張觸及最高的 <%= @week_best.size %> 組</h5>
+  <h5>當週首張觸及最高的 <%= @week_best.size %> 組</h5>
   <div class="igw-best">
     <% @week_best.each do |d, s| %>
       <div class="c">

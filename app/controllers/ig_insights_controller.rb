@@ -129,7 +129,7 @@ class IgInsightsController < ApplicationController
                            .order(:received_at).to_a.index_by { |r| r.payload["date"] }
   end
 
-  # 一週總覽：選定那天往回 7 天，每個帳號發了幾天限動、首張觸及、留存、連結點擊、貼文／Reels、帳號觸及、粉絲變化，加上每天發布格子和這週最好的幾組
+  # 一週總覽：選定那天往回 7 天，每個帳號發了幾天限動、首張觸及、留存、連結點擊、貼文／Reels、帳號觸及、粉絲變化，加上每天發布格子和當週最好的幾組
   def load_week
     @week_days = ((@day - 6)..@day).to_a
     keys = @account ? [@account] : nil

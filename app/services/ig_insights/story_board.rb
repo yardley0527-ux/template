@@ -185,7 +185,7 @@ module IgInsights
     public
 
     # 同一個 Muse 帳號底下有好幾個 IG 時，用這裡的名稱分開（優先於 Muse 帳號的產品名稱）
-    ACCOUNT_NAMES = { "chloechao0527" => "Chloe IG", "shengting_official" => "公司官方 IG" }.freeze
+    ACCOUNT_NAMES = { "chloechao0527" => "Chloe IG", "shengting_official" => "公司官方 IG", "shengting.probiotic" => "益生菌" }.freeze
 
     def products
       @products ||= ACCOUNT_NAMES.merge(raw_products.reject { |k, _| ACCOUNT_NAMES.key?(k) })
