@@ -152,6 +152,7 @@
       <span class="fw-bold"><%= label %></span>
       <% unless label == "新客" %>
         <span class="badge bg-secondary"><%= rows.size %></span>
+        <% if %w[黑卡 金卡].include?(label) %>
         <% st = rows.filter_map { |r| @maintenance[r.shopline_customer_id] }.group_by(&:key).transform_values(&:size) %>
         <span class="small text-muted ms-2">
           <% if st["todo"] %><span class="mt-st todo">還沒維護 <%= st["todo"] %></span><% end %>
@@ -159,15 +160,17 @@
           <% if st["done"] %><span class="mt-st done">已維護 <%= st["done"] %></span><% end %>
           <% if st["crown"] %><span class="mt-st crown">皇冠 <%= st["crown"] %>（跳過）</span><% end %>
         </span>
+        <% end %>
       <% end %>
     </div>
     <div class="card-body p-0 table-responsive">
       <table class="table align-middle mb-0" style="font-size:0.86rem; table-layout:fixed; width:100%; min-width:1000px;">
         <% is_new = label == "新客" %>
+        <% show_mt = %w[黑卡 金卡].include?(label) %>
         <thead style="background-color:#4a4a4a; color:white;">
           <tr>
-            <th class="ps-3" style="width:<%= is_new ? 12 : 9 %>%;">訂單號碼</th>
-            <th style="width:<%= is_new ? 9 : 16 %>%;">姓名<%= "／維護狀態" unless is_new %></th>
+            <th class="ps-3" style="width:<%= show_mt ? 9 : 12 %>%;">訂單號碼</th>
+            <th style="width:<%= show_mt ? 16 : 9 %>%;">姓名<%= "／維護狀態" if show_mt %></th>
             <th style="width:11%;">IG</th>
             <th class="text-end" style="width:9%;">消費金額</th>
             <% if is_new %>
@@ -180,7 +183,7 @@
               <th class="text-center" style="width:6%;">略過訊息</th>
             <% else %>
               <th class="text-center" style="width:8%;">已加 IG tag</th>
-              <th style="width:11%;">是否購買過同產品</th>
+              <th style="width:<%= show_mt ? 11 : 15 %>%;">是否購買過同產品</th>
               <th class="text-center" style="width:10%;">傳首購產品訊息</th>
               <th class="text-center" style="width:8%;">社群部維護訊息</th>
               <th class="text-center" style="width:6%;">CRM維護已讀</th>
@@ -202,7 +205,7 @@
                 <% if row.blacklisted %>
                   <span class="badge bg-danger ms-1" title="黑名單客人">不要傳訊</span>
                 <% end %>
-                <% if !is_new && (mt = @maintenance[row.shopline_customer_id]) %>
+                <% if show_mt && (mt = @maintenance[row.shopline_customer_id]) %>
                   <div class="mt-st-box <%= mt.key %>"><b><%= mt.label %></b><br><%= mt.hint %></div>
                 <% end %>
               </td>
