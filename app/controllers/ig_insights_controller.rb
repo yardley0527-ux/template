@@ -167,6 +167,7 @@ class IgInsightsController < ApplicationController
                            .sort_by { |_, x| -x.first.reach }.first(5)
     ads = AdDailyMetric.where(day: @week_days.first..@day)
     @week_ads = { spend: ads.sum(:spend).to_f, impressions: ads.sum(:impressions), clicks: ads.sum(:link_clicks), days: ads.distinct.count(:day) }
+    @week_summary = IgInsights::WeekSummary.new(rows: @week_rows, sets: @week_sets, days: @week_days, ads: @week_ads).call
   end
 
   def median(vals)

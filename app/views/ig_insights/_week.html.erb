@@ -10,13 +10,48 @@
   .igw-cell.on { background: #fff7ed; border-color: #fdba74; }
   .igw-cell.off { background: var(--soft); color: #9ca3af; }
   .igw-cell b { display: block; font-size: 18px; }
+  .igw-cell.on.best { background: #15803d; border-color: #15803d; color: #fff !important; }
+  .igw-cell.on.good { background: #dcfce7; border-color: #86efac; color: #14532d !important; }
+  .igw-cell.on.low { background: #fef2f2; border-color: #fecaca; color: #991b1b !important; }
+  .igw-key { display: inline-block; padding: 1px 10px; margin: 0 4px; border-radius: 6px; border: 1px solid var(--line); font-size: 14px; }
+  .igw-key.on { background: #fff7ed; border-color: #fdba74; }
+  .igw-key.best { background: #15803d; border-color: #15803d; color: #fff; }
+  .igw-key.good { background: #dcfce7; border-color: #86efac; color: #14532d; }
+  .igw-key.low { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
   .igw-best { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
   .igw-best .c { display: flex; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
   .igw-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
   .igw-kpis div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
   .igw-kpis b { display: block; font-size: 26px; }
+  .igw-sum { background: #fffaf0; border: 1px solid #f1dfb8; border-radius: 12px; padding: 16px 20px; }
+  .igw-head { font-size: 21px; font-weight: 700; margin: 4px 0 12px; }
+  .igw-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 8px 32px; }
+  .igw-cols h6 { font-size: 17px; font-weight: 700; color: var(--mute); margin: 0 0 6px; }
+  .igw-cols ul, .igw-cols ol { margin: 0; padding-left: 1.3em; }
+  .igw-cols li { margin-bottom: 6px; line-height: 1.55; }
+  .igw-cav { margin: 10px 0 0; font-size: 15px; }
   @media (max-width: 900px) { .igw-grid { grid-template-columns: 110px repeat(7, 80px); overflow-x: auto; } }
 </style>
+
+<% if @week_summary %>
+<section class="igb-sec igw-sum">
+  <h5>這週結論 <span class="igb-muted" style="font-size:15px;font-weight:400">（照這週數字自動產生）</span></h5>
+  <p class="igw-head"><%= @week_summary.headline %></p>
+  <div class="igw-cols">
+    <div>
+      <h6>看到什麼</h6>
+      <ul><% @week_summary.findings.each do |f| %><li><%= f %></li><% end %></ul>
+    </div>
+    <% if @week_summary.actions.any? %>
+    <div>
+      <h6>下週建議</h6>
+      <ol><% @week_summary.actions.each do |a| %><li><%= a %></li><% end %></ol>
+    </div>
+    <% end %>
+  </div>
+  <p class="igb-muted igw-cav">注意：<%= @week_summary.caveats.join("；") %>。</p>
+</section>
+<% end %>
 
 <% total_story_days = @week_rows.sum { |r| r[:story_days] } %>
 <% firsts = @week_best.map { |_, x| x.first.reach } %>
@@ -38,10 +73,14 @@
     <% @week_days.each do |d| %><div class="h"><%= d.month %>/<%= d.day %>（<%= wd[d.wday] %>）</div><% end %>
     <% @week_rows.each do |r| %>
       <div class="who"><%= r[:product] %></div>
+      <% vals = @week_days.filter_map { |d| @week_sets[d].find { |x| x.key == r[:key] }&.first&.reach } %>
+      <% avg = vals.size >= 2 ? vals.sum.to_f / vals.size : nil %>
       <% @week_days.each do |d| %>
         <% s = @week_sets[d].find { |x| x.key == r[:key] } %>
         <% if s %>
-          <%= link_to ig_insights_path(tab: "home", day: d.iso8601, account: r[:key]), class: "igw-cell on" do %>
+          <% v = s.first&.reach %>
+          <% tone = avg && v ? (v == vals.max ? "best" : (v >= avg * 1.1 ? "good" : (v <= avg * 0.6 ? "low" : ""))) : "" %>
+          <%= link_to ig_insights_path(tab: "home", day: d.iso8601, account: r[:key]), class: "igw-cell on #{tone}", title: (avg ? "這個帳號這週平均首張 #{number_with_delimiter(avg.round)}" : nil) do %>
             <b><%= s.first&.reach ? n.(s.first.reach) : "—" %></b><%= s.cards.size %> 張<% if s.clicks %>・點 <%= s.clicks %><% end %>
           <% end %>
         <% else %>
@@ -50,7 +89,8 @@
       <% end %>
     <% end %>
   </div>
-  <p class="igb-muted mt-2">格子大數字＝那天首張觸及。</p>
+  <p class="igb-muted mt-2">格子大數字＝那天首張觸及。顏色是跟<b>同一個帳號這週的平均</b>比（各帳號粉絲數差很多，不跨帳號比）：
+    <span class="igw-key best">這週最高</span><span class="igw-key good">高於平均 10% 以上</span><span class="igw-key on">差不多</span><span class="igw-key low">低於平均 40% 以上</span>　只發 1 天的帳號不上色。</p>
 </section>
 
 <section class="igb-sec">
