@@ -87,6 +87,14 @@ class EatingSchedulesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "已做（"
   end
 
+  test "回訪紀錄的說明照客人身分寫：皇冠會員出現在今天要跟進，其他人出現在回訪日到了分頁" do
+    get customer_eating_schedule_path(@c)
+    assert_includes response.body, "回訪日到了（非皇冠）」分頁"
+    CrownMember.create!(shopline_customer_id: @c.id, tier: "gold", best_tier: "gold")
+    get customer_eating_schedule_path(@c)
+    assert_includes response.body, "（她是皇冠會員）"
+  end
+
   test "只有客戶或皇冠會員頁權限的人能用" do
     sign_out @user
     role = Role.create!(key: "cs_eat", name: "客服")

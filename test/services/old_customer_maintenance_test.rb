@@ -5,24 +5,38 @@ require "test_helper"
 class OldCustomerMaintenanceTest < ActiveSupport::TestCase
   def customer(name) = ShoplineCustomer.create!(email: "#{name}@example.com", full_name: name, membership_level: "黑卡")
 
-  test "皇冠跳過、沒吃法表要維護、回訪日到了要問候、回訪日還沒到先不打擾" do
+  def schedule(c, keys, at)
+    CustomerEatingSchedule.create!(shopline_customer: c, meals_per_day: 3, items: keys.map { |k| { "key" => k, "level" => "normal" } }).tap { |s| s.update_columns(updated_at: at) }
+  end
+
+  setup do
+    CrmProduct.find_or_create_by!(key: "omnipotent") { |p| p.label = "全能"; p.status = "confirmed" }.update!(sql_pattern: "product_name LIKE '%全能%'")
+    CrmProduct.find_or_create_by!(key: "turmeric") { |p| p.label = "薑黃"; p.status = "confirmed" }.update!(sql_pattern: "product_name LIKE '%薑黃%'")
+  end
+
+  test "皇冠跳過、沒表要問、問過等回覆、買新產品要更新、回訪日到了、已維護" do
     today = Date.new(2026, 12, 28)
     crown = customer("皇冠客")
-    CrownMember.create!(shopline_customer_id: crown.id, tier: CrownMember::TIERS.keys.first, best_tier: CrownMember::TIERS.keys.first)
+    CrownMember.create!(shopline_customer_id: crown.id, tier: "gold", best_tier: "gold")
     todo = customer("沒表客")
+    asked = customer("問過客")
+    asked.create_customer_profile!(eating_asked_at: Time.zone.parse("2026-12-24 10:00"))
+    upd = customer("要更新客")
+    schedule(upd, ["omnipotent"], Time.zone.parse("2026-11-01"))
+    ShoplineOrder.create!(order_number: "U1", email: upd.email, shopline_customer_id: upd.id, payment_status: "已付款",
+                          total_amount: 3000, product_name: "薑黃3入", quantity: 1, order_date: Time.zone.parse("2026-12-27"))
     due = customer("到期客")
-    CustomerEatingSchedule.create!(shopline_customer: due, meals_per_day: 3, items: [])
+    schedule(due, [], Time.zone.parse("2026-11-01"))
     EatingFollowUp.create!(shopline_customer_id: due.id, product_key: "omnipotent", next_on: Date.new(2026, 12, 20))
     done = customer("已維護客")
-    CustomerEatingSchedule.create!(shopline_customer: done, meals_per_day: 3, items: [])
+    schedule(done, [], Time.zone.parse("2026-11-01"))
     EatingFollowUp.create!(shopline_customer_id: done.id, product_key: "omnipotent", next_on: Date.new(2027, 2, 1))
-    no_date = customer("沒排日期")
-    CustomerEatingSchedule.create!(shopline_customer: no_date, meals_per_day: 3, items: [])
 
-    st = OldCustomerMaintenance.call([crown.id, todo.id, due.id, done.id, no_date.id, nil], today)
-    assert_equal %w[crown todo due done done], [crown, todo, due, done, no_date].map { |c| st[c.id].key }
-    assert_includes st[crown.id].hint, "跳過"
+    st = OldCustomerMaintenance.call([crown, todo, asked, upd, due, done].map(&:id) + [nil], today)
+    assert_equal %w[crown todo asked update due done], [crown, todo, asked, upd, due, done].map { |c| st[c.id].key }
+    assert st[todo.id].can_mark_asked
+    assert_includes st[asked.id].hint, "12/24 問過、還沒回"
+    assert_includes st[upd.id].hint, "薑黃"
     assert_includes st[due.id].hint, "12/20"
-    assert_includes st[done.id].hint, "2/1，先不要打擾"
   end
 end

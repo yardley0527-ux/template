@@ -137,7 +137,12 @@
 
 <div class="card mb-4" id="follow-ups"><div class="card-body">
   <h5 class="mb-1">🔒 回訪紀錄 <small class="text-muted">只有同事看得到，不會印給客人</small></h5>
-  <div class="small text-muted mb-2">按品項記：同一個人可能全能還很多、清纖粉快沒了。填了「下次回訪日」，到那天這位客人會出現在皇冠會員「今天要跟進」。</div>
+  <div class="small text-muted mb-2">按品項記：同一個人可能全能還很多、清纖粉快沒了。填了「下次回訪日」，到那天這位客人會出現在
+    <% if CrownMember.current.exists?(shopline_customer_id: @customer.id) %>
+      <%= link_to "皇冠會員「今天要跟進」", crown_members_path(view: "today") %>（她是皇冠會員）。
+    <% else %>
+      <%= link_to "每日訂單明細「回訪日到了（非皇冠）」分頁", daily_orders_path(tab: "revisit_due") %>（她不是皇冠會員）。
+    <% end %></div>
   <% if @follow_up_keys.empty? %><div class="text-muted">先在上面勾產品，或客人最近有買過，這裡就會出現對應的品項。</div><% end %>
   <% @follow_up_keys.each do |key| %>
     <% hist = Array(@follow_ups[key]); last = hist.first %>

@@ -63,4 +63,18 @@ class DailyOrdersRevisitListsTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "還有 8 瓶"
     assert_not_includes response.body, "已再回訪"
   end
+
+  test "舊客黑卡：按「已詢問吃法時間」後變成已詢問，可以取消" do
+    c = customer("黑卡待問", "黑卡")
+    order(c, "BG0", "2026-09-01 10:00", 5_000)
+    order(c, "BG1", "2026-12-22 10:00", 8_000)
+    get daily_orders_path(start_date: @day, end_date: @day, tab: "old")
+    assert_includes response.body, "⚠️ 還沒維護"
+    post mark_eating_asked_daily_orders_path(customer_id: c.id)
+    assert c.reload.customer_profile.eating_asked_at.present?
+    get daily_orders_path(start_date: @day, end_date: @day, tab: "old")
+    assert_includes response.body, "💬 已詢問吃法時間"
+    post mark_eating_asked_daily_orders_path(customer_id: c.id, undo: 1)
+    assert_nil c.reload.customer_profile.eating_asked_at
+  end
 end

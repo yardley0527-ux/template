@@ -116,6 +116,15 @@ class DailyOrdersController < ApplicationController
     head :ok
   end
 
+  # 舊客「已詢問吃法時間」：私訊問過做吃法表要用的問題，還沒回就不用重問（undo=1 取消）
+  def mark_eating_asked
+    customer = ShoplineCustomer.find(params[:customer_id])
+    profile  = customer.customer_profile || customer.build_customer_profile
+    profile.update!(eating_asked_at: params[:undo].present? ? nil : Time.current)
+    redirect_back fallback_location: daily_orders_path(tab: "old"),
+                  notice: params[:undo].present? ? "已取消「已詢問吃法時間」。" : "已記下：#{customer.full_name} 已詢問吃法時間。"
+  end
+
   def update_customer_type
     value = params[:value].to_s.presence
     return head :bad_request if value.present? && !CustomerProfile::CUSTOMER_TYPE_OPTIONS.include?(value)

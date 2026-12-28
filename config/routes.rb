@@ -132,6 +132,7 @@ Rails.application.routes.draw do
   get  '/daily_orders/export',      to: 'daily_orders#export',        as: :export_daily_orders
   post '/daily_orders/toggle_customer_flag', to: 'daily_orders#toggle_customer_flag', as: :toggle_daily_orders_customer_flag
   post '/daily_orders/update_customer_type', to: 'daily_orders#update_customer_type', as: :update_daily_orders_customer_type
+  post '/daily_orders/mark_eating_asked', to: 'daily_orders#mark_eating_asked', as: :mark_eating_asked_daily_orders
   post '/order_gift_records/upsert', to: 'order_gift_records#upsert',  as: :upsert_order_gift_record
   get  '/member_contacts',                to: 'member_contacts#index',          as: :member_contacts
   get  '/member_contacts/export',        to: 'member_contacts#export',         as: :member_contacts_export

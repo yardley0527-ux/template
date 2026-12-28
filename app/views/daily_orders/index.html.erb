@@ -5,6 +5,10 @@
   .mt-st.due,.mt-st-box.due{background:#fff4c2;color:#7a5a00}
   .mt-st.done,.mt-st-box.done{background:#e3f4e1;color:#2f6b2a}
   .mt-st.crown,.mt-st-box.crown{background:#eee;color:#666}
+  .mt-st.asked,.mt-st-box.asked{background:#e6eefb;color:#2c4f86}
+  .mt-st.update,.mt-st-box.update{background:#f3e6fb;color:#6a2c86}
+  .mt-ask-btn{border:1px solid #9a4a0b;background:#fff;color:#9a4a0b;border-radius:5px;font-size:0.76rem;padding:1px 8px}
+  .mt-undo-btn{border:0;background:none;color:#2c4f86;text-decoration:underline;font-size:0.72rem;padding:0 4px}
 </style>
 <%# app/views/daily_orders/index.html.erb %>
 <% content_for :page_title, "每日訂單明細" %>
@@ -156,6 +160,8 @@
         <% st = rows.filter_map { |r| @maintenance[r.shopline_customer_id] }.group_by(&:key).transform_values(&:size) %>
         <span class="small text-muted ms-2">
           <% if st["todo"] %><span class="mt-st todo">還沒維護 <%= st["todo"] %></span><% end %>
+          <% if st["asked"] %><span class="mt-st asked">已詢問 <%= st["asked"] %></span><% end %>
+          <% if st["update"] %><span class="mt-st update">要更新 <%= st["update"] %></span><% end %>
           <% if st["due"] %><span class="mt-st due">回訪日到了 <%= st["due"] %></span><% end %>
           <% if st["done"] %><span class="mt-st done">已維護 <%= st["done"] %></span><% end %>
           <% if st["crown"] %><span class="mt-st crown">皇冠 <%= st["crown"] %>（跳過）</span><% end %>
@@ -206,7 +212,13 @@
                   <span class="badge bg-danger ms-1" title="黑名單客人">不要傳訊</span>
                 <% end %>
                 <% if show_mt && (mt = @maintenance[row.shopline_customer_id]) %>
-                  <div class="mt-st-box <%= mt.key %>"><b><%= mt.label %></b><br><%= mt.hint %></div>
+                  <div class="mt-st-box <%= mt.key %>"><b><%= mt.label %></b><br><%= mt.hint %>
+                    <% if mt.can_mark_asked %>
+                      <%= button_to "☐ 已詢問吃法時間", mark_eating_asked_daily_orders_path(customer_id: row.shopline_customer_id), class: "mt-ask-btn", form: { class: "mt-1" } %>
+                    <% elsif mt.key == "asked" %>
+                      <%= button_to "取消", mark_eating_asked_daily_orders_path(customer_id: row.shopline_customer_id, undo: 1), class: "mt-undo-btn", form: { class: "d-inline" } %>
+                    <% end %>
+                  </div>
                 <% end %>
               </td>
               <td style="overflow:hidden;">
