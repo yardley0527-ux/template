@@ -19,10 +19,11 @@ class CrownMembersController < ApplicationController
     @view = VIEWS.key?(params[:view]) ? params[:view] : "today"
     @level = params[:level].to_s.strip
 
-    urgent = CrownMember.current.where("cardinality(missed_months) >= ?", CrownMember::GRACE_MONTHS)
-    today_queue = follow_up_queue(urgent)
+    q = CrownTodayQueue.new(@today)
+    urgent = q.urgent
+    today_queue = q.queue
     tiers = CrownMember.group(:tier).count
-    @done_today = done_today_count(today_queue)
+    @done_today = q.done_count
     @counts = { "today" => today_queue.count, "diamond" => tiers["diamond"].to_i, "gold" => tiers["gold"].to_i,
                 "urgent" => urgent.count, "lapsed" => tiers[nil].to_i }
 
@@ -76,25 +77,6 @@ class CrownMembersController < ApplicationController
 
   def follow_up_params
     params.require(:crown_follow_up).permit(:situation, :reply, :next_step, :next_follow_up_on)
-  end
-
-  # 今天要跟進：最新一筆紀錄的下次跟進日已到；或從沒跟進過、本月沒達標就會掉級的人
-  # 今天已處理：今天有人記過跟進或回訪紀錄、而且已經不在今天清單上的皇冠會員
-  def done_today_count(today_queue)
-    since = @today.in_time_zone(TZ).beginning_of_day
-    touched = CrownMember.current.where(shopline_customer_id: CrownFollowUp.where("created_at >= ?", since).select(:shopline_customer_id))
-                         .or(CrownMember.current.where(shopline_customer_id: EatingFollowUp.where("created_at >= ?", since).select(:shopline_customer_id)))
-    touched.where.not(id: today_queue.select(:id)).count
-  end
-
-  def follow_up_queue(urgent)
-    due_ids = CrownFollowUp.latest_per_customer.where("next_follow_up_on <= ?", @today).select(:shopline_customer_id)
-    # 吃法表回訪紀錄（按品項）排的下次回訪日到了，也要出現在今天要跟進
-    eating_due = EatingFollowUp.latest_per_product.where("next_on <= ?", @today).select(:shopline_customer_id)
-    CrownMember.current.where(shopline_customer_id: due_ids)
-               .or(CrownMember.current.where(shopline_customer_id: eating_due))
-               .or(CrownMember.current.where(id: urgent.select(:id))
-                              .where.not(shopline_customer_id: CrownFollowUp.select(:shopline_customer_id)))
   end
 
   # { customer_id => { 月初日期 => 金額 } }（已付款，同一張訂單取 MAX(total_amount)，台灣時間月份）
