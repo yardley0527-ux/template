@@ -81,7 +81,7 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
       assert_includes body, "有點擊"
       assert_includes body, "限動已過期，沒存到圖"
       assert_includes body, 'href="#lb-b1"'
-      assert_match(/igb-grey">.*chloechao0527.*沒發/m, body)
+      assert_match(/igb-grey">.*Chloe IG.*沒發/m, body)
       assert_includes body, "-32%"
     end
   end
@@ -140,7 +140,7 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
       assert_includes body, "這週結論"
       assert_match(/igw-cell on best[^>]*>\s*<b>5,958/, body)
       assert_match(/igw-cell on low[^>]*>\s*<b>1,380/, body)
-      assert_includes body, "觸及主要靠 @chloechao0527"
+      assert_includes body, "觸及主要靠 Chloe IG"
       assert_includes body, "沒有連結點擊數字"
       assert_includes body, "放連結貼紙"
       assert_includes body, "只發了 1 天：@shengting.slim"
