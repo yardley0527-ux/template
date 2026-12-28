@@ -283,12 +283,15 @@ module Importing
 
       return nil unless customer
 
+      # 姓名、IG、城市以會員報表（CustomersReportImporter）為準：訂單上的值是客人每次結帳
+      # 隨手填的（常打錯、填 email、用舊帳號），只在會員資料還空白時才拿來補，不覆蓋。
+      # 這樣「先匯會員、再匯訂單」也不會把會員報表的 IG 蓋掉。
       customer.assign_attributes(
-        full_name:         raw[:customer_name]&.to_s&.strip.presence || customer.full_name,
+        full_name:         customer.full_name.presence || raw[:customer_name]&.to_s&.strip.presence,
         email:             email || customer.email,
-        mobile_phone:      phone || customer.mobile_phone,  # ← 改這裡
-        instagram_account: ig || customer.instagram_account,
-        city:              raw[:city]&.to_s&.strip.presence || customer.city
+        mobile_phone:      phone || customer.mobile_phone,
+        instagram_account: customer.instagram_account.presence || ig,
+        city:              customer.city.presence || raw[:city]&.to_s&.strip.presence
       )
       # membership_level 不從訂單檔回填：訂單上的「會員等級」是下單當下的歷史快照，
       # 重跑舊訂單檔會用過期的卡別覆蓋掉會員報表剛同步好的目前卡別，之前因此讓同一次

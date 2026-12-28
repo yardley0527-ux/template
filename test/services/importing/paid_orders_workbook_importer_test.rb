@@ -32,6 +32,31 @@ module Importing
        "", "已付款", email, "", "信用卡", "一般會員", "台北"]
     end
 
+    test "order import does not overwrite the member's IG, name or city from the customers report" do
+      ShoplineCustomer.create!(email: "member@example.com", instagram_account: "real_ig",
+                               full_name: "會員本名", city: "台中")
+      import_csv([[ "#20260115120000901", "2026-01-15", "結帳亂填", "清纖粉2", "", 3683, 1,
+                    "", "已付款", "member@example.com", "typo ig", "信用卡", "一般會員", "高雄" ]])
+
+      c = ShoplineCustomer.find_by(email: "member@example.com")
+      assert_equal "real_ig", c.instagram_account
+      assert_equal "會員本名", c.full_name
+      assert_equal "台中", c.city
+      # 訂單本身仍保留結帳時填的 IG
+      assert_equal "typo ig", ShoplineOrder.find_by(order_number: "#20260115120000901").instagram_account
+    end
+
+    test "order import fills IG, name and city when the member has none" do
+      ShoplineCustomer.create!(email: "blank@example.com")
+      import_csv([[ "#20260115120000902", "2026-01-15", "新客", "清纖粉2", "", 3683, 1,
+                    "", "已付款", "blank@example.com", "@New_IG", "信用卡", "一般會員", "高雄" ]])
+
+      c = ShoplineCustomer.find_by(email: "blank@example.com")
+      assert_equal "new_ig", c.instagram_account
+      assert_equal "新客", c.full_name
+      assert_equal "高雄", c.city
+    end
+
     test "total_amount present-then-blank across imports does not create a duplicate row" do
       order_number = "#20260115120000001"
       import_csv([row(order_number: order_number, product_name: "清纖粉2",
