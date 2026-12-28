@@ -160,7 +160,7 @@ class CrownMembersFollowUpTest < ActionDispatch::IntegrationTest
     conv = IgConversation.create!(account_key: "chloechao0527", conversation_id: "cv1", customer_igsid: "U9", customer_username: "may.lin")
     IgMessage.create!(ig_conversation: conv, message_id: "mm1", from_customer: false, text: IgMessage::OLD_PLACEHOLDER, sent_at: 1.day.ago)
     get crown_members_path(view: "today")
-    assert_includes response.body, 'href="https://ig.me/m/may.lin"'
+    assert_includes response.body, 'href="https://www.instagram.com/may.lin/"'
     assert_includes response.body, "CRM 顯示不出來，請到 IG 對話裡看"
   end
 

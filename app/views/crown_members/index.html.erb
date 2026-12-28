@@ -298,7 +298,7 @@
                     <% end %>
                   </div>
                   <h6>最近 IG 私訊
-                    <% if pr[:ig] %><a class="ig-open" href="https://ig.me/m/<%= pr[:ig] %>" target="_blank" rel="noopener noreferrer">💬 打開 IG 對話 ↗</a><% end %>
+                    <% if pr[:ig] %><a class="ig-open" href="https://www.instagram.com/<%= pr[:ig] %>/" target="_blank" rel="noopener noreferrer" title="打開她的 IG 主頁，按「傳送訊息」就是跟她的對話">💬 打開 IG 對話 ↗</a><span class="text-muted small fw-normal ms-1">（開她的 IG 主頁，按「傳送訊息」）</span><% end %>
                   </h6>
                   <% if pr[:messages].present? %>
                     <% pr[:messages].each do |msg| %>
