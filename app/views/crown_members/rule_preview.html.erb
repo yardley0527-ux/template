@@ -1,0 +1,29 @@
+<% content_for :title, "皇冠新規則試算" %>
+<div class="container-fluid py-3" style="max-width:1100px">
+  <h4 class="mb-1">皇冠新規則試算：一個月買足兩個月的門檻也算</h4>
+  <p class="text-muted mb-3">
+    只試算，不會改任何人的等級。新規則：一個月（整月所有已付款訂單加總）滿 $60,000 → 💎 鑽石皇冠；滿 $40,000 → 👑 黃金皇冠。
+    降級／取消規則不變（連續 2 個整月沒達標）。以 <%= @today.strftime('%Y/%-m/%-d') %> 的訂單計算。
+  </p>
+  <div class="d-flex mb-3" style="gap:12px">
+    <div class="card p-3"><div class="text-muted small">新增 💎 鑽石皇冠</div><div style="font-size:28px;font-weight:700"><%= @new_diamond %> 位</div></div>
+    <div class="card p-3"><div class="text-muted small">新增 👑 黃金皇冠</div><div style="font-size:28px;font-weight:700"><%= @new_gold %> 位</div></div>
+    <div class="card p-3"><div class="text-muted small">👑 黃金升 💎 鑽石</div><div style="font-size:28px;font-weight:700"><%= @upgraded %> 位</div></div>
+    <div class="card p-3"><div class="text-muted small">合計會多跟進</div><div style="font-size:28px;font-weight:700"><%= @new_diamond + @new_gold %> 位</div></div>
+  </div>
+  <table class="table table-sm table-bordered bg-white">
+    <thead class="thead-light"><tr><th>客人</th><th>會員卡別</th><th>現在</th><th>新規則</th><th>單月滿 4 萬的月份</th></tr></thead>
+    <tbody>
+      <% @changes.each do |h| c = h[:c] %>
+        <tr>
+          <td><%= link_to (c&.full_name.presence || "（沒有名字）"), customer_path(c) if c %></td>
+          <td><%= c&.membership_level.presence || "一般會員" %></td>
+          <td><%= h[:from] ? CrownMember.tier_name(h[:from]) : "—" %></td>
+          <td><b><%= CrownMember.tier_name(h[:to]) %></b></td>
+          <td><%= h[:big].last(4).map { |m, a| "#{m}：$#{number_with_delimiter(a.to_i)}" }.join("、") %></td>
+        </tr>
+      <% end %>
+      <% if @changes.empty? %><tr><td colspan="5" class="text-muted">新規則不會多出任何人。</td></tr><% end %>
+    </tbody>
+  </table>
+</div>

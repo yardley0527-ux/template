@@ -169,4 +169,13 @@ class CrownMembersFollowUpTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "⚠️ 還沒做：私訊問完三件事後"
     assert_includes response.body, "另外也要做：<strong>客製吃法表還沒做</strong>"
   end
+
+  test "新規則試算頁：列出一個月滿 6 萬的新客，不改資料" do
+    c = ShoplineCustomer.create!(full_name: "試算大單", email: "pv@x.com", membership_level: "銀卡")
+    ShoplineOrder.create!(shopline_customer: c, order_number: "PV1", order_date: Time.current, total_amount: 101_289, payment_status: "已付款")
+    get crown_rule_preview_path
+    assert_response :success
+    assert_includes response.body, "試算大單"
+    assert_nil CrownMember.find_by(shopline_customer_id: c.id)
+  end
 end

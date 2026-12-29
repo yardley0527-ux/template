@@ -73,7 +73,47 @@ class CrownMembersController < ApplicationController
     end
   end
 
+  # 試算新規則「一個月買足兩個月的門檻也算」：會多出／升級哪些人（只算，不改資料）
+  def rule_preview
+    @today = Time.current.in_time_zone(TZ).to_date
+    rows = CrownMemberSync.new(@today, single_month: true).build_rows
+    now = CrownMember.pluck(:shopline_customer_id, :tier).to_h
+    @changes = rows.filter_map do |cid, r|
+      next if r[:tier].nil? || r[:tier] == now[cid]
+      next if now[cid] == "diamond"
+
+      [cid, now[cid], r[:tier]]
+    end
+    customers = ShoplineCustomer.where(id: @changes.map(&:first)).index_by(&:id)
+    @big = big_months(@changes.map(&:first))
+    @changes = @changes.map { |cid, from, to| { c: customers[cid], from: from, to: to, big: @big[cid] || [] } }
+                       .sort_by { |h| [h[:to] == "diamond" ? 0 : 1, -(h[:big].map(&:last).max || 0)] }
+    @new_diamond = @changes.count { |h| h[:to] == "diamond" && h[:from].nil? }
+    @new_gold = @changes.count { |h| h[:to] == "gold" && h[:from].nil? }
+    @upgraded = @changes.count { |h| h[:from] == "gold" }
+  end
+
   private
+
+  # { customer_id => [[月份, 金額]…] }：單月消費滿 $40,000 的月份（最近 4 個月）
+  def big_months(ids)
+    return {} if ids.empty?
+
+    sql = <<~SQL
+      WITH o AS (
+        SELECT shopline_customer_id cid, order_number, MIN(order_date) d, MAX(total_amount) amt
+        FROM shopline_orders
+        WHERE payment_status = '已付款' AND shopline_customer_id IN (:ids) AND order_number IS NOT NULL AND order_number <> ''
+        GROUP BY 1, 2
+      )
+      SELECT cid, to_char(date_trunc('month', d AT TIME ZONE 'UTC' AT TIME ZONE :tz), 'YYYY-MM') m, SUM(amt) FROM o
+      GROUP BY 1, 2 HAVING SUM(amt) >= :big ORDER BY 2
+    SQL
+    rows = ActiveRecord::Base.connection.select_rows(
+      ActiveRecord::Base.sanitize_sql([sql, { ids: ids, tz: TZ, big: CrownMember::GOLD_THRESHOLD * 2 }])
+    )
+    rows.each_with_object(Hash.new { |h, k| h[k] = [] }) { |(cid, m, amt), h| h[cid.to_i] << [m, amt.to_f] }
+  end
 
   def follow_up_params
     params.require(:crown_follow_up).permit(:situation, :reply, :next_step, :next_follow_up_on)

@@ -8,8 +8,10 @@ class CrownMemberSync
 
   def self.call(today: Time.current.in_time_zone(TZ).to_date) = new(today).call
 
-  def initialize(today)
+  # single_month: true＝試算新規則「一個月買足兩個月的門檻（黃金 4 萬／鑽石 6 萬）也算連續 2 個月」，只給試算頁用，不寫資料庫
+  def initialize(today, single_month: false)
     @today = today
+    @single_month = single_month
     @current = today.beginning_of_month
   end
 
@@ -39,10 +41,12 @@ class CrownMemberSync
     monthly.each_with_object({}) do |(cid, month_amts), out|
       gold_list = month_amts.map(&:first)
       diamond_list = month_amts.select { |_, a| a >= CrownMember::DIAMOND_THRESHOLD }.map(&:first)
-      g = status(gold_list)
+      gold_big = @single_month ? month_amts.select { |_, a| a >= CrownMember::GOLD_THRESHOLD * 2 }.map(&:first) : []
+      diamond_big = @single_month ? month_amts.select { |_, a| a >= CrownMember::DIAMOND_THRESHOLD * 2 }.map(&:first) : []
+      g = status(gold_list, gold_big)
       next unless g[:ever]
 
-      d = status(diamond_list)
+      d = status(diamond_list, diamond_big)
       tier = if d[:active] then "diamond" elsif g[:active] then "gold" end
       cur = tier == "diamond" ? d : g
       missed_from = (tier == "diamond" ? diamond_list : gold_list).last
@@ -89,16 +93,18 @@ class CrownMemberSync
   end
 
   # 一種等級的狀態：ever 曾經連續 2 個月、active 目前有效、streak 這段最長連續、since 這段起始、longest 全歷史最長
-  def status(months)
+  # big：一個月就買足兩個月門檻的月份（試算新規則用），含這種月份的一段也算達到連續 2 個月
+  def status(months, big = [])
     all_runs = consecutive_runs(months)
-    return { ever: false, active: false, longest: all_runs.map(&:size).max.to_i } unless all_runs.any? { |r| r.size >= CrownMember::MIN_STREAK }
+    ok = ->(r) { r.size >= CrownMember::MIN_STREAK || (r & big).any? }
+    return { ever: false, active: false, longest: all_runs.map(&:size).max.to_i } unless all_runs.any?(&ok)
 
     chain = latest_chain(months)
     runs = consecutive_runs(chain)
-    best = runs.max_by(&:size)
-    active = best.size >= CrownMember::MIN_STREAK && gap(chain.last, @current) < CrownMember::GRACE_MONTHS
+    best = runs.select(&ok).max_by(&:size) || runs.max_by(&:size)
+    active = ok.call(best) && gap(chain.last, @current) < CrownMember::GRACE_MONTHS
     { ever: true, active: active, streak: best.size,
-      since: runs.find { |r| r.size >= CrownMember::MIN_STREAK }&.first, longest: all_runs.map(&:size).max }
+      since: runs.find(&ok)&.first, longest: all_runs.map(&:size).max }
   end
 
   # 從最新往回找，達標月份之間空了 GRACE 個以上整月就斷開
