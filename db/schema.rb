@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_29_120000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_29_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -1696,6 +1696,18 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_120000) do
     t.index ["muse_account_id", "external_id"], name: "index_muse_records_on_muse_account_id_and_external_id", unique: true, where: "(external_id IS NOT NULL)"
     t.index ["muse_account_id"], name: "index_muse_records_on_muse_account_id"
     t.index ["received_at"], name: "index_muse_records_on_received_at"
+  end
+
+  create_table "muse_sync_channels", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "kind", default: "room", null: false
+    t.string "frequency", default: "daily", null: false
+    t.integer "due_hour", default: 12, null: false
+    t.string "record_type"
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_muse_sync_channels_on_name", unique: true
   end
 
   create_table "notifications", force: :cascade do |t|

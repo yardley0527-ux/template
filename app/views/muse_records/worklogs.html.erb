@@ -38,7 +38,7 @@
       <% p = r.payload; customers = r.worklog_customers; done = p["crm_done"].is_a?(Hash) ? p["crm_done"] : {} %>
       <div class="log" id="log-<%= r.id %>">
         <h5><%= r.title.presence || "（沒有標題）" %></h5>
-        <div class="muted"><%= r.worklog_date.strftime("%-m/%-d") %>・<%= r.muse_account&.product_name %>・CRM 收到 <%= r.received_at.in_time_zone("Asia/Taipei").strftime("%-m/%-d %H:%M") %></div>
+        <div class="muted"><%= r.worklog_date.strftime("%-m/%-d") %><%= "・#{p['room']}" if p["room"].present? %>・<%= r.muse_account&.product_name %>・CRM 收到 <%= r.received_at.in_time_zone("Asia/Taipei").strftime("%-m/%-d %H:%M") %></div>
 
         <% if p["asked"].present? %><div class="lbl">Chloe 交代</div><div class="txt"><%= p["asked"] %></div><% end %>
         <% if p["findings"].present? %><div class="lbl">aespa 查到</div><div class="txt"><%= p["findings"] %></div><% end %>
@@ -103,6 +103,7 @@
   "type": "工作紀錄",
   "id": "worklog-2026-12-29-破萬新客沒聊過",   ← 同一件事重送只會更新，同事打的勾會保留
   "date": "2026-12-29",
+  "room": "CRM｜每日破萬客人",                ← 在哪個聊天室做的（照 Muse 聊天室名稱）
   "title": "破萬新客有 10 位沒在 IG 聊過",
   "asked": "Chloe 交代的事（她的原話或重點）",
   "findings": "aespa 查到什麼（數字、怎麼查的）",

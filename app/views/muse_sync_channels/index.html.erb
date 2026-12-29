@@ -1,0 +1,108 @@
+<%# app/views/muse_sync_channels/index.html.erb：Muse 每個聊天室最後一次送資料進 CRM 是什麼時候 %>
+<% content_for :page_title, "Muse 同步狀態" %>
+<%
+  tz = MuseSyncChannel::TZ
+  fmt = ->(t) { t && (t.in_time_zone(tz).to_date == Time.current.in_time_zone(tz).to_date ? "今天 #{t.in_time_zone(tz).strftime('%H:%M')}" : t.in_time_zone(tz).strftime("%-m/%-d %H:%M")) }
+  badge = { "ok" => ["#e6f4ea", "#1e7e34", "✅"], "waiting" => ["#fff8e1", "#8a6d1f", "⏳"], "missing" => ["#fdecea", "#c0392b", "🔴"], "idle" => ["#f3f4f6", "#6b7280", "・"] }
+%>
+<style>
+  .ms { font-size: 17px; }
+  .ms .muted { color:#6b7280; font-size:15px; }
+  .ms .kpi { font-size:30px; font-weight:700; line-height:1.2; }
+  .ms .card-x { background:#fff; border:1px solid #e5e7eb; border-radius:10px; padding:12px 16px; }
+  .ms .grid4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; }
+  .ms table { font-size:15px; }
+  .ms table td { vertical-align:middle; }
+  .ms .st { display:inline-block; padding:3px 10px; border-radius:999px; font-weight:700; white-space:nowrap; }
+  .ms tr.missing td { background:#fff6f5; }
+  .ms .edit-form { display:none; }
+  .ms tr.editing .edit-form { display:flex; }
+  .ms tr.editing .view-only { display:none; }
+</style>
+
+<div class="ms">
+  <div class="mb-3">
+    <h4 class="fw-bold mb-1">Muse 同步狀態</h4>
+    <p class="muted mb-0">CRM 只收得到 aespa 主動送進來的資料。這裡列出 Muse 每個聊天室最後一次送進 CRM 是什麼時候，該送卻沒送的標紅色。aespa 晚上 7 點讀日報時也會讀到哪些還沒送，要照實跟 Chloe 說。</p>
+  </div>
+
+  <div class="grid4 mb-3">
+    <div class="card-x"><div class="muted">🔴 今天該送沒送</div><div class="kpi" style="color:#c0392b;"><%= @counts["missing"].to_i %></div></div>
+    <div class="card-x"><div class="muted">⏳ 還沒到時間</div><div class="kpi" style="color:#8a6d1f;"><%= @counts["waiting"].to_i %></div></div>
+    <div class="card-x"><div class="muted">✅ 已送</div><div class="kpi" style="color:#1e7e34;"><%= @counts["ok"].to_i %></div></div>
+    <div class="card-x"><div class="muted">有事才送</div><div class="kpi" style="color:#6b7280;"><%= @counts["idle"].to_i %></div></div>
+  </div>
+
+  <% if @unknown.any? %>
+    <div class="card-x mb-3" style="border-color:#efe8d6;background:#fbfaf6;">
+      <b>有聊天室送了資料，但還沒登記在下面的表：</b>
+      <% @unknown.each do |u| %>
+        <div class="d-flex align-items-center flex-wrap mt-2" style="gap:8px;">
+          <span><%= u[:name] %></span><span class="muted">最後 <%= fmt.(u[:last_at]) %>・<%= u[:count] %> 筆</span>
+          <%= form_with model: MuseSyncChannel.new, url: muse_sync_channels_path, local: true, class: "d-inline" do |f| %>
+            <%= f.hidden_field :name, value: u[:name] %><%= f.hidden_field :kind, value: "room" %><%= f.hidden_field :frequency, value: "daily" %><%= f.hidden_field :due_hour, value: 12 %>
+            <%= f.submit "加入（每天送）", class: "btn btn-sm btn-outline-secondary" %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <div class="card-x p-0 mb-3">
+    <table class="table table-sm mb-0">
+      <thead class="thead-light"><tr><th>聊天室／資料</th><th>多久送一次</th><th>狀態</th><th>最後一次送進 CRM</th><th>今天幾筆</th><th></th></tr></thead>
+      <tbody>
+        <% @rows.each do |r| %>
+          <% c = r[:channel]; bg, fg, icon = badge[r[:status]] %>
+          <tr class="<%= r[:status] %>" id="ch-<%= c.id %>">
+            <td>
+              <b><%= c.name %></b>
+              <div class="muted"><%= MuseSyncChannel::KINDS[c.kind] %><%= "・也算「#{c.record_type}」" if c.record_type.present? && c.kind == "room" %></div>
+            </td>
+            <td><%= MuseSyncChannel::FREQUENCIES[c.frequency] %><%= "・#{c.due_hour}:00 前" if c.frequency == "daily" %></td>
+            <td><span class="st" style="background:<%= bg %>;color:<%= fg %>;"><%= icon %> <%= r[:label] %></span></td>
+            <td>
+              <%= fmt.(r[:last_at]) || "—" %>
+              <% if r[:last]&.title.present? %><div class="muted"><%= r[:last].title.truncate(40) %></div><% end %>
+            </td>
+            <td><%= r[:today_count] %></td>
+            <td style="white-space:nowrap;">
+              <span class="view-only"><button type="button" class="btn btn-sm btn-link p-0" onclick="this.closest('tr').classList.add('editing')">修改</button></span>
+              <%= form_with model: c, url: muse_sync_channel_path(c), method: :patch, local: true, class: "edit-form align-items-center", html: { style: "gap:4px;" } do |f| %>
+                <%= f.text_field :name, class: "form-control form-control-sm", style: "width:170px;" %>
+                <%= f.select :frequency, MuseSyncChannel::FREQUENCIES.invert, {}, class: "form-control form-control-sm", style: "width:100px;" %>
+                <%= f.number_field :due_hour, min: 0, max: 23, class: "form-control form-control-sm", style: "width:60px;", title: "每天幾點前" %>
+                <%= f.submit "儲存", class: "btn btn-sm btn-primary" %>
+              <% end %>
+              <% if c.kind == "room" %>
+                <%= button_to "移除", muse_sync_channel_path(c), method: :delete, class: "btn btn-sm btn-link text-muted p-0 view-only", form: { style: "display:inline;", onsubmit: "return confirm('從同步狀態表移除「#{c.name}」？已經送進來的資料不會刪掉。')" } %>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card-x mb-3">
+    <b>新增聊天室</b>
+    <%= form_with model: MuseSyncChannel.new, url: muse_sync_channels_path, local: true, class: "d-flex flex-wrap align-items-center mt-2", html: { style: "gap:6px;" } do |f| %>
+      <%= f.hidden_field :kind, value: "room" %>
+      <%= f.text_field :name, placeholder: "聊天室名稱（跟 Muse 上一樣）", class: "form-control form-control-sm", style: "width:240px;", required: true %>
+      <%= f.select :frequency, MuseSyncChannel::FREQUENCIES.invert, {}, class: "form-control form-control-sm", style: "width:110px;" %>
+      <span class="muted">每天</span><%= f.number_field :due_hour, value: 12, min: 0, max: 23, class: "form-control form-control-sm", style: "width:64px;" %><span class="muted">點前</span>
+      <%= f.submit "加入", class: "btn btn-sm btn-primary" %>
+    <% end %>
+  </div>
+
+  <details class="mt-2">
+    <summary class="muted">怎麼算「有送」</summary>
+    <div class="muted mt-2" style="line-height:1.8;">
+      ・aespa 送進來的資料帶 <code>"room": "聊天室名稱"</code>，就算那個聊天室送的。名稱裡的表情符號、空白、全形符號不影響比對。<br>
+      ・「也算某類型」的聊天室，例如 Chloe｜廣告受眾，收到「廣告報告」也算有送。<br>
+      ・自動資料（IG 私訊、貼文、限動、帳號數據）看類型，不用帶 room。<br>
+      ・每天送的，過了設定的時間還沒收到就變紅色；有事才送的不會變紅。<br>
+      ・aespa 隨時可以讀 <code>GET <%= request.base_url %>/muse/sync_status</code>（用同一把金鑰），看哪些還沒送。
+    </div>
+  </details>
+</div>

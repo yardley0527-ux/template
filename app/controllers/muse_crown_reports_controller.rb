@@ -58,7 +58,8 @@ class MuseCrownReportsController < ActionController::Base
       },
       people: people,
       worklogs: worklog_progress,
-      how_to_report: "這是同事在 CRM 記的皇冠會員跟進／回訪紀錄。請整理給 Chloe：今天處理了幾位、還剩幾位、每位聊到什麼、誰下單、誰沒回、下次什麼時候再跟進。still_to_follow_up 只有查今天才有。worklogs 是你送進 CRM 的工作紀錄名單，同事處理到第幾位（最近 14 天、還沒全部處理完的）。"
+      sync_status: MuseSyncStatusController.payload.slice(:missing, :unregistered_rooms),
+      how_to_report: "這是同事在 CRM 記的皇冠會員跟進／回訪紀錄。請整理給 Chloe：今天處理了幾位、還剩幾位、每位聊到什麼、誰下單、誰沒回、下次什麼時候再跟進。still_to_follow_up 只有查今天才有。worklogs 是你送進 CRM 的工作紀錄名單，同事處理到第幾位（最近 14 天、還沒全部處理完的）。sync_status.missing 是今天該送進 CRM 卻還沒送的聊天室，要照實跟 Chloe 說，不能說「都同步了」。"
     }
   end
 

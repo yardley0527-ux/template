@@ -99,6 +99,7 @@ class SidebarEntry
             { href: muse_records_path,          title: "Muse 資料",      icon: "fa-inbox" },
             { href: performance_muse_records_path, title: "Muse IG 成效", icon: "fa-chart-bar" },
             { href: worklogs_muse_records_path, title: "Chloe × aespa 今日動態", icon: "fa-clipboard-list" },
+            { href: muse_sync_channels_path, title: "Muse 同步狀態", icon: "fa-sync" },
             { href: ad_reports_muse_records_path, title: "廣告日報／週報", icon: "fa-ad" },
             { href: ig_muse_records_path,       title: "Muse IG 私訊管理", icon: "fa-comments" },
             { href: muse_notices_path,          title: "Muse 公告",      icon: "fa-bullhorn" },

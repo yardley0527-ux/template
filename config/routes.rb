@@ -199,6 +199,8 @@ Rails.application.routes.draw do
   get  '/muse/members', to: 'muse_members#show'
   post '/muse/members/query', to: 'muse_members#query'
   get  '/muse/crown_report', to: 'muse_crown_reports#show', as: :muse_crown_report
+  get  '/muse/sync_status', to: 'muse_sync_status#show', as: :muse_sync_status
+  resources :muse_sync_channels, only: [:index, :create, :update, :destroy]
   post '/muse/pr_gifts', to: 'muse_pr_gifts#create'
   get  '/pr_gifts/pending', to: 'pending_pr_gifts#index', as: :pending_pr_gifts
   get  '/muse/notices', to: 'muse_notice_feed#index', as: :muse_notice_feed
