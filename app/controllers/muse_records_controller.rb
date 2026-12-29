@@ -41,6 +41,7 @@ class MuseRecordsController < ApplicationController
                                 .pluck(:shopline_customer_id, Arel.sql("COUNT(DISTINCT order_number)"), Arel.sql("MAX(order_date)"))
                                 .to_h { |id, n, last| [id, [n, last&.in_time_zone("Asia/Taipei")&.to_date]] }
     @aespa_notes = MuseCustomerNote.for_customers(ids)
+    @progress = WorklogProgress.call(@logs)
     @with_schedule = CustomerEatingSchedule.where(shopline_customer_id: ids).distinct.pluck(:shopline_customer_id).to_set
     @crown = CrownMember.where(shopline_customer_id: ids).where.not(tier: nil).pluck(:shopline_customer_id, :tier).to_h
     @chats = IgChatHistory.call(igs)

@@ -80,4 +80,28 @@ class AespaWorklogsTest < ActionDispatch::IntegrationTest
     assert_nil r.reload.payload.dig("crm_done", "xiaomei")
     assert c
   end
+
+  test "工作紀錄名單：同事在 CRM 記過這位客人就自動算已處理（不用再打勾）" do
+    a = customer("皇冠客", "crown_ig")
+    b = customer("破萬客", "big_ig")
+    customer("沒動作", "idle_ig")
+    user = User.find_by!(username: "婉鈞")
+    travel_to Time.find_zone("Asia/Taipei").parse("2026-12-29 18:00") do
+      MuseRecord.ingest!(@account, { "type" => "工作紀錄", "id" => "w-auto", "date" => "2026-12-29", "title" => "今日名單",
+                                     "customers" => [{ "ig_account" => "crown_ig" }, { "ig_account" => "big_ig" }, { "ig_account" => "idle_ig" }] })
+      CrownFollowUp.create!(shopline_customer: a, user: user, situation: "no_reply", next_follow_up_on: Date.new(2026, 12, 31))
+      CustomerProfile.find_or_create_by!(shopline_customer_id: b.id).update!(eating_asked_at: Time.current)
+
+      get worklogs_muse_records_path(date: "2026-12-29")
+      assert_includes response.body, "已處理 2 / 3"
+      assert_includes response.body, "記了皇冠跟進"
+      assert_includes response.body, "已詢問吃法時間"
+
+      get "/muse/crown_report", headers: { "Authorization" => "Bearer #{@account.webhook_token}" }
+      w = response.parsed_body["worklogs"].find { |x| x["id"] == "w-auto" }
+      assert_equal [2, 3], [w["done"], w["total"]]
+      assert_equal ["idle_ig"], w["not_done"]
+      assert_equal "婉鈞", w["done_list"].find { |x| x["customer"] == "crown_ig" }["by"]
+    end
+  end
 end

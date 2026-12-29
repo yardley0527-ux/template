@@ -21,7 +21,7 @@
   <div class="d-flex align-items-start justify-content-between flex-wrap mb-3">
     <div>
       <h4 class="fw-bold mb-1">Chloe × aespa 今日動態</h4>
-      <p class="muted mb-0">Chloe 在 Muse 交代 aespa 做的事、aespa 查到的結論和客人名單。名單會自動對 CRM 會員；同事處理完一位就打勾，Chloe 和 aespa 都看得到進度。</p>
+      <p class="muted mb-0">Chloe 在 Muse 交代 aespa 做的事、aespa 查到的結論和客人名單。名單會自動對 CRM 會員；同事在 CRM 記過她（皇冠跟進、回訪紀錄、已詢問吃法時間、做吃法表）就自動算已處理，其他方式處理的再手動打勾。Chloe 和 aespa 都看得到進度。</p>
     </div>
   </div>
 
@@ -35,7 +35,7 @@
     </div>
 
     <% @logs.each do |r| %>
-      <% p = r.payload; customers = r.worklog_customers; done = p["crm_done"].is_a?(Hash) ? p["crm_done"] : {} %>
+      <% p = r.payload; customers = r.worklog_customers; done = p["crm_done"].is_a?(Hash) ? p["crm_done"] : {}; prog = @progress[r.id] || {} %>
       <div class="log" id="log-<%= r.id %>">
         <h5><%= r.title.presence || "（沒有標題）" %></h5>
         <div class="muted"><%= r.worklog_date.strftime("%-m/%-d") %><%= "・#{p['room']}" if p["room"].present? %>・<%= r.muse_account&.product_name %>・CRM 收到 <%= r.received_at.in_time_zone("Asia/Taipei").strftime("%-m/%-d %H:%M") %></div>
@@ -49,7 +49,7 @@
         <% end %>
 
         <% if customers.any? %>
-          <% n_done = customers.count { |c| done.key?(c[:ig] || c[:raw]) } %>
+          <% n_done = customers.count { |c| prog.key?(c[:key]) } %>
           <div class="d-flex justify-content-between align-items-end mt-3 mb-1">
             <div class="lbl mt-0">客人名單（<%= customers.size %> 位）</div>
             <div class="progress-x <%= n_done == customers.size ? 'text-success' : 'text-muted' %>">已處理 <%= n_done %> / <%= customers.size %></div>
@@ -85,8 +85,14 @@
                   </td>
                   <td class="txt"><%= c[:note] %><% if c[:crm_note] && !cust %><div class="muted">📌 <%= c[:crm_note] %>（CRM 找不到這位，沒記到客人身上）</div><% end %></td>
                   <td style="white-space:nowrap;">
-                    <%= button_to (d ? "☑ 已處理" : "☐ 處理完"), worklog_done_muse_record_path(r, ig: key, done: d ? "0" : "1"), method: :post, class: "btn btn-sm #{d ? 'btn-success' : 'btn-outline-secondary'}", form: { style: "display:inline;" } %>
-                    <% if d %><div class="muted"><%= d["by"] %> <%= (Time.zone.parse(d["at"].to_s)&.in_time_zone("Asia/Taipei")&.strftime("%-m/%-d %H:%M") rescue nil) %></div><% end %>
+                    <% pg = prog[key] %>
+                    <% if pg && !d %>
+                      <span class="badge badge-success" style="font-size:14px;">✅ 已處理</span>
+                      <div class="muted"><%= pg[:how] %><%= " #{pg[:by]}" if pg[:by] %> <%= pg[:at]&.in_time_zone("Asia/Taipei")&.strftime("%-m/%-d %H:%M") %></div>
+                    <% else %>
+                      <%= button_to (d ? "☑ 已處理" : "☐ 處理完"), worklog_done_muse_record_path(r, ig: key, done: d ? "0" : "1"), method: :post, class: "btn btn-sm #{d ? 'btn-success' : 'btn-outline-secondary'}", form: { style: "display:inline;" } %>
+                      <% if d %><div class="muted"><%= d["by"] %> <%= (Time.zone.parse(d["at"].to_s)&.in_time_zone("Asia/Taipei")&.strftime("%-m/%-d %H:%M") rescue nil) %></div><% end %>
+                    <% end %>
                   </td>
                 </tr>
               <% end %>

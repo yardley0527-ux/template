@@ -59,7 +59,7 @@ class MuseCrownReportsController < ActionController::Base
       people: people,
       worklogs: worklog_progress,
       sync_status: MuseSyncStatusController.payload.slice(:missing, :unregistered_rooms),
-      how_to_report: "這是同事在 CRM 記的皇冠會員跟進／回訪紀錄。請整理給 Chloe：今天處理了幾位、還剩幾位、每位聊到什麼、誰下單、誰沒回、下次什麼時候再跟進。still_to_follow_up 只有查今天才有。worklogs 是你送進 CRM 的工作紀錄名單，同事處理到第幾位（最近 14 天、還沒全部處理完的）。sync_status.missing 是今天該送進 CRM 卻還沒送的聊天室，要照實跟 Chloe 說，不能說「都同步了」。"
+      how_to_report: "這是同事在 CRM 記的皇冠會員跟進／回訪紀錄。請整理給 Chloe：今天處理了幾位、還剩幾位、每位聊到什麼、誰下單、誰沒回、下次什麼時候再跟進。still_to_follow_up 只有查今天才有。worklogs 是你送進 CRM 的工作紀錄名單，同事處理到第幾位（最近 14 天、還沒全部處理完的）；同事在 CRM 記過這位客人就算已處理，how 寫怎麼處理的。記錄人是 owner 代表同事用共用帳號，請說「同事」，不要說 owner。sync_status.missing 是今天該送進 CRM 卻還沒送的聊天室，要照實跟 Chloe 說，不能說「都同步了」。"
     }
   end
 
@@ -73,18 +73,19 @@ class MuseCrownReportsController < ActionController::Base
 
   # aespa 送進來的工作紀錄名單，同事在 CRM 處理到哪裡（最近 14 天、還沒全部處理完的）
   def worklog_progress
-    MuseRecord.where(record_type: MuseRecord::WORKLOG).where("received_at >= ?", 14.days.ago)
-              .order(received_at: :desc).filter_map do |r|
+    records = MuseRecord.where(record_type: MuseRecord::WORKLOG).where("received_at >= ?", 14.days.ago).order(received_at: :desc).to_a
+    progress = WorklogProgress.call(records)
+    records.filter_map do |r|
       customers = r.worklog_customers
       next if customers.empty?
 
-      done = r.payload["crm_done"].is_a?(Hash) ? r.payload["crm_done"] : {}
-      keys = customers.map { |c| c[:ig] || c[:raw] }
+      done = progress[r.id] || {}
+      keys = customers.map { |c| c[:key] }
       next if keys.all? { |k| done.key?(k) } && r.worklog_date < Time.current.in_time_zone("Asia/Taipei").to_date
 
-      { id: r.external_id, date: r.worklog_date.iso8601, title: r.title, total: keys.size,
+      { id: r.external_id, date: r.worklog_date.iso8601, room: r.payload["room"], title: r.title, total: keys.size,
         done: keys.count { |k| done.key?(k) },
-        done_list: keys.select { |k| done.key?(k) }.map { |k| { ig_account: k, by: done[k]["by"], at: done[k]["at"] } },
+        done_list: keys.select { |k| done.key?(k) }.map { |k| { customer: k, how: done[k][:how], by: done[k][:by], at: done[k][:at]&.in_time_zone("Asia/Taipei")&.iso8601 } },
         not_done: keys.reject { |k| done.key?(k) } }
     end
   end
