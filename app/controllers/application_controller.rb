@@ -19,7 +19,8 @@ class ApplicationController < ActionController::Base
     "eating_schedules#show"              => %w[customers crown_members],
     "eating_schedules#update"            => %w[customers crown_members],
     "eating_schedules#print"             => %w[customers crown_members],
-    "eating_schedules#follow_up"         => %w[customers crown_members]
+    "eating_schedules#follow_up"         => %w[customers crown_members],
+    "muse_customer_notes#hide"           => %w[customers crown_members daily_orders muse_records]
   }.freeze
 
   private

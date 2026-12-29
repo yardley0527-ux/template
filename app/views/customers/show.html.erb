@@ -33,6 +33,7 @@
             <span>🌀 流年數 <%= @personal_year %></span>
           <% end %>
         </div>
+        <%= render "shared/aespa_notes", notes: @aespa_notes, limit: 10, show_hide: true %>
         <div class="customer-stats">
           <div class="stat">
             <span class="stat-label">會員等級</span>

@@ -62,6 +62,8 @@ class DailyOrdersController < ApplicationController
     @hs_chat_filter = params[:ig_chat].presence_in(%w[never chatted no_ig])
     @today = Time.current.in_time_zone("Asia/Taipei").to_date
     @revisit_due = @ig_search.present? ? [] : RevisitDueCustomers.call(@today)
+    # aespa 記在客人身上的事（例如不用 IG、要用 LINE 聯絡）
+    @aespa_notes = MuseCustomerNote.for_customers(@high_spender.map { |r| r.customer.id } + @revisit_due.map { |r| r.customer.id })
 
     # IG 搜尋時結果可能全部落在另一個 tab（例如搜到的人今天不是新客），
     # 自動切去有資料的 tab，不然會看起來像搜不到東西

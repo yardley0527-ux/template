@@ -58,16 +58,17 @@
             <thead class="thead-light"><tr><th>IG</th><th>CRM 會員</th><th>吃法表</th><th>IG 有沒有聊過</th><th>為什麼在名單上</th><th>處理完</th></tr></thead>
             <tbody>
               <% customers.each do |c| %>
-                <% key = c[:ig] || c[:raw]; m = c[:ig] && @members[c[:ig]]; cust = m && m[:customer]; ch = c[:ig] && @chats[c[:ig]]; d = done[key] %>
+                <% key = c[:key]; cust = @cust_by_key[key]; n_orders, last_on = cust && @order_stats[cust.id]; ch = c[:ig] && @chats[c[:ig]]; d = done[key] %>
                 <tr class="<%= 'done' if d %>">
                   <td>
-                    <% if c[:ig] %><%= link_to "@#{c[:ig]}", "https://www.instagram.com/#{c[:ig]}/", target: "_blank", rel: "noopener" %><% else %><%= c[:raw].presence || "—" %><% end %>
+                    <% if c[:ig] %><%= link_to "@#{c[:ig]}", "https://www.instagram.com/#{c[:ig]}/", target: "_blank", rel: "noopener" %><% else %><%= c[:email] || c[:raw].presence || "—" %><% end %>
                     <% if c[:name] %><div class="muted"><%= c[:name] %></div><% end %>
                   </td>
                   <td>
                     <% if cust %>
                       <%= link_to cust.full_name.presence || cust.email, customer_path(cust) %>
-                      <div class="muted"><%= CrownMember.tier_name(@crown[cust.id]) || cust.membership_level.presence || "非會員" %>・<%= m[:orders] %> 張單<%= "・最後 #{m[:last_order_on].strftime('%-m/%-d')}" if m[:last_order_on] %></div>
+                      <div class="muted"><%= CrownMember.tier_name(@crown[cust.id]) || cust.membership_level.presence || "非會員" %>・<%= n_orders.to_i %> 張單<%= "・最後 #{last_on.strftime('%-m/%-d')}" if last_on %></div>
+                      <%= render "shared/aespa_notes", notes: @aespa_notes[cust.id] %>
                     <% else %>
                       <span class="muted">CRM 找不到這個 IG</span>
                     <% end %>
@@ -82,7 +83,7 @@
                     <% elsif c[:ig] %><span class="badge badge-warning">🔕 從沒聊過</span>
                     <% else %>—<% end %>
                   </td>
-                  <td class="txt"><%= c[:note] %></td>
+                  <td class="txt"><%= c[:note] %><% if c[:crm_note] && !cust %><div class="muted">📌 <%= c[:crm_note] %>（CRM 找不到這位，沒記到客人身上）</div><% end %></td>
                   <td style="white-space:nowrap;">
                     <%= button_to (d ? "☑ 已處理" : "☐ 處理完"), worklog_done_muse_record_path(r, ig: key, done: d ? "0" : "1"), method: :post, class: "btn btn-sm #{d ? 'btn-success' : 'btn-outline-secondary'}", form: { style: "display:inline;" } %>
                     <% if d %><div class="muted"><%= d["by"] %> <%= (Time.zone.parse(d["at"].to_s)&.in_time_zone("Asia/Taipei")&.strftime("%-m/%-d %H:%M") rescue nil) %></div><% end %>
@@ -110,7 +111,9 @@
   "conclusion": "一句話結論",
   "next_steps": ["要同事做的第一件事", "第二件事"],
   "customers": [
-    { "ig_account": "abc123", "name": "王小美", "note": "12/20 第一次買 $12,800，IG 沒聊過" }
+    { "ig_account": "abc123", "name": "王小美", "note": "12/20 第一次買 $12,800，IG 沒聊過" },
+    { "ig_account": "evaaa", "email": "客人的 email", "note": "白卡升級",
+      "crm_note": "不用 IG，要用官方 LINE 聯絡" }          ← 客人本身要記住的事，會記到她的客人資料上
   ]
 }</pre>
   </details>

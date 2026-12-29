@@ -58,6 +58,7 @@ module Muse
 
       history = Muse::ProductHistory.load(ids)
 
+      notes = MuseCustomerNote.for_customers(ids)
       customers.group_by(&:normalized_ig).transform_values do |list|
         main = list.max_by { |c| [stats[c.id][:last] || Time.at(0), stats[c.id][:orders]] }
         profile = main.customer_profile
@@ -74,7 +75,9 @@ module Muse
           last_order_at: last&.in_time_zone("Asia/Taipei")&.to_date&.iso8601,
           tags: profile ? (Array(profile.product_tags) + Array(profile.shengting_product_tags)).compact_blank.uniq : [],
           note: share ? profile&.notes.presence : nil,
-          merged_customers: list.size
+          merged_customers: list.size,
+          aespa_notes: notes.values_at(*list.map(&:id)).flatten.compact.sort_by { |n| -n.noted_on.jd }
+                            .map { |n| { note: n.note, noted_on: n.noted_on.iso8601, room: n.room } }
         }.merge(product_fields(list.flat_map { |c| history.fetch(c.id, []) }, recent_orders))
       end
     end

@@ -29,6 +29,7 @@
               <%= link_to c.full_name.presence || c.email, customer_path(c) %>
               <% if r.first_time %><span class="badge badge-warning ml-1">第一次就破萬</span><% end %>
               <div class="text-muted small"><%= c.membership_level.presence || "非會員" %><% if c.instagram_account.present? %>・<%= link_to "@#{c.instagram_account.delete_prefix('@')}", "https://www.instagram.com/#{c.instagram_account.delete_prefix('@')}/", target: "_blank", rel: "noopener" %><% end %></div>
+              <%= render "shared/aespa_notes", notes: @aespa_notes[c.id] %>
             </td>
             <td>
               <% st = chat_state.call(r) %>

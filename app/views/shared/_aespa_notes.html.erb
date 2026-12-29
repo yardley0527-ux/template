@@ -1,0 +1,15 @@
+<%# aespa 記在這位客人身上的事：notes 是 MuseCustomerNote 陣列（可以是 nil）。show_hide: true 時顯示「已過時」按鈕 %>
+<% notes = Array(local_assigns[:notes]) %>
+<% if notes.any? %>
+  <div class="aespa-notes" style="margin-top:4px;">
+    <% notes.first(local_assigns[:limit] || 3).each do |n| %>
+      <div style="background:#fff8e1;border:1px solid #f1e3b5;border-radius:6px;padding:3px 8px;margin-top:3px;font-size:14px;color:#5c4a12;line-height:1.5;">
+        📌 <%= n.note %>
+        <span style="color:#9a8a5a;font-size:12px;">（aespa <%= n.noted_on.strftime("%-m/%-d") %><%= "・#{n.room}" if n.room %>）</span>
+        <% if local_assigns[:show_hide] %>
+          <%= button_to "已過時", hide_muse_customer_note_path(n), method: :post, class: "btn btn-sm btn-outline-secondary py-0 ml-1", form: { style: "display:inline;" } %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+<% end %>

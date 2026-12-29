@@ -32,9 +32,15 @@ class MuseRecordsController < ApplicationController
     picked = (Date.parse(params[:date].to_s) rescue nil)
     @date = @date_counts.key?(picked) ? picked : @date_counts.keys.first
     @logs = all.select { |r| r.worklog_date == @date }
-    igs = @logs.flat_map { |r| r.worklog_customers.map { |c| c[:ig] } }.compact.uniq
-    @members = Muse::IgMemberMatcher.call(igs)
-    ids = @members.values.map { |m| m[:customer].id }
+    customers = @logs.flat_map(&:worklog_customers)
+    igs = customers.filter_map { |c| c[:ig] }.uniq
+    # IG 對不到再用 email 認人（例如不用 IG 的客人）
+    @cust_by_key = MuseCustomerNote.resolve(customers)
+    ids = @cust_by_key.values.map(&:id).uniq
+    @order_stats = ShoplineOrder.where(shopline_customer_id: ids).where.not(order_number: [nil, ""]).group(:shopline_customer_id)
+                                .pluck(:shopline_customer_id, Arel.sql("COUNT(DISTINCT order_number)"), Arel.sql("MAX(order_date)"))
+                                .to_h { |id, n, last| [id, [n, last&.in_time_zone("Asia/Taipei")&.to_date]] }
+    @aespa_notes = MuseCustomerNote.for_customers(ids)
     @with_schedule = CustomerEatingSchedule.where(shopline_customer_id: ids).distinct.pluck(:shopline_customer_id).to_set
     @crown = CrownMember.where(shopline_customer_id: ids).where.not(tier: nil).pluck(:shopline_customer_id, :tier).to_h
     @chats = IgChatHistory.call(igs)

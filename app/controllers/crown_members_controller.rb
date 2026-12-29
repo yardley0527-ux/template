@@ -46,6 +46,7 @@ class CrownMembersController < ApplicationController
     @members = scope.includes(shopline_customer: :customer_profile).offset((@page - 1) * PER_PAGE).limit(PER_PAGE).to_a
 
     ids = @members.map(&:shopline_customer_id)
+    @aespa_notes = MuseCustomerNote.for_customers(ids)
     @month_keys = (0...RECENT_MONTHS).map { |i| @current << (RECENT_MONTHS - 1 - i) }
     @spend = monthly_spend(ids, @month_keys)
     @last_orders = last_orders(ids)

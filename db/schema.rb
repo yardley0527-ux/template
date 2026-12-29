@@ -1684,6 +1684,22 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_170000) do
     t.index ["active"], name: "index_muse_notices_on_active"
   end
 
+  create_table "muse_customer_notes", force: :cascade do |t|
+    t.bigint "muse_record_id", null: false
+    t.bigint "shopline_customer_id"
+    t.string "match_key", null: false
+    t.text "note", null: false
+    t.string "room"
+    t.date "noted_on", null: false
+    t.datetime "hidden_at"
+    t.string "hidden_by"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["muse_record_id", "match_key"], name: "index_muse_customer_notes_on_muse_record_id_and_match_key", unique: true
+    t.index ["muse_record_id"], name: "index_muse_customer_notes_on_muse_record_id"
+    t.index ["shopline_customer_id"], name: "index_muse_customer_notes_on_shopline_customer_id"
+  end
+
   create_table "muse_records", force: :cascade do |t|
     t.bigint "muse_account_id", null: false
     t.string "external_id"
@@ -2520,6 +2536,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_170000) do
   add_foreign_key "message_list_recipients", "message_lists"
   add_foreign_key "message_template_blocks", "message_templates"
   add_foreign_key "message_template_images", "message_template_blocks"
+  add_foreign_key "muse_customer_notes", "muse_records", on_delete: :cascade
   add_foreign_key "muse_member_queries", "muse_accounts", on_delete: :cascade
   add_foreign_key "muse_notice_acks", "muse_accounts", on_delete: :cascade
   add_foreign_key "muse_notice_acks", "muse_notices", on_delete: :cascade

@@ -182,6 +182,7 @@
                 <%= c&.membership_level.presence || "一般會員" %>
                 <% if c&.instagram_account.present? %>・<a href="https://instagram.com/<%= c.instagram_account %>" target="_blank" rel="noopener noreferrer"><%= c.instagram_account %></a><% end %>
               </div>
+              <%= render "shared/aespa_notes", notes: @aespa_notes[m.shopline_customer_id] %>
               <% if latest&.next_follow_up_on %>
                 <div class="crown-due"><%= latest.next_follow_up_on <= @today ? "⏰ 該跟進了（#{latest.next_follow_up_on.strftime('%-m/%-d')}）" : "下次跟進 #{latest.next_follow_up_on.strftime('%-m/%-d')}" %></div>
               <% elsif latest.nil? && m.last_chance? %>

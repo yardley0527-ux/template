@@ -1,6 +1,7 @@
 # Muse 整理好送進來的一筆資料。payload 是原始 JSON，title/content/record_type 是抽出來方便看的欄位。
 class MuseRecord < ApplicationRecord
   belongs_to :muse_account
+  has_many :muse_customer_notes, dependent: :delete_all
 
   TITLE_KEYS   = %w[title subject name question 標題 主題 問題].freeze
   CONTENT_KEYS = %w[content summary text body answer message 內容 摘要 回答].freeze
@@ -26,6 +27,7 @@ class MuseRecord < ApplicationRecord
       received_at: received_at
     )
     record.save!
+    MuseCustomerNote.sync_from!(record)
     record
   end
 
@@ -60,7 +62,12 @@ class MuseRecord < ApplicationRecord
       next unless c.is_a?(Hash)
 
       raw = c["ig_account"] || c["ig"] || c["instagram"]
-      { raw: raw.to_s, ig: IgChatHistory.normalize(raw), name: c["name"].presence, note: (c["note"] || c["reason"]).presence }
+      ig = IgChatHistory.normalize(raw)
+      email = ShoplineCustomer.normalize_email(c["email"])
+      email = nil unless email&.include?("@")
+      { raw: raw.to_s.presence || email.to_s, ig: ig, email: email, key: ig || email || raw.to_s.strip,
+        name: c["name"].presence, note: (c["note"] || c["reason"]).presence,
+        crm_note: (c["crm_note"] || c["customer_note"]).to_s.strip.presence }
     end
   end
   PERFORMANCE_TYPES = %w[IG貼文 IG限動 IG貼文數據 IG帳號每日數據].freeze
