@@ -56,10 +56,11 @@ class MuseCrownReportsController < ActionController::Base
         no_reply: follow_ups.count { |f| f.situation == "no_reply" },
         ordered: follow_ups.count { |f| f.situation == "ordered" }
       },
+      sop_steps: (date == today ? SopDailyReport.call(today) : nil),
       people: people,
       worklogs: worklog_progress,
       sync_status: MuseSyncStatusController.payload.slice(:missing, :unregistered_rooms),
-      how_to_report: "這是同事在 CRM 記的皇冠會員跟進／回訪紀錄。請整理給 Chloe：今天處理了幾位、還剩幾位、每位聊到什麼、誰下單、誰沒回、下次什麼時候再跟進。still_to_follow_up 只有查今天才有。worklogs 是你送進 CRM 的工作紀錄名單，同事處理到第幾位（最近 14 天、還沒全部處理完的）；同事在 CRM 記過這位客人就算已處理，how 寫怎麼處理的。記錄人是 owner 代表同事用共用帳號，請說「同事」，不要說 owner。sync_status.missing 是今天該送進 CRM 卻還沒送的聊天室，要照實跟 Chloe 說，不能說「都同步了」。"
+      how_to_report: "請照 sop_steps 的四個步驟回報給 Chloe 今天的維護：每一步做了什麼（status、做了幾位、誰傳了訊息、誰做好吃法表）、還剩誰沒做（still_todo、not_contacted、without_schedule）。步驟一的細節看 people。sop_steps 只有查今天才有。這是同事在 CRM 記的皇冠會員跟進／回訪紀錄。請整理給 Chloe：今天處理了幾位、還剩幾位、每位聊到什麼、誰下單、誰沒回、下次什麼時候再跟進。still_to_follow_up 只有查今天才有。worklogs 是你送進 CRM 的工作紀錄名單，同事處理到第幾位（最近 14 天、還沒全部處理完的）；同事在 CRM 記過這位客人就算已處理，how 寫怎麼處理的。記錄人是 owner 代表同事用共用帳號，請說「同事」，不要說 owner。sync_status.missing 是今天該送進 CRM 卻還沒送的聊天室，要照實跟 Chloe 說，不能說「都同步了」。"
     }
   end
 
