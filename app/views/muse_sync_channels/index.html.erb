@@ -41,7 +41,7 @@
           <span><%= u[:name] %></span><span class="muted">最後 <%= fmt.(u[:last_at]) %>・<%= u[:count] %> 筆</span>
           <%= form_with model: MuseSyncChannel.new, url: muse_sync_channels_path, local: true, class: "d-inline" do |f| %>
             <%= f.hidden_field :name, value: u[:name] %><%= f.hidden_field :kind, value: "room" %><%= f.hidden_field :frequency, value: "daily" %><%= f.hidden_field :due_hour, value: 12 %>
-            <%= f.submit "加入（每天送）", class: "btn btn-sm btn-outline-secondary" %>
+            <%= f.button "加入（每天送）", type: "submit", class: "btn btn-sm btn-outline-secondary" %>
           <% end %>
         </div>
       <% end %>
@@ -67,15 +67,15 @@
             </td>
             <td><%= r[:today_count] %></td>
             <td style="white-space:nowrap;">
-              <span class="view-only"><button type="button" class="btn btn-sm btn-link p-0" onclick="this.closest('tr').classList.add('editing')">修改</button></span>
+              <span class="view-only"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="this.closest('tr').classList.add('editing')">修改</button></span>
               <%= form_with model: c, url: muse_sync_channel_path(c), method: :patch, local: true, class: "edit-form align-items-center", html: { style: "gap:4px;" } do |f| %>
                 <%= f.text_field :name, class: "form-control form-control-sm", style: "width:170px;" %>
                 <%= f.select :frequency, MuseSyncChannel::FREQUENCIES.invert, {}, class: "form-control form-control-sm", style: "width:100px;" %>
                 <%= f.number_field :due_hour, min: 0, max: 23, class: "form-control form-control-sm", style: "width:60px;", title: "每天幾點前" %>
-                <%= f.submit "儲存", class: "btn btn-sm btn-primary" %>
+                <%= f.button "儲存", type: "submit", class: "btn btn-sm btn-primary" %>
               <% end %>
               <% if c.kind == "room" %>
-                <%= button_to "移除", muse_sync_channel_path(c), method: :delete, class: "btn btn-sm btn-link text-muted p-0 view-only", form: { style: "display:inline;", onsubmit: "return confirm('從同步狀態表移除「#{c.name}」？已經送進來的資料不會刪掉。')" } %>
+                <span class="view-only"><%= button_to "移除", muse_sync_channel_path(c), method: :delete, class: "btn btn-sm btn-outline-danger", form: { style: "display:inline;", onsubmit: "return confirm('從同步狀態表移除「#{c.name}」？已經送進來的資料不會刪掉。')" } %></span>
               <% end %>
             </td>
           </tr>
@@ -91,7 +91,7 @@
       <%= f.text_field :name, placeholder: "聊天室名稱（跟 Muse 上一樣）", class: "form-control form-control-sm", style: "width:240px;", required: true %>
       <%= f.select :frequency, MuseSyncChannel::FREQUENCIES.invert, {}, class: "form-control form-control-sm", style: "width:110px;" %>
       <span class="muted">每天</span><%= f.number_field :due_hour, value: 12, min: 0, max: 23, class: "form-control form-control-sm", style: "width:64px;" %><span class="muted">點前</span>
-      <%= f.submit "加入", class: "btn btn-sm btn-primary" %>
+      <%= f.button "加入", type: "submit", class: "btn btn-sm btn-primary" %>
     <% end %>
   </div>
 
