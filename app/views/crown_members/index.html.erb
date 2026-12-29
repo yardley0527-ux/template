@@ -65,6 +65,10 @@
   .crown-es.todo { background:#fff3e0; color:#9a4a07; }
   .ig-open { font-size:14px; font-weight:600; margin-left:8px; padding:2px 10px; border-radius:12px; background:#f3e9cf; color:#7a5c12; text-decoration:none; }
   .ig-open:hover { background:#ead9ad; }
+  .crown-line { font-size:15px; margin:2px 0 8px; color:#555; }
+  .crown-line input { width:18px; height:18px; vertical-align:-3px; margin-right:4px; }
+  .crown-line.on { background:#e9f7ec; border-left:3px solid #06c755; padding:4px 8px; color:#1e6b34; }
+  .crown-line-tip { margin-top:2px; }
   .crown-due { display:inline-block; font-size:14px; padding:1px 8px; border-radius:10px; background:#fdecd2; color:#9a4a07; margin-top:4px; }
   .crown-hint { color:#b45309; font-weight:600; margin-bottom:6px; }
   .crown-log { font-size:15px; border-top:1px dashed #e5dcc3; padding-top:6px; margin-top:6px; }
@@ -300,6 +304,17 @@
                   <h6>最近 IG 私訊
                     <% if pr[:ig] %><a class="ig-open" href="https://www.instagram.com/<%= pr[:ig] %>/" target="_blank" rel="noopener noreferrer" title="打開她的 IG 主頁，按「傳送訊息」就是跟她的對話">💬 打開 IG 對話 ↗</a><span class="text-muted small fw-normal ms-1">（開她的 IG 主頁，按「傳送訊息」）</span><% end %>
                   </h6>
+                  <% via_line = c&.customer_profile&.contact_via_line %>
+                  <%= form_with url: crown_member_line_contact_path(m.shopline_customer_id, view: @view, level: @level.presence, page: (@page if @page > 1)), local: true, data: { turbolinks: false }, class: "crown-line #{'on' if via_line}" do %>
+                    <%= hidden_field_tag :contact_via_line, "0", id: nil %>
+                    <label class="mb-0">
+                      <%= check_box_tag :contact_via_line, "1", via_line, id: "line-#{m.shopline_customer_id}", onchange: "this.form.submit()" %>
+                      IG 聯絡不到，改用官方 LINE 聯絡
+                    </label>
+                    <% if via_line %>
+                      <div class="crown-line-tip">📱 這位客人請用<strong>官方 LINE</strong> 聯絡<%= c.line_id.present? ? "（LINE ID：#{c.line_id}）" : "（用姓名或電話在官方 LINE 後台找）" %></div>
+                    <% end %>
+                  <% end %>
                   <% if pr[:messages].present? %>
                     <% pr[:messages].each do |msg| %>
                       <div class="crown-msg <%= 'me' unless msg[:from_customer] %>"><%= msg[:at].strftime("%-m/%-d %H:%M") %> <%= msg[:from_customer] ? "客人" : "我們" %>：<%= render "ig_messages/content", text: msg[:text], kind: msg[:media_kind], url: msg[:media_url], link: msg[:media_link], truncate: 90 %></div>

@@ -73,6 +73,17 @@ class CrownMembersController < ApplicationController
     end
   end
 
+  # 勾／取消「IG 聯絡不到，改用官方 LINE」（記在客人資料上，其他頁也看得到），存完回到同一位客人
+  def line_contact
+    customer = ShoplineCustomer.find(params[:customer_id])
+    profile = customer.customer_profile || customer.build_customer_profile
+    on = params[:contact_via_line] == "1"
+    profile.update!(contact_via_line: on)
+    back = crown_members_path(params.permit(:view, :level, :page).to_h.compact_blank)
+    redirect_to "#{back}#crown-#{customer.id}",
+                notice: "#{customer.full_name.presence || '客人'}：#{on ? '已改用官方 LINE 聯絡' : '已取消官方 LINE 聯絡'}"
+  end
+
   # 試算「一個月滿 $40,000 也算黃金」：會多出哪些人（只算，不改資料；鑽石那條已是正式規則）
   def rule_preview
     @today = Time.current.in_time_zone(TZ).to_date

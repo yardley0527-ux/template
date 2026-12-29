@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_29_160000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_29_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -527,6 +527,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_160000) do
     t.datetime "notes_updated_at"
     t.boolean "tracked", default: false, null: false
     t.datetime "eating_asked_at"
+    t.boolean "contact_via_line", default: false, null: false
     t.index ["health_tags"], name: "index_customer_profiles_on_health_tags", using: :gin
     t.index ["product_tags"], name: "index_customer_profiles_on_product_tags", using: :gin
     t.index ["shopline_customer_id"], name: "index_customer_profiles_on_shopline_customer_id"

@@ -178,4 +178,16 @@ class CrownMembersFollowUpTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "試算大單"
     assert_nil CrownMember.find_by(shopline_customer_id: c.id)
   end
+
+  test "勾 IG 聯絡不到改用官方 LINE：存在客人資料、頁面顯示提示，可以取消" do
+    post crown_member_line_contact_path(@urgent.id, view: "today"), params: { contact_via_line: "1" }
+    assert_redirected_to "#{crown_members_path(view: 'today')}#crown-#{@urgent.id}"
+    assert @urgent.reload.customer_profile.contact_via_line
+
+    get crown_members_path
+    assert_includes response.body, "這位客人請用<strong>官方 LINE</strong> 聯絡"
+
+    post crown_member_line_contact_path(@urgent.id), params: { contact_via_line: "0" }
+    assert_not @urgent.reload.customer_profile.contact_via_line
+  end
 end

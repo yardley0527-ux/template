@@ -86,6 +86,7 @@ Rails.application.routes.draw do
   get '/crown_members', to: 'crown_members#index', as: :crown_members
   get '/crown_members/rule_preview', to: 'crown_members#rule_preview', as: :crown_rule_preview
   post '/crown_members/:customer_id/follow_ups', to: 'crown_members#follow_up', as: :crown_member_follow_ups
+  post '/crown_members/:customer_id/line_contact', to: 'crown_members#line_contact', as: :crown_member_line_contact
   get   '/customers/:customer_id/eating_schedule',       to: 'eating_schedules#show',   as: :customer_eating_schedule
   patch '/customers/:customer_id/eating_schedule',       to: 'eating_schedules#update'
   get   '/customers/:customer_id/eating_schedule/print', to: 'eating_schedules#print',  as: :print_customer_eating_schedule
