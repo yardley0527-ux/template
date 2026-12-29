@@ -85,6 +85,7 @@ Rails.application.routes.draw do
   get '/livestream_scripts', to: 'livestream_scripts#index', as: :livestream_scripts
   get '/crown_members', to: 'crown_members#index', as: :crown_members
   get '/crown_members/rule_preview', to: 'crown_members#rule_preview', as: :crown_rule_preview
+  get '/crown_members/log', to: 'crown_members#log', as: :crown_follow_up_log
   post '/crown_members/:customer_id/follow_ups', to: 'crown_members#follow_up', as: :crown_member_follow_ups
   post '/crown_members/:customer_id/line_contact', to: 'crown_members#line_contact', as: :crown_member_line_contact
   get   '/customers/:customer_id/eating_schedule',       to: 'eating_schedules#show',   as: :customer_eating_schedule

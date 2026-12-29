@@ -190,4 +190,23 @@ class CrownMembersFollowUpTest < ActionDispatch::IntegrationTest
     post crown_member_line_contact_path(@urgent.id), params: { contact_via_line: "0" }
     assert_not @urgent.reload.customer_profile.contact_via_line
   end
+
+  test "已跟進紀錄：列出今天記過跟進的客人和內容，別天的不列" do
+    CrownFollowUp.create!(shopline_customer: @urgent, user: @user, situation: "running_low", reply: "薑黃快沒了", next_step: "1/5 再問", next_follow_up_on: @today + 7)
+    CrownFollowUp.create!(shopline_customer: @safe, user: @user, situation: "stocked", next_follow_up_on: @today + 30, created_at: 3.days.ago)
+
+    get crown_members_path
+    assert_includes response.body, "看已跟進紀錄（今天 1 位）"
+
+    get crown_follow_up_log_path
+    assert_response :success
+    assert_includes response.body, "快掉級客"
+    assert_includes response.body, "客人：薑黃快沒了"
+    assert_includes response.body, "快吃完了 1 位"
+    assert_not_includes response.body, "穩定客"
+
+    get crown_follow_up_log_path(date: (@today - 3).iso8601)
+    assert_includes response.body, "穩定客"
+    assert_not_includes response.body, "快掉級客"
+  end
 end

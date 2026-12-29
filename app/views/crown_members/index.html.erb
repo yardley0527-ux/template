@@ -134,6 +134,8 @@
     <% end %>
   </div>
 
+  <div class="mb-3"><%= link_to "📒 看已跟進紀錄（今天 #{@done_today} 位）→", crown_follow_up_log_path, class: "btn btn-outline-primary", style: "font-size:17px" %></div>
+
   <% if @view == "today" %>
     <div class="crown-steps">
       <strong>📋 每天訂單匯入後，一位一位處理：</strong><br>

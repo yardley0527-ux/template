@@ -61,6 +61,32 @@ class CrownMembersController < ApplicationController
                                     .to_h { |id, at, n| [id, { at: at, meals: n }] }
   end
 
+  # 已跟進紀錄：某一天（預設今天）記過的皇冠跟進＋吃法表回訪紀錄，一位客人一張，最近記的在前
+  def log
+    @today = Time.current.in_time_zone(TZ).to_date
+    @date = (Date.iso8601(params[:date].to_s) rescue nil) || @today
+    @date = @today if @date > @today
+    range = @date.in_time_zone(TZ).all_day
+    fus = CrownFollowUp.where(created_at: range).includes(:user).recent_first.to_a
+    eats = EatingFollowUp.where(created_at: range).includes(:user).recent_first.to_a
+    crown_ids = CrownMember.where(shopline_customer_id: (fus.map(&:shopline_customer_id) + eats.map(&:shopline_customer_id)).uniq)
+                           .pluck(:shopline_customer_id, :tier).to_h
+    eats.select! { |e| crown_ids.key?(e.shopline_customer_id) }
+    @tiers = crown_ids
+    by_customer = (fus + eats).group_by(&:shopline_customer_id)
+    rows = by_customer.map { |cid, recs| [cid, recs.sort_by(&:created_at).reverse] }.sort_by { |_, recs| -recs.first.created_at.to_f }
+    @situations = fus.group_by(&:shopline_customer_id).transform_values { |r| r.max_by(&:created_at).situation }.values.tally
+    @total = rows.size
+    @total_pages = [(@total / PER_PAGE.to_f).ceil, 1].max
+    @page = params[:page].to_i.clamp(1, @total_pages)
+    @rows = rows.slice((@page - 1) * PER_PAGE, PER_PAGE) || []
+    @customers = ShoplineCustomer.where(id: @rows.map(&:first)).index_by(&:id)
+    @days = CrownFollowUp.where(created_at: (@today - 13).in_time_zone(TZ).beginning_of_day..)
+                         .group(Arel.sql("(created_at AT TIME ZONE 'UTC' AT TIME ZONE '#{TZ}')::date"))
+                         .distinct.count(:shopline_customer_id)
+                         .transform_keys { |d| d.is_a?(Date) ? d : Date.parse(d.to_s) }
+  end
+
   # 記一筆跟進（狀況、客人怎麼回、下一步、下次跟進日期），存完回到原本的分頁
   def follow_up
     customer = ShoplineCustomer.find(params[:customer_id])

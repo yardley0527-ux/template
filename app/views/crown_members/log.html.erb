@@ -1,0 +1,77 @@
+<% content_for :page_title, "皇冠會員・已跟進紀錄" %>
+<% tz = CrownMembersController::TZ %>
+<style>
+  .clog { font-size:18px; }
+  .clog-days { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 16px; align-items:center; }
+  .clog-days .btn { font-size:16px; }
+  .clog-sum { background:#faf6ea; border-left:4px solid #b8963e; padding:10px 16px; margin-bottom:16px; font-size:17px; }
+  .clog-card { border:1px solid #e5e5e5; border-radius:8px; padding:12px 16px; margin-bottom:12px; }
+  .clog-name { font-size:19px; font-weight:600; }
+  .clog-sub { font-size:16px; color:#777; }
+  .clog-rec { border-top:1px dashed #e5dcc3; padding-top:8px; margin-top:8px; font-size:17px; line-height:1.7; }
+  .clog-sit { font-weight:700; color:#5b4a1d; }
+  .clog-eat { font-weight:700; color:#2f5d8a; }
+</style>
+
+<div class="subheader">
+  <h1 class="subheader-title"><i class="subheader-icon fal fa-crown"></i> 皇冠會員・已跟進紀錄
+    <small><%= @date == @today ? "今天" : @date.strftime("%-m/%-d") %> 記過跟進或吃法表回訪的客人</small>
+  </h1>
+</div>
+
+<div class="clog">
+  <%= link_to "← 回皇冠會員", crown_members_path, class: "btn btn-outline-secondary" %>
+
+  <div class="clog-days">
+    <strong>日期：</strong>
+    <% (0..13).map { |i| @today - i }.each do |d| %>
+      <% n = @days[d].to_i %>
+      <% next if n.zero? && d != @today && d != @date %>
+      <%= link_to "#{d == @today ? '今天' : d.strftime('%-m/%-d')}（#{n}）", crown_follow_up_log_path(date: (d.iso8601 unless d == @today)),
+                  class: "btn btn-sm #{d == @date ? 'btn-primary' : 'btn-outline-secondary'}" %>
+    <% end %>
+    <%= form_with url: crown_follow_up_log_path, method: :get, local: true, class: "d-inline-flex align-items-center", data: { turbolinks: false } do %>
+      <%= date_field_tag :date, @date, max: @today, class: "form-control form-control-sm", style: "width:170px;font-size:16px", onchange: "this.form.submit()" %>
+    <% end %>
+  </div>
+
+  <div class="clog-sum">
+    共 <strong><%= @total %></strong> 位
+    <% if @situations.any? %>：<%= safe_join(CrownFollowUp::SITUATIONS.filter_map { |k, v| "#{v} #{@situations[k]} 位" if @situations[k] }, "、") %><% end %>
+    <span class="clog-sub">（同一位記了好幾次，以最後一次的狀況算）</span>
+  </div>
+
+  <% if @rows.empty? %>
+    <div class="text-muted">這天沒有跟進紀錄</div>
+  <% end %>
+
+  <% @rows.each do |cid, recs| %>
+    <% c = @customers[cid] %>
+    <div class="clog-card">
+      <div>
+        <span class="clog-name"><%= link_to (c&.full_name.presence || "（沒有姓名）"), customer_path(cid) %></span>
+        <span class="clog-sub ml-2"><%= CrownMember.tier_name(@tiers[cid]) || "已取消" %>・<%= c&.membership_level.presence || "一般會員" %></span>
+      </div>
+      <% recs.each do |r| %>
+        <div class="clog-rec">
+          <span class="clog-sub"><%= r.created_at.in_time_zone(tz).strftime("%H:%M") %> <%= r.user&.username %></span>
+          <% if r.is_a?(CrownFollowUp) %>
+            <span class="clog-sit ml-1"><%= r.situation_label %></span>
+            <% if r.reply.present? %><div>客人：<%= r.reply %></div><% end %>
+            <% if r.next_step.present? %><div>下一步：<%= r.next_step %></div><% end %>
+            <% if r.next_follow_up_on %><div class="clog-sub">下次跟進 <%= r.next_follow_up_on.strftime("%-m/%-d") %></div><% end %>
+          <% else %>
+            <span class="clog-eat ml-1">吃法表回訪・<%= r.label || r.product_key %></span><% if r.restock_label %><span class="clog-sub">（<%= r.restock_label %>）</span><% end %>
+            <% if r.usage_note.present? %><div>吃的狀況：<%= r.usage_note %></div><% end %>
+            <% if r.next_step.present? %><div>下一步：<%= r.next_step %></div><% end %>
+            <% if r.gift_note.present? %><div>贈品：<%= r.gift_note %></div><% end %>
+            <% if r.next_on %><div class="clog-sub">下次回訪 <%= r.next_on.strftime("%-m/%-d") %></div><% end %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <%= render "shared/simple_pager", page: @page, total_pages: @total_pages,
+             path_for: ->(n) { crown_follow_up_log_path(date: (@date.iso8601 unless @date == @today), page: n) } %>
+</div>
