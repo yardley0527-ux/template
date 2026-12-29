@@ -44,6 +44,27 @@ class DailyOrdersRevisitListsTest < ActionDispatch::IntegrationTest
     assert_select "a[href='#{customer_eating_schedule_path(newbie)}']", text: /做吃法表/
   end
 
+  test "破萬還沒做吃法表：按已傳訊息後顯示已傳、排到最後，可以只看還沒傳" do
+    sent = customer("已傳客")
+    order(sent, "HT1", "2026-12-22 10:00", 30_000)
+    todo = customer("還沒傳客")
+    order(todo, "HT2", "2026-12-22 11:00", 12_000)
+
+    post mark_eating_asked_daily_orders_path(customer_id: sent.id)
+    assert sent.reload.customer_profile.eating_asked_at.present?
+    follow_redirect!
+
+    get daily_orders_path(start_date: @day, end_date: @day, tab: "high_spender")
+    assert_includes response.body, "還沒傳（1）"
+    assert_includes response.body, "已傳、等她回（1）"
+    assert_includes response.body, "已詢問吃法時間"
+    assert_operator response.body.index("還沒傳客"), :<, response.body.index("已傳客")
+
+    get daily_orders_path(start_date: @day, end_date: @day, tab: "high_spender", sent: "todo")
+    assert_includes response.body, "還沒傳客"
+    assert_not_includes response.body, "已傳客"
+  end
+
   test "回訪日到了（非皇冠）：每個品項看最新一筆，到期才列，皇冠會員不列" do
     due = customer("到期客", "黑卡")
     EatingFollowUp.create!(shopline_customer_id: due.id, product_key: "omnipotent", usage_note: "還有 8 瓶", next_on: Date.new(2026, 12, 1), created_at: 2.days.ago)

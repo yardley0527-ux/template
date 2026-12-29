@@ -4,14 +4,25 @@
 </div>
 <%
   chat_labels = { "never" => "🔕 IG 從沒聊過", "chatted" => "💬 有聊過", "no_ig" => "❓ 沒填 IG 帳號" }
-  shown = rows.sort_by { |r| [r.first_time ? 0 : 1, chat_state.call(r) == "never" ? 0 : 1, -r.amount] }
+  sent_key = ->(r) { status[r.customer.id]&.key == "asked" ? "asked" : "todo" }
+  sent_counts = rows.group_by(&sent_key).transform_values(&:size)
+  shown = rows.sort_by { |r| [sent_key.call(r) == "asked" ? 1 : 0, r.first_time ? 0 : 1, chat_state.call(r) == "never" ? 0 : 1, -r.amount] }
   shown = shown.select { |r| chat_state.call(r) == chat_filter } if chat_filter
+  shown = shown.select { |r| sent_key.call(r) == sent_filter } if sent_filter
+  base = { start_date: @start_date, end_date: @end_date, tab: "high_spender" }
 %>
 <div class="d-flex flex-wrap align-items-center mb-2" style="gap:6px;">
+  <span class="small text-muted mr-1">傳訊息了沒：</span>
+  <%= link_to "全部（#{rows.size}）", daily_orders_path(base.merge(ig_chat: chat_filter)), class: "btn btn-sm #{sent_filter ? 'btn-outline-secondary' : 'btn-secondary'}" %>
+  <%= link_to "⚠️ 還沒傳（#{sent_counts['todo'].to_i}）", daily_orders_path(base.merge(ig_chat: chat_filter, sent: "todo")), class: "btn btn-sm #{sent_filter == 'todo' ? 'btn-secondary' : 'btn-outline-secondary'}" %>
+  <%= link_to "💬 已傳、等她回（#{sent_counts['asked'].to_i}）", daily_orders_path(base.merge(ig_chat: chat_filter, sent: "asked")), class: "btn btn-sm #{sent_filter == 'asked' ? 'btn-secondary' : 'btn-outline-secondary'}" %>
+  <span class="small text-muted ml-1">傳完私訊按「已傳訊息」，她就排到最後；她回了就做吃法表，做好就離開這個清單。</span>
+</div>
+<div class="d-flex flex-wrap align-items-center mb-2" style="gap:6px;">
   <span class="small text-muted mr-1">IG 有沒有聊過：</span>
-  <%= link_to "全部（#{rows.size}）", daily_orders_path(start_date: @start_date, end_date: @end_date, tab: "high_spender"), class: "btn btn-sm #{chat_filter ? 'btn-outline-secondary' : 'btn-secondary'}" %>
+  <%= link_to "全部（#{rows.size}）", daily_orders_path(base.merge(sent: sent_filter)), class: "btn btn-sm #{chat_filter ? 'btn-outline-secondary' : 'btn-secondary'}" %>
   <% chat_labels.each do |key, label| %>
-    <%= link_to "#{label}（#{chat_counts[key].to_i}）", daily_orders_path(start_date: @start_date, end_date: @end_date, tab: "high_spender", ig_chat: key), class: "btn btn-sm #{chat_filter == key ? 'btn-secondary' : 'btn-outline-secondary'}" %>
+    <%= link_to "#{label}（#{chat_counts[key].to_i}）", daily_orders_path(base.merge(ig_chat: key, sent: sent_filter)), class: "btn btn-sm #{chat_filter == key ? 'btn-secondary' : 'btn-outline-secondary'}" %>
   <% end %>
   <span class="small text-muted ml-1">CRM 同步的官方 IG 和 aespa 送來的私訊一起比對，任何一邊有對話就算聊過。從沒聊過的人排前面，最需要主動打招呼。</span>
 </div>
@@ -19,7 +30,7 @@
   <div class="card-body p-0">
     <table class="table table-sm mb-0" style="font-size:0.85rem;">
       <thead class="thead-light">
-        <tr><th>客人</th><th>IG 有沒有聊過</th><th>破萬訂單</th><th>買了什麼</th><th>客製吃法表</th></tr>
+        <tr><th>客人</th><th>IG 有沒有聊過</th><th>破萬訂單</th><th>買了什麼</th><th>傳訊息了沒</th><th>客製吃法表</th></tr>
       </thead>
       <tbody>
         <% shown.each do |r| %>
@@ -46,10 +57,22 @@
             </td>
             <td><%= r.date.in_time_zone("Asia/Taipei").strftime("%-m/%-d") %>・$<%= number_with_delimiter(r.amount) %><div class="text-muted small"><%= r.order_number %></div></td>
             <td class="small"><%= r.products %></td>
+            <td style="min-width:190px;">
+              <% mt = status[c.id] %>
+              <% if mt&.key == "asked" %>
+                <div class="mt-st-box asked"><b><%= mt.label %></b><br><%= mt.hint %>
+                  <%= button_to "取消", mark_eating_asked_daily_orders_path(customer_id: c.id, undo: 1), class: "mt-undo-btn", form: { class: "d-inline" } %>
+                </div>
+              <% else %>
+                <div class="mt-st-box todo"><b>⚠️ 還沒傳</b><br>私訊問吃法時間，傳完按下面
+                  <%= button_to "☐ 已傳訊息（已詢問吃法時間）", mark_eating_asked_daily_orders_path(customer_id: c.id), class: "mt-ask-btn", form: { class: "mt-1" } %>
+                </div>
+              <% end %>
+            </td>
             <td><%= link_to "🖨 做吃法表", customer_eating_schedule_path(c), class: "btn btn-sm btn-primary", style: "color:#fff;" %></td>
           </tr>
         <% end %>
-        <% if shown.empty? %><tr><td colspan="5" class="text-muted text-center py-3"><%= rows.empty? ? "這段日期的破萬客人都做好吃法表了" : "這個篩選沒有客人" %></td></tr><% end %>
+        <% if shown.empty? %><tr><td colspan="6" class="text-muted text-center py-3"><%= rows.empty? ? "這段日期的破萬客人都做好吃法表了" : "這個篩選沒有客人" %></td></tr><% end %>
       </tbody>
     </table>
   </div>

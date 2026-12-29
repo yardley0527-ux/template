@@ -60,6 +60,10 @@ class DailyOrdersController < ApplicationController
     end
     @hs_chat_counts = @tab == "high_spender" ? @high_spender.group_by(&@hs_chat_state).transform_values(&:size) : {}
     @hs_chat_filter = params[:ig_chat].presence_in(%w[never chatted no_ig])
+    # 破萬客人傳訊狀態：跟舊客分頁共用「已詢問吃法時間」，傳完按一下，之後看得出誰已經傳過、在等回覆
+    @hs_today = Time.current.in_time_zone("Asia/Taipei").to_date
+    @hs_status = @tab == "high_spender" ? OldCustomerMaintenance.call(@high_spender.map { |r| r.customer.id }, @hs_today) : {}
+    @hs_sent_filter = params[:sent].presence_in(%w[todo asked])
     @today = Time.current.in_time_zone("Asia/Taipei").to_date
     @revisit_due = @ig_search.present? ? [] : RevisitDueCustomers.call(@today)
     # aespa 記在客人身上的事（例如不用 IG、要用 LINE 聯絡）

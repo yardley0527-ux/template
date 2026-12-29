@@ -141,7 +141,7 @@
 <% end %>
 
 <% if @tab == "high_spender" %>
-  <%= render "high_spender", rows: @high_spender, chats: @hs_chats, chat_state: @hs_chat_state, chat_counts: @hs_chat_counts, chat_filter: @hs_chat_filter %>
+  <%= render "high_spender", rows: @high_spender, chats: @hs_chats, chat_state: @hs_chat_state, chat_counts: @hs_chat_counts, chat_filter: @hs_chat_filter, status: @hs_status, sent_filter: @hs_sent_filter %>
 <% end %>
 
 <% if @tab == "revisit_due" %>
