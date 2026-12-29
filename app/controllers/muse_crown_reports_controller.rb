@@ -57,7 +57,8 @@ class MuseCrownReportsController < ActionController::Base
         ordered: follow_ups.count { |f| f.situation == "ordered" }
       },
       people: people,
-      how_to_report: "這是同事在 CRM 記的皇冠會員跟進／回訪紀錄。請整理給 Chloe：今天處理了幾位、還剩幾位、每位聊到什麼、誰下單、誰沒回、下次什麼時候再跟進。still_to_follow_up 只有查今天才有。"
+      worklogs: worklog_progress,
+      how_to_report: "這是同事在 CRM 記的皇冠會員跟進／回訪紀錄。請整理給 Chloe：今天處理了幾位、還剩幾位、每位聊到什麼、誰下單、誰沒回、下次什麼時候再跟進。still_to_follow_up 只有查今天才有。worklogs 是你送進 CRM 的工作紀錄名單，同事處理到第幾位（最近 14 天、還沒全部處理完的）。"
     }
   end
 
@@ -67,5 +68,23 @@ class MuseCrownReportsController < ActionController::Base
     return if current_muse_account.can_query_members?
 
     render json: { ok: false, error: "這把金鑰沒有開放查會員，請到 CRM「Muse 帳號管理」勾選「可查會員」" }, status: :forbidden
+  end
+
+  # aespa 送進來的工作紀錄名單，同事在 CRM 處理到哪裡（最近 14 天、還沒全部處理完的）
+  def worklog_progress
+    MuseRecord.where(record_type: MuseRecord::WORKLOG).where("received_at >= ?", 14.days.ago)
+              .order(received_at: :desc).filter_map do |r|
+      customers = r.worklog_customers
+      next if customers.empty?
+
+      done = r.payload["crm_done"].is_a?(Hash) ? r.payload["crm_done"] : {}
+      keys = customers.map { |c| c[:ig] || c[:raw] }
+      next if keys.all? { |k| done.key?(k) } && r.worklog_date < Time.current.in_time_zone("Asia/Taipei").to_date
+
+      { id: r.external_id, date: r.worklog_date.iso8601, title: r.title, total: keys.size,
+        done: keys.count { |k| done.key?(k) },
+        done_list: keys.select { |k| done.key?(k) }.map { |k| { ig_account: k, by: done[k]["by"], at: done[k]["at"] } },
+        not_done: keys.reject { |k| done.key?(k) } }
+    end
   end
 end

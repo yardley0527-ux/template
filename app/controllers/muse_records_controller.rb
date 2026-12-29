@@ -24,6 +24,35 @@ class MuseRecordsController < ApplicationController
     @counts = AD_KINDS.index_with { |k| all.count { |r| r.payload["period_type"] == k } }
   end
 
+  # Chloe × aespa 今日動態：aespa 每天送 type「工作紀錄」進來（Chloe 交代什麼、查到什麼、結論、客人名單），
+  # 名單自動對 CRM 會員、看有沒有吃法表、IG 有沒有聊過；同事處理完打勾（存在 payload 的 crm_done，aespa 重送會保留）
+  def worklogs
+    all = MuseRecord.where(record_type: MuseRecord::WORKLOG).order(received_at: :desc, id: :desc).limit(300).to_a
+    @date_counts = all.group_by(&:worklog_date).transform_values(&:size).sort.reverse.to_h
+    picked = (Date.parse(params[:date].to_s) rescue nil)
+    @date = @date_counts.key?(picked) ? picked : @date_counts.keys.first
+    @logs = all.select { |r| r.worklog_date == @date }
+    igs = @logs.flat_map { |r| r.worklog_customers.map { |c| c[:ig] } }.compact.uniq
+    @members = Muse::IgMemberMatcher.call(igs)
+    ids = @members.values.map { |m| m[:customer].id }
+    @with_schedule = CustomerEatingSchedule.where(shopline_customer_id: ids).distinct.pluck(:shopline_customer_id).to_set
+    @crown = CrownMember.where(shopline_customer_id: ids).where.not(tier: nil).pluck(:shopline_customer_id, :tier).to_h
+    @chats = IgChatHistory.call(igs)
+  end
+
+  def worklog_done
+    record = MuseRecord.where(record_type: MuseRecord::WORKLOG).find(params[:id])
+    key = params[:ig].to_s.strip
+    done = (record.payload["crm_done"].is_a?(Hash) ? record.payload["crm_done"] : {}).dup
+    if params[:done] == "1"
+      done[key] = { "by" => current_user&.username, "at" => Time.current.in_time_zone("Asia/Taipei").iso8601 }
+    else
+      done.delete(key)
+    end
+    record.update!(payload: record.payload.merge("crm_done" => done))
+    redirect_to worklogs_muse_records_path(date: record.worklog_date, anchor: "log-#{record.id}")
+  end
+
   # IG 私訊管理：Muse 送來的 IG 名單（IG會員）＋私訊（IG私訊），同一個 IG 只留最新一筆，對 CRM 會員、看最後訊息後有沒有下單
   STATUS_TABS = [["todo", "待處理"], ["due", "今天要關心"], ["scheduled", "已排關心"], ["replied", "已回覆"], ["bought", "訊息後已下單"]].freeze
 

@@ -52,6 +52,14 @@ class DailyOrdersController < ApplicationController
     @new_repeat = @ig_search.present? ? [] : NewRepeatCustomers.call(@start_date, @end_date)
     # 破萬還沒做吃法表（SOP 步驟三）、回訪日到了的非皇冠客人（黑卡、破萬等，皇冠會員在皇冠會員頁）
     @high_spender = @ig_search.present? ? [] : HighSpenderNoSchedule.call(@start_date, @end_date)
+    # 破萬客人有沒有在 IG 聊過（CRM 同步的官方帳號＋aespa 送來的私訊），可以只看從沒聊過的人
+    @hs_chats = @tab == "high_spender" ? IgChatHistory.call(@high_spender.map { |r| r.customer.instagram_account }) : {}
+    @hs_chat_state = lambda do |r|
+      ig = IgChatHistory.normalize(r.customer.instagram_account)
+      ig.nil? ? "no_ig" : (@hs_chats[ig] ? "chatted" : "never")
+    end
+    @hs_chat_counts = @tab == "high_spender" ? @high_spender.group_by(&@hs_chat_state).transform_values(&:size) : {}
+    @hs_chat_filter = params[:ig_chat].presence_in(%w[never chatted no_ig])
     @today = Time.current.in_time_zone("Asia/Taipei").to_date
     @revisit_due = @ig_search.present? ? [] : RevisitDueCustomers.call(@today)
 

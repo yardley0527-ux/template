@@ -190,6 +190,8 @@ Rails.application.routes.draw do
     get :ig, on: :collection
     get :performance, on: :collection
     get :ad_reports, on: :collection
+    get :worklogs, on: :collection
+    post :worklog_done, on: :member
     post :send_report, on: :collection
   end
   post '/muse/webhook/:token', to: 'muse_webhook#create', as: :muse_webhook

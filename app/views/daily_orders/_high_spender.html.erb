@@ -2,14 +2,27 @@
 <div class="alert alert-light border small mb-3">
   這段日期有單筆滿 $<%= number_with_delimiter(HighSpenderNoSchedule::MIN_AMOUNT) %> 訂單、但<b>還沒有客製吃法表</b>的客人。第一次就破萬的新客排在最前面：第一次聯絡重點是教她怎麼吃，不提補貨。皇冠會員、黑卡、金卡已在步驟一、二處理，這裡不列。做好吃法表後，她就會離開這個清單。
 </div>
+<%
+  chat_labels = { "never" => "🔕 IG 從沒聊過", "chatted" => "💬 有聊過", "no_ig" => "❓ 沒填 IG 帳號" }
+  shown = rows.sort_by { |r| [r.first_time ? 0 : 1, chat_state.call(r) == "never" ? 0 : 1, -r.amount] }
+  shown = shown.select { |r| chat_state.call(r) == chat_filter } if chat_filter
+%>
+<div class="d-flex flex-wrap align-items-center mb-2" style="gap:6px;">
+  <span class="small text-muted mr-1">IG 有沒有聊過：</span>
+  <%= link_to "全部（#{rows.size}）", daily_orders_path(start_date: @start_date, end_date: @end_date, tab: "high_spender"), class: "btn btn-sm #{chat_filter ? 'btn-outline-secondary' : 'btn-secondary'}" %>
+  <% chat_labels.each do |key, label| %>
+    <%= link_to "#{label}（#{chat_counts[key].to_i}）", daily_orders_path(start_date: @start_date, end_date: @end_date, tab: "high_spender", ig_chat: key), class: "btn btn-sm #{chat_filter == key ? 'btn-secondary' : 'btn-outline-secondary'}" %>
+  <% end %>
+  <span class="small text-muted ml-1">CRM 同步的官方 IG 和 aespa 送來的私訊一起比對，任何一邊有對話就算聊過。從沒聊過的人排前面，最需要主動打招呼。</span>
+</div>
 <div class="card border-0 shadow-sm mb-4">
   <div class="card-body p-0">
     <table class="table table-sm mb-0" style="font-size:0.85rem;">
       <thead class="thead-light">
-        <tr><th>客人</th><th>破萬訂單</th><th>買了什麼</th><th>客製吃法表</th></tr>
+        <tr><th>客人</th><th>IG 有沒有聊過</th><th>破萬訂單</th><th>買了什麼</th><th>客製吃法表</th></tr>
       </thead>
       <tbody>
-        <% rows.each do |r| %>
+        <% shown.each do |r| %>
           <% c = r.customer %>
           <tr>
             <td>
@@ -17,12 +30,25 @@
               <% if r.first_time %><span class="badge badge-warning ml-1">第一次就破萬</span><% end %>
               <div class="text-muted small"><%= c.membership_level.presence || "非會員" %><% if c.instagram_account.present? %>・<%= link_to "@#{c.instagram_account.delete_prefix('@')}", "https://www.instagram.com/#{c.instagram_account.delete_prefix('@')}/", target: "_blank", rel: "noopener" %><% end %></div>
             </td>
+            <td>
+              <% st = chat_state.call(r) %>
+              <% if st == "chatted" %>
+                <% ch = chats[IgChatHistory.normalize(c.instagram_account)] %>
+                <span class="badge badge-light border">💬 有聊過</span>
+                <div class="text-muted small"><%= ch.last_on ? "最後 #{ch.last_on.strftime('%-m/%-d')}" : "" %><%= "・" if ch.last_on && ch.accounts.any? %><%= ch.accounts.first(3).join("、") %></div>
+              <% elsif st == "never" %>
+                <span class="badge badge-warning">🔕 IG 從沒聊過</span>
+              <% else %>
+                <span class="badge badge-light border text-muted">❓ 沒填 IG 帳號</span>
+                <div class="text-muted small">先到客人資料補 IG</div>
+              <% end %>
+            </td>
             <td><%= r.date.in_time_zone("Asia/Taipei").strftime("%-m/%-d") %>・$<%= number_with_delimiter(r.amount) %><div class="text-muted small"><%= r.order_number %></div></td>
             <td class="small"><%= r.products %></td>
             <td><%= link_to "🖨 做吃法表", customer_eating_schedule_path(c), class: "btn btn-sm btn-primary", style: "color:#fff;" %></td>
           </tr>
         <% end %>
-        <% if rows.empty? %><tr><td colspan="4" class="text-muted text-center py-3">這段日期的破萬客人都做好吃法表了</td></tr><% end %>
+        <% if shown.empty? %><tr><td colspan="5" class="text-muted text-center py-3"><%= rows.empty? ? "這段日期的破萬客人都做好吃法表了" : "這個篩選沒有客人" %></td></tr><% end %>
       </tbody>
     </table>
   </div>

@@ -14,6 +14,9 @@ class MuseRecord < ApplicationRecord
     # 貼文／限動的圖片轉存 Cloudinary；重送沒帶圖時保留上次存好的圖
     kept = record.payload.is_a?(Hash) ? record.payload["crm_image_urls"] : nil
     item = item.merge("crm_image_urls" => kept) if kept.present? && item["crm_image_urls"].blank?
+    # 工作紀錄名單上同事在 CRM 打的勾，aespa 重送同一筆時保留
+    done = record.payload.is_a?(Hash) ? record.payload["crm_done"] : nil
+    item = item.merge("crm_done" => done) if done.present?
     item = Muse::ImageStore.process!(account, item, previous: record.payload)
     record.assign_attributes(
       record_type: pick(item, TYPE_KEYS)&.truncate(100),
@@ -42,6 +45,24 @@ class MuseRecord < ApplicationRecord
 
   # 私訊管理只看 IG 名單／IG 私訊；IG 成效用的貼文、限動、數據不算
   DM_TYPES = %w[IG私訊].freeze
+  WORKLOG = "工作紀錄"
+
+  # 工作紀錄：Chloe 在 Muse 交代 aespa 的事、查到的結論、附的客人名單
+  def worklog_date
+    Date.parse(payload["date"].to_s)
+  rescue Date::Error
+    received_at.in_time_zone("Asia/Taipei").to_date
+  end
+
+  def worklog_customers
+    Array(payload["customers"]).filter_map do |c|
+      c = { "ig_account" => c } if c.is_a?(String)
+      next unless c.is_a?(Hash)
+
+      raw = c["ig_account"] || c["ig"] || c["instagram"]
+      { raw: raw.to_s, ig: IgChatHistory.normalize(raw), name: c["name"].presence, note: (c["note"] || c["reason"]).presence }
+    end
+  end
   PERFORMANCE_TYPES = %w[IG貼文 IG限動 IG貼文數據 IG帳號每日數據].freeze
   scope :ig_list, -> { where("record_type ILIKE ?", "%IG%").where.not(record_type: PERFORMANCE_TYPES) }
 
