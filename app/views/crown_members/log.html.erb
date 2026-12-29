@@ -1,16 +1,17 @@
 <% content_for :page_title, "皇冠會員・已跟進紀錄" %>
-<% tz = CrownMembersController::TZ %>
 <style>
   .clog { font-size:18px; }
   .clog-days { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 16px; align-items:center; }
   .clog-days .btn { font-size:16px; }
   .clog-sum { background:#faf6ea; border-left:4px solid #b8963e; padding:10px 16px; margin-bottom:16px; font-size:17px; }
-  .clog-card { border:1px solid #e5e5e5; border-radius:8px; padding:12px 16px; margin-bottom:12px; }
-  .clog-name { font-size:19px; font-weight:600; }
   .clog-sub { font-size:16px; color:#777; }
-  .clog-rec { border-top:1px dashed #e5dcc3; padding-top:8px; margin-top:8px; font-size:17px; line-height:1.7; }
-  .clog-sit { font-weight:700; color:#5b4a1d; }
-  .clog-eat { font-weight:700; color:#2f5d8a; }
+  .clog-table { font-size:17px; background:#fff; }
+  .clog-table th { font-size:16px; white-space:nowrap; background:#bf9a72; color:#3a2a12; position:sticky; top:0; }
+  .clog-table td { vertical-align:top; padding:10px; border-top:1px solid #eee; }
+  .clog-table td.nw { white-space:nowrap; }
+  .clog-table td.txt { min-width:200px; max-width:360px; }
+  .clog-sit { font-weight:700; color:#5b4a1d; white-space:nowrap; }
+  .clog-eat { color:#2f5d8a; font-weight:600; }
 </style>
 
 <div class="subheader">
@@ -21,6 +22,7 @@
 
 <div class="clog">
   <%= link_to "← 回皇冠會員", crown_members_path, class: "btn btn-outline-secondary" %>
+  <%= link_to "⬇ 下載這天的表（CSV，可用 Excel 開）", crown_follow_up_log_path(date: (@date.iso8601 unless @date == @today), format: :csv), class: "btn btn-outline-primary ml-2" %>
 
   <div class="clog-days">
     <strong>日期：</strong>
@@ -36,41 +38,41 @@
   </div>
 
   <div class="clog-sum">
-    共 <strong><%= @total %></strong> 位
+    共 <strong><%= @people %></strong> 位、<%= @total %> 筆紀錄
     <% if @situations.any? %>：<%= safe_join(CrownFollowUp::SITUATIONS.filter_map { |k, v| "#{v} #{@situations[k]} 位" if @situations[k] }, "、") %><% end %>
     <span class="clog-sub">（同一位記了好幾次，以最後一次的狀況算）</span>
   </div>
 
-  <% if @rows.empty? %>
-    <div class="text-muted">這天沒有跟進紀錄</div>
-  <% end %>
-
-  <% @rows.each do |cid, recs| %>
-    <% c = @customers[cid] %>
-    <div class="clog-card">
-      <div>
-        <span class="clog-name"><%= link_to (c&.full_name.presence || "（沒有姓名）"), customer_path(cid) %></span>
-        <span class="clog-sub ml-2"><%= CrownMember.tier_name(@tiers[cid]) || "已取消" %>・<%= c&.membership_level.presence || "一般會員" %></span>
-      </div>
-      <% recs.each do |r| %>
-        <div class="clog-rec">
-          <span class="clog-sub"><%= r.created_at.in_time_zone(tz).strftime("%H:%M") %> <%= r.user&.username %></span>
-          <% if r.is_a?(CrownFollowUp) %>
-            <span class="clog-sit ml-1"><%= r.situation_label %></span>
-            <% if r.reply.present? %><div>客人：<%= r.reply %></div><% end %>
-            <% if r.next_step.present? %><div>下一步：<%= r.next_step %></div><% end %>
-            <% if r.next_follow_up_on %><div class="clog-sub">下次跟進 <%= r.next_follow_up_on.strftime("%-m/%-d") %></div><% end %>
-          <% else %>
-            <span class="clog-eat ml-1">吃法表回訪・<%= r.label || r.product_key %></span><% if r.restock_label %><span class="clog-sub">（<%= r.restock_label %>）</span><% end %>
-            <% if r.usage_note.present? %><div>吃的狀況：<%= r.usage_note %></div><% end %>
-            <% if r.next_step.present? %><div>下一步：<%= r.next_step %></div><% end %>
-            <% if r.gift_note.present? %><div>贈品：<%= r.gift_note %></div><% end %>
-            <% if r.next_on %><div class="clog-sub">下次回訪 <%= r.next_on.strftime("%-m/%-d") %></div><% end %>
-          <% end %>
-        </div>
-      <% end %>
-    </div>
-  <% end %>
+  <div class="table-responsive">
+    <table class="table clog-table">
+      <thead>
+        <tr>
+          <th>時間</th><th>客人</th><th>皇冠・卡別</th><th>記錄人</th><th>狀況</th><th>客人怎麼回</th><th>下一步</th><th>下次跟進</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @records.each do |r| %>
+          <% h = CrownMembersController.log_row(r, @customers[r.shopline_customer_id], @tiers[r.shopline_customer_id]) %>
+          <tr>
+            <td class="nw"><%= h[:at].strftime("%H:%M") %></td>
+            <td class="nw"><%= link_to h[:name], customer_path(r.shopline_customer_id) %></td>
+            <td class="nw clog-sub"><%= h[:tier] %>・<%= h[:level] %></td>
+            <td class="nw"><%= h[:user] %></td>
+            <td>
+              <% if r.is_a?(CrownFollowUp) %><span class="clog-sit"><%= h[:situation] %></span>
+              <% else %><span class="clog-eat"><%= h[:kind] %></span><% if h[:situation].present? %><div class="clog-sub"><%= h[:situation] %></div><% end %><% end %>
+            </td>
+            <td class="txt"><%= h[:reply].presence || "—" %></td>
+            <td class="txt"><%= h[:next_step].presence || "—" %></td>
+            <td class="nw"><%= h[:next_on]&.strftime("%-m/%-d") || "—" %></td>
+          </tr>
+        <% end %>
+        <% if @records.empty? %>
+          <tr><td colspan="8" class="text-center text-muted">這天沒有跟進紀錄</td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
 
   <%= render "shared/simple_pager", page: @page, total_pages: @total_pages,
              path_for: ->(n) { crown_follow_up_log_path(date: (@date.iso8601 unless @date == @today), page: n) } %>

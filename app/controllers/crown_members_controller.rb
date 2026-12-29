@@ -61,26 +61,30 @@ class CrownMembersController < ApplicationController
                                     .to_h { |id, at, n| [id, { at: at, meals: n }] }
   end
 
-  # 已跟進紀錄：某一天（預設今天）記過的皇冠跟進＋吃法表回訪紀錄，一位客人一張，最近記的在前
+  # 已跟進紀錄：某一天（預設今天）記過的皇冠跟進＋吃法表回訪紀錄，一筆一列的表格，最近記的在前；可下載 CSV
   def log
     @today = Time.current.in_time_zone(TZ).to_date
     @date = (Date.iso8601(params[:date].to_s) rescue nil) || @today
     @date = @today if @date > @today
     range = @date.in_time_zone(TZ).all_day
-    fus = CrownFollowUp.where(created_at: range).includes(:user).recent_first.to_a
-    eats = EatingFollowUp.where(created_at: range).includes(:user).recent_first.to_a
-    crown_ids = CrownMember.where(shopline_customer_id: (fus.map(&:shopline_customer_id) + eats.map(&:shopline_customer_id)).uniq)
-                           .pluck(:shopline_customer_id, :tier).to_h
-    eats.select! { |e| crown_ids.key?(e.shopline_customer_id) }
-    @tiers = crown_ids
-    by_customer = (fus + eats).group_by(&:shopline_customer_id)
-    rows = by_customer.map { |cid, recs| [cid, recs.sort_by(&:created_at).reverse] }.sort_by { |_, recs| -recs.first.created_at.to_f }
+    fus = CrownFollowUp.where(created_at: range).includes(:user).to_a
+    eats = EatingFollowUp.where(created_at: range).includes(:user).to_a
+    @tiers = CrownMember.where(shopline_customer_id: (fus + eats).map(&:shopline_customer_id).uniq)
+                        .pluck(:shopline_customer_id, :tier).to_h
+    eats.select! { |e| @tiers.key?(e.shopline_customer_id) }
+    records = (fus + eats).sort_by { |r| -r.created_at.to_f }
     @situations = fus.group_by(&:shopline_customer_id).transform_values { |r| r.max_by(&:created_at).situation }.values.tally
-    @total = rows.size
+    @people = records.map(&:shopline_customer_id).uniq.size
+    @customers = ShoplineCustomer.where(id: records.map(&:shopline_customer_id).uniq).index_by(&:id)
+
+    if request.format.csv?
+      return send_data("\xEF\xBB\xBF" + log_csv(records), filename: "皇冠跟進紀錄_#{@date.iso8601}.csv", type: "text/csv; charset=utf-8")
+    end
+
+    @total = records.size
     @total_pages = [(@total / PER_PAGE.to_f).ceil, 1].max
     @page = params[:page].to_i.clamp(1, @total_pages)
-    @rows = rows.slice((@page - 1) * PER_PAGE, PER_PAGE) || []
-    @customers = ShoplineCustomer.where(id: @rows.map(&:first)).index_by(&:id)
+    @records = records.slice((@page - 1) * PER_PAGE, PER_PAGE) || []
     @days = CrownFollowUp.where(created_at: (@today - 13).in_time_zone(TZ).beginning_of_day..)
                          .group(Arel.sql("(created_at AT TIME ZONE 'UTC' AT TIME ZONE '#{TZ}')::date"))
                          .distinct.count(:shopline_customer_id)
@@ -132,6 +136,33 @@ class CrownMembersController < ApplicationController
   end
 
   private
+
+  # 已跟進紀錄一筆的表格欄位（頁面和 CSV 共用）
+  def self.log_row(r, customer, tier)
+    base = { at: r.created_at.in_time_zone(TZ), name: customer&.full_name.presence || "（沒有姓名）",
+             tier: CrownMember.tier_name(tier) || "已取消", level: customer&.membership_level.presence || "一般會員",
+             user: r.user&.username.to_s }
+    if r.is_a?(CrownFollowUp)
+      base.merge(kind: "皇冠跟進", situation: r.situation_label.to_s, reply: r.reply.to_s, next_step: r.next_step.to_s,
+                 next_on: r.next_follow_up_on)
+    else
+      reply = [r.usage_note.presence, (r.gift_note.present? ? "贈品：#{r.gift_note}" : nil)].compact.join("／")
+      base.merge(kind: "吃法表回訪・#{r.label || r.product_key}", situation: r.restock_label.to_s, reply: reply,
+                 next_step: r.next_step.to_s, next_on: r.next_on)
+    end
+  end
+
+  def log_csv(records)
+    require "csv"
+    CSV.generate do |csv|
+      csv << %w[時間 客人 皇冠 卡別 記錄人 類型 狀況 客人怎麼回 下一步 下次跟進]
+      records.each do |r|
+        h = self.class.log_row(r, @customers[r.shopline_customer_id], @tiers[r.shopline_customer_id])
+        csv << [h[:at].strftime("%Y/%m/%d %H:%M"), h[:name], h[:tier], h[:level], h[:user], h[:kind], h[:situation],
+                h[:reply], h[:next_step], h[:next_on]&.strftime("%Y/%m/%d")]
+      end
+    end
+  end
 
   # { customer_id => [[月份, 金額]…] }：單月消費滿 $40,000 的月份（最近 4 個月）
   def big_months(ids)

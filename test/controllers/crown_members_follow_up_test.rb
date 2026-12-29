@@ -201,12 +201,18 @@ class CrownMembersFollowUpTest < ActionDispatch::IntegrationTest
     get crown_follow_up_log_path
     assert_response :success
     assert_includes response.body, "快掉級客"
-    assert_includes response.body, "客人：薑黃快沒了"
+    assert_includes response.body, "薑黃快沒了"
     assert_includes response.body, "快吃完了 1 位"
     assert_not_includes response.body, "穩定客"
 
     get crown_follow_up_log_path(date: (@today - 3).iso8601)
     assert_includes response.body, "穩定客"
     assert_not_includes response.body, "快掉級客"
+
+    get crown_follow_up_log_path(format: :csv)
+    assert_response :success
+    assert_includes response.body, "時間,客人,皇冠,卡別,記錄人,類型,狀況,客人怎麼回,下一步,下次跟進"
+    assert_includes response.body, "快掉級客"
+    assert_includes response.body, "薑黃快沒了"
   end
 end
