@@ -73,10 +73,10 @@ class CrownMembersController < ApplicationController
     end
   end
 
-  # 試算新規則「一個月買足兩個月的門檻也算」：會多出／升級哪些人（只算，不改資料）
+  # 試算「一個月滿 $40,000 也算黃金」：會多出哪些人（只算，不改資料；鑽石那條已是正式規則）
   def rule_preview
     @today = Time.current.in_time_zone(TZ).to_date
-    rows = CrownMemberSync.new(@today, single_month: true).build_rows
+    rows = CrownMemberSync.new(@today, gold_single_month: true).build_rows
     now = CrownMember.pluck(:shopline_customer_id, :tier).to_h
     @changes = rows.filter_map do |cid, r|
       next if r[:tier].nil? || r[:tier] == now[cid]

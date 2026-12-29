@@ -8,10 +8,11 @@ class CrownMemberSync
 
   def self.call(today: Time.current.in_time_zone(TZ).to_date) = new(today).call
 
-  # single_month: true＝試算新規則「一個月買足兩個月的門檻（黃金 4 萬／鑽石 6 萬）也算連續 2 個月」，只給試算頁用，不寫資料庫
-  def initialize(today, single_month: false)
+  # 一個月滿鑽石門檻的 2 倍（$60,000）就算鑽石連續 2 個月（2026-12-29 起正式規則）
+  # gold_single_month: true＝試算「一個月滿 $40,000 也算黃金」，只給試算頁用，不寫資料庫
+  def initialize(today, gold_single_month: false)
     @today = today
-    @single_month = single_month
+    @gold_single_month = gold_single_month
     @current = today.beginning_of_month
   end
 
@@ -36,17 +37,17 @@ class CrownMemberSync
     { diamond: counts["diamond"].to_i, gold: counts["gold"].to_i, lapsed: counts[nil].to_i, changes: changes }
   end
 
-  # { customer_id => 欄位 }，只回傳曾經拿過皇冠（黃金標準連續 2 個月）的人
+  # { customer_id => 欄位 }，只回傳曾經拿過皇冠（黃金標準連續 2 個月，或單月滿鑽石 2 倍）的人
   def build_rows
     monthly.each_with_object({}) do |(cid, month_amts), out|
       gold_list = month_amts.map(&:first)
       diamond_list = month_amts.select { |_, a| a >= CrownMember::DIAMOND_THRESHOLD }.map(&:first)
-      gold_big = @single_month ? month_amts.select { |_, a| a >= CrownMember::GOLD_THRESHOLD * 2 }.map(&:first) : []
-      diamond_big = @single_month ? month_amts.select { |_, a| a >= CrownMember::DIAMOND_THRESHOLD * 2 }.map(&:first) : []
+      gold_big = @gold_single_month ? month_amts.select { |_, a| a >= CrownMember::GOLD_THRESHOLD * 2 }.map(&:first) : []
+      diamond_big = month_amts.select { |_, a| a >= CrownMember::DIAMOND_SINGLE_MONTH }.map(&:first)
       g = status(gold_list, gold_big)
-      next unless g[:ever]
-
       d = status(diamond_list, diamond_big)
+      next unless g[:ever] || d[:ever]
+
       tier = if d[:active] then "diamond" elsif g[:active] then "gold" end
       cur = tier == "diamond" ? d : g
       missed_from = (tier == "diamond" ? diamond_list : gold_list).last
