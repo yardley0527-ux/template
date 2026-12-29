@@ -22,7 +22,6 @@
 
 <div class="clog">
   <%= link_to "← 回皇冠會員", crown_members_path, class: "btn btn-outline-secondary" %>
-  <%= link_to "⬇ 下載這天的表（CSV，可用 Excel 開）", crown_follow_up_log_path(date: (@date.iso8601 unless @date == @today), format: :csv), class: "btn btn-outline-primary ml-2" %>
 
   <div class="clog-days">
     <strong>日期：</strong>
