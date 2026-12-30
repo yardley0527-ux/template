@@ -25,6 +25,8 @@ class IgInsightsController < ApplicationController
                                                                              .sort_by { |k| [@products[k] ? 0 : 1, @products[k].to_s, k] }
     @account = params[:account].presence_in(@keys)
 
+    load_aespa_review if @tab.in?(%w[home week])
+
     case @tab
     when "home", "stories" then load_board
     when "week" then load_week
@@ -133,6 +135,17 @@ class IgInsightsController < ApplicationController
   def load_week
     w = IgInsights::Week.new(day: @day, account: @account, products: @products).call
     @week_days, @week_sets, @week_rows, @week_best, @week_ads, @week_summary = w.values_at(:days, :sets, :rows, :best, :ads, :summary)
+  end
+
+  # aespa 每天早上送的「各產品 IG 貼文檢討」工作紀錄：看的這天（一週總覽＝這週）到隔天早上之間最新的一份
+  REVIEW_ROOM = "🔥Ｓ專區｜各產品 IG 貼文檢討"
+  def load_aespa_review
+    from = @tab == "week" ? @day - 6 : @day
+    room = MuseSyncChannel.key(REVIEW_ROOM)
+    @aespa_review = MuseRecord.where(record_type: MuseRecord::WORKLOG).where("payload->>'room' IS NOT NULL")
+                              .where("payload->>'date' BETWEEN ? AND ?", from.iso8601, (@day + 1).iso8601)
+                              .order(received_at: :desc).to_a
+                              .find { |r| MuseSyncChannel.key(r.payload["room"]) == room }
   end
 
   def median(vals)

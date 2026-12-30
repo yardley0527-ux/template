@@ -165,4 +165,21 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
       assert_includes body, "整週沒發限動：PDRN"
     end
   end
+
+  test "總覽和一週總覽最上面顯示 aespa 的每日 IG 檢討；沒送就寫還沒收到" do
+    travel_to Time.zone.parse("2026-12-30 12:00 +0800") do
+      acc = MuseAccount.create!(product_name: "公司 Chloe IG")
+      get ig_insights_path(tab: "home", day: "2026-12-29")
+      assert_includes response.body, "還沒收到 aespa 的檢討"
+      MuseRecord.ingest!(acc, { "type" => "工作紀錄", "id" => "rv1", "date" => "2026-12-30", "room" => "🔥Ｓ專區｜各產品 IG 貼文檢討",
+                                "title" => "各產品 IG 貼文檢討", "findings" => "191 篇留言 0", "conclusion" => "問題在發文節奏", "next_steps" => ["益生菌 bio 劑量"] })
+      MuseRecord.ingest!(acc, { "type" => "工作紀錄", "id" => "other", "date" => "2026-12-30", "room" => "CRM｜每日破萬客人", "title" => "破萬別的" })
+      get ig_insights_path(tab: "home", day: "2026-12-29")
+      assert_includes response.body, "問題在發文節奏"
+      assert_includes response.body, "益生菌 bio 劑量"
+      assert_not_includes response.body, "破萬別的"
+      get ig_insights_path(tab: "week", day: "2026-12-30")
+      assert_includes response.body, "191 篇留言 0"
+    end
+  end
 end

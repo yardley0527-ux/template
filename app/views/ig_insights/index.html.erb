@@ -52,6 +52,7 @@
     <% end %>
   </nav>
 
+  <% if @tab.in?(%w[home week]) %><%= render "aespa_review", fmt_day: fmt_day %><% end %>
   <% if @tab == "home" %><%= render "home", fmt_day: fmt_day %>
   <% elsif @tab == "week" %><%= render "week", fmt_day: fmt_day %>
   <% elsif @tab == "stories" %><%= render "sets", fmt_day: fmt_day, sets: @sets, open_all: true %>

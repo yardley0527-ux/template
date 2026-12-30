@@ -1,0 +1,33 @@
+<%# aespa 每天早上的「各產品 IG 貼文檢討」，放在總覽／一週總覽最上面 %>
+<% r = @aespa_review %>
+<section class="igar">
+  <div class="igar-head">
+    <h5>aespa 檢討</h5>
+    <% if r %>
+      <span class="igb-muted"><%= r.worklog_date.strftime("%-m/%-d") %>・CRM 收到 <%= r.received_at.in_time_zone("Asia/Taipei").strftime("%-m/%-d %H:%M") %>・<%= link_to "看今日動態", worklogs_muse_records_path(day: r.worklog_date.iso8601) %></span>
+    <% end %>
+  </div>
+  <% if r %>
+    <% p = r.payload %>
+    <p class="igar-title"><%= r.title %></p>
+    <% if p["conclusion"].present? %><div class="igar-lbl">結論</div><p class="igar-concl"><%= p["conclusion"] %></p><% end %>
+    <% if p["findings"].present? %><div class="igar-lbl">aespa 查到</div><p class="igar-txt"><%= p["findings"] %></p><% end %>
+    <% steps = Array(p["next_steps"]).map(&:to_s).reject(&:blank?) %>
+    <% if steps.any? %>
+      <div class="igar-lbl">接下來要做／還沒修好</div>
+      <ol class="igar-list"><% steps.each do |s| %><li><%= s %></li><% end %></ol>
+    <% end %>
+  <% else %>
+    <p class="igb-muted mb-0"><%= @tab == "week" ? "這週" : fmt_day.(@day) %>還沒收到 aespa 的檢討（聊天室「<%= IgInsightsController::REVIEW_ROOM %>」每天早上 10 點送）。</p>
+  <% end %>
+</section>
+<style>
+  .igar { background:#fffdf7; border:1px solid #eadfc4; border-left:4px solid #b8963e; border-radius:8px; padding:12px 16px; margin-bottom:16px; }
+  .igar-head { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:6px; }
+  .igar-head h5 { margin:0; }
+  .igar-title { font-weight:600; margin:8px 0 4px; }
+  .igar-lbl { font-size:12px; color:#8a7a55; margin-top:8px; }
+  .igar-concl { font-size:15px; margin:2px 0; }
+  .igar-txt { margin:2px 0; white-space:pre-line; color:#444; }
+  .igar-list { margin:2px 0 0; padding-left:20px; }
+</style>
