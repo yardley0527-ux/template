@@ -202,6 +202,7 @@ Rails.application.routes.draw do
   post '/muse/members/query', to: 'muse_members#query'
   get  '/muse/crown_report', to: 'muse_crown_reports#show', as: :muse_crown_report
   get  '/muse/sync_status', to: 'muse_sync_status#show', as: :muse_sync_status
+  get  '/muse/ig_insights', to: 'muse_ig_insights#show', as: :muse_ig_insights
   resources :muse_sync_channels, only: [:index, :create, :update, :destroy]
   resources :muse_customer_notes, only: [] do
     post :hide, on: :member
