@@ -83,6 +83,10 @@
   .crown-wait table { width:100%; font-size:15px; background:#fff; margin-top:8px; }
   .crown-wait th, .crown-wait td { border-bottom:1px solid #eee; padding:6px 8px; vertical-align:top; }
   .crown-wait th { color:#7a6a3a; font-weight:600; white-space:nowrap; }
+  .crown-wait-chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 2px; }
+  .crown-wait-chips a { border:1px solid #d9c48e; border-radius:16px; padding:3px 12px; color:#5b4a1d; background:#fff; text-decoration:none; font-size:15px; }
+  .crown-wait-chips a.on { background:#b8963e; border-color:#b8963e; color:#fff; }
+  .crown-wait-pager { display:flex; gap:6px; align-items:center; margin-top:8px; font-size:15px; }
   .crown-wait .due { color:#a0522d; font-weight:600; }
   .crown-steps { background:#f3f7fb; border-left:4px solid #2f5d8a; padding:10px 16px; margin-bottom:14px; line-height:1.8; font-size:16px; }
   .crown-done { background:#eef6ee; color:#3f6b3f; padding:14px 16px; border-radius:8px; font-size:18px; }
@@ -152,7 +156,7 @@
       3. 記下<strong>客人怎麼回、下一步、下次跟進日期</strong>（「暫時沒回覆」會自動帶入日期：第一次隔天（下一個上班日）回看，第二次照她的補貨週期，不用天天追）<br>
       <strong>下班前，這一頁要清空。</strong>
     </div>
-    <%= render "waiting_reply", waiting: @waiting, tiers: @waiting_tiers, today: @today %>
+    <%= render "waiting_reply", waiting: @waiting, tiers: @waiting_tiers, today: @today, rows: @waiting_rows, wf: @wf, wpage: @wpage, pages: @waiting_pages, shown: @waiting_shown, opened: params[:wf].present? || params[:wpage].present? %>
     <% if @total.zero? %>
       <div class="crown-done mb-3">🎉 今天要跟進的都處理完了</div>
     <% end %>

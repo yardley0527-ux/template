@@ -3,6 +3,7 @@
 # 皇冠會員專區：💎 鑽石／👑 黃金皇冠、本月未達標、已取消的歷史紀錄（規則見 CrownMember，CrownMemberSync 每次匯入訂單後重算）
 class CrownMembersController < ApplicationController
   PER_PAGE = 50
+  WAIT_PER_PAGE = 20
   TZ = "Asia/Taipei"
   RECENT_MONTHS = 4
   VIEWS = {
@@ -38,6 +39,20 @@ class CrownMembersController < ApplicationController
     scope = scope.where(shopline_customer_id: @cid) if @cid.positive?
     if @view == "today"
       @waiting = CrownFollowUp.waiting_reply(@today)
+      @wf = %w[action due first second all].include?(params[:wf]) ? params[:wf] : "action"
+      rows = @waiting[:rows].select do |r|
+        case @wf
+        when "due" then r[:due]
+        when "first" then !r[:second]
+        when "second" then r[:second]
+        when "all" then true
+        else r[:due] || !r[:second]
+        end
+      end
+      @waiting_pages = [(rows.size / WAIT_PER_PAGE.to_f).ceil, 1].max
+      @wpage = params[:wpage].to_i.clamp(1, @waiting_pages)
+      @waiting_shown = rows.size
+      @waiting_rows = rows.slice((@wpage - 1) * WAIT_PER_PAGE, WAIT_PER_PAGE) || []
       @waiting_tiers = CrownMember.current.where(shopline_customer_id: @waiting[:rows].map { |r| r[:follow_up].shopline_customer_id })
                                   .pluck(:shopline_customer_id, :tier).to_h
     end

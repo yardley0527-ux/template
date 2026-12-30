@@ -224,6 +224,11 @@ class CrownMembersFollowUpTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "問吃法"
     assert_includes response.body, "cid=#{@safe.id}"
 
+    get crown_members_path(view: "today", wf: "second")
+    assert_includes response.body, "補傳一則"
+    assert_not_includes response.body, "問吃法"
+    assert_includes response.body, "第二次沒回（等補貨日） 1"
+
     get crown_members_path(view: "gold", cid: @safe.id)
     assert_includes response.body, "只看這一位客人"
     assert_includes response.body, "穩定客"

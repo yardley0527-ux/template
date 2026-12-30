@@ -1,6 +1,6 @@
 <%# 等客人回覆：目前最新一筆是「暫時沒回覆」的皇冠會員。她回了不用等日期到，點名字打開她的卡片改狀況、記一筆就會離開這張表 %>
 <% return unless waiting %>
-<div class="crown-wait">
+<div class="crown-wait" id="crown-wait">
   <% if waiting[:total].zero? %>
     <strong>💬 等客人回覆：0 位</strong>　沒有在等回覆的客人。
   <% else %>
@@ -12,13 +12,26 @@
       <span><b><%= waiting[:second] %></b> 位第二次沒回（已改照補貨週期）</span>
     </div>
     <div>⚠️ <strong>客人回了，不用等回看日</strong>：點下面她的名字，在她的卡片把狀況改掉、寫「客人怎麼回」，按儲存，她就會離開這張表。</div>
-    <details <%= "open" if waiting[:total] <= 15 %>>
-      <summary class="mt-1" style="cursor:pointer">看名單（<%= waiting[:total] %> 位）</summary>
+    <% wl = ->(f, pg = nil) { crown_members_path(view: "today", wf: f, wpage: pg, anchor: "crown-wait") } %>
+    <details <%= "open" if opened %>>
+      <summary class="mt-1" style="cursor:pointer">看名單（預設只列要處理的：今天要回看＋第一次沒回）</summary>
+      <div class="crown-wait-chips">
+        <% [["action", "要處理的", waiting[:rows].count { |r| r[:due] || !r[:second] }],
+            ["due", "今天要回看", waiting[:due]],
+            ["first", "第一次沒回", waiting[:first]],
+            ["second", "第二次沒回（等補貨日）", waiting[:second]],
+            ["all", "全部", waiting[:total]]].each do |key, label, n| %>
+          <%= link_to "#{label} #{n}", wl.call(key), class: ("on" if wf == key) %>
+        <% end %>
+      </div>
+      <% if rows.empty? %>
+        <div class="text-muted mt-2">這一類目前沒有人。</div>
+      <% else %>
       <div class="table-responsive">
         <table>
           <thead><tr><th>客人</th><th>第幾次沒回</th><th>傳私訊</th><th>回看日</th><th>傳了什麼</th><th>誰記的</th></tr></thead>
           <tbody>
-            <% waiting[:rows].each do |r| %>
+            <% rows.each do |r| %>
               <% f = r[:follow_up]; c = f.shopline_customer %>
               <tr>
                 <td><%= link_to (c&.full_name.presence || "(無名)"), crown_members_path(view: tiers[f.shopline_customer_id] || "diamond", cid: f.shopline_customer_id) %></td>
@@ -32,6 +45,14 @@
           </tbody>
         </table>
       </div>
+      <% if pages > 1 %>
+        <div class="crown-wait-pager">
+          <%= link_to "← 上一頁", wl.call(wf, wpage - 1) if wpage > 1 %>
+          <span>第 <%= wpage %> / <%= pages %> 頁（共 <%= shown %> 位）</span>
+          <%= link_to "下一頁 →", wl.call(wf, wpage + 1) if wpage < pages %>
+        </div>
+      <% end %>
+      <% end %>
     </details>
   <% end %>
 </div>
