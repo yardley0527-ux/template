@@ -172,7 +172,8 @@ class EatingSchedulesTest < ActionDispatch::IntegrationTest
     assert_select ".es-dm-thumbs img", 3
     assert_select "input[name='schedule[dms][]'][value=omnipotent][checked]"
     assert_select "input[name='schedule[dms][]'][value=glutathione]:not([checked])"
-    assert_equal ["/eating_dm/collagen-3.jpg"], EatingSchedulePlan.dm_images("collagen") # 膠原只有吃法卡
+    assert_equal %w[1 2 3].map { |n| "/eating_dm/collagen-#{n}.jpg" }, EatingSchedulePlan.dm_images("collagen")
+    assert_equal %w[1 2].map { |n| "/eating_dm/turmeric-#{n}.jpg" }, EatingSchedulePlan.dm_images("turmeric") # 薑黃沒有吃法卡
   end
 
   test "代謝錠要隔 5 分鐘：表格拆成下一列；清纖粉可以選排在哪一餐，小提醒跟著改" do
