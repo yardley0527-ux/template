@@ -9,9 +9,70 @@
   </div>
   <% if r %>
     <% p = r.payload %>
+    <% rows = ->(k) { Array(p[k]).select { |x| x.is_a?(Hash) } } %>
+    <% top3 = Array(p["top3"]).map(&:to_s).reject(&:blank?) %>
+    <% trends = rows.("trends") %>
+    <% fixes = rows.("improvements") %>
+    <% eng = rows.("engagement") %>
+    <% structured = top3.any? || trends.any? || fixes.any? || eng.any? %>
+    <% who = ->(x) { x["name"].presence || (x["account"].present? ? "@#{x['account'].to_s.delete_prefix('@')}" : "") } %>
+    <% num = ->(v) { v.is_a?(Numeric) ? number_with_delimiter(v.round) : v.to_s.presence || "—" } %>
     <p class="igar-title"><%= r.title %></p>
     <% if p["conclusion"].present? %><div class="igar-lbl">結論</div><p class="igar-concl"><%= p["conclusion"] %></p><% end %>
-    <% if p["findings"].present? %><div class="igar-lbl">aespa 查到</div><p class="igar-txt"><%= p["findings"] %></p><% end %>
+
+    <% if top3.any? %>
+      <div class="igar-top">
+        <div class="igar-lbl mt-0">今天最優先的 <%= top3.size %> 件事</div>
+        <ol class="igar-list"><% top3.each do |t| %><li><%= t %></li><% end %></ol>
+      </div>
+    <% end %>
+
+    <% if trends.any? %>
+      <div class="igar-lbl">觸及升降（跟上週比）</div>
+      <table class="igar-tbl">
+        <thead><tr><th>帳號</th><th>看什麼</th><th class="r">上週</th><th class="r">這週</th><th class="r">升降</th><th>說明</th></tr></thead>
+        <tbody>
+          <% trends.each do |t| %>
+            <% pct = t["change_pct"].is_a?(Numeric) ? t["change_pct"] : (Float(t["change_pct"].to_s.delete("%+")) rescue nil) %>
+            <% cls = pct.nil? ? "na" : pct.positive? ? "up" : pct.negative? ? "down" : "flat" %>
+            <tr>
+              <td><%= who.(t) %></td>
+              <td><%= t["metric"] %></td>
+              <td class="r"><%= num.(t["last_week"]) %></td>
+              <td class="r"><%= num.(t["this_week"]) %></td>
+              <td class="r igar-<%= cls %>"><%= pct.nil? ? "未回傳" : "#{pct.positive? ? '▲ +' : pct.negative? ? '▼ ' : ''}#{pct.round}%" %></td>
+              <td class="igar-note"><%= t["note"] %><%= "（補的數字，只作參考）" if t["estimated"] %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+
+    <% if fixes.any? %>
+      <div class="igar-lbl">昨天每則內容怎麼改</div>
+      <ul class="igar-items">
+        <% fixes.each do |f| %>
+          <li><b><%= who.(f) %></b><%= "・#{f['content']}" if f["content"].present? %><div class="igar-fix">→ <%= f["fix"] %></div></li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <% if eng.any? %>
+      <div class="igar-lbl">沒點閱、沒留言、沒轉發怎麼加強</div>
+      <ul class="igar-items">
+        <% eng.each do |e| %>
+          <li><span class="igar-tag"><%= e["problem"] %></span> <b><%= who.(e) %></b><div class="igar-fix">→ <%= e["fix"] %></div></li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <% if p["findings"].present? %>
+      <% if structured %>
+        <details class="igar-more"><summary>aespa 查到的完整內容</summary><p class="igar-txt"><%= p["findings"] %></p></details>
+      <% else %>
+        <div class="igar-lbl">aespa 查到</div><p class="igar-txt"><%= p["findings"] %></p>
+      <% end %>
+    <% end %>
     <% steps = Array(p["next_steps"]).map(&:to_s).reject(&:blank?) %>
     <% if steps.any? %>
       <div class="igar-lbl">接下來要做／還沒修好</div>
@@ -30,4 +91,20 @@
   .igar-concl { font-size:15px; margin:2px 0; }
   .igar-txt { margin:2px 0; white-space:pre-line; color:#444; }
   .igar-list { margin:2px 0 0; padding-left:20px; }
+  .igar-top { background:#fff; border:1px solid #eadfc4; border-radius:6px; padding:8px 12px; margin-top:10px; }
+  .igar-top li { font-size:15px; font-weight:600; }
+  .igar-tbl { width:100%; border-collapse:collapse; font-size:13px; margin-top:4px; background:#fff; }
+  .igar-tbl th { background:#f6f1e4; color:#6b5d3a; font-weight:600; padding:5px 8px; text-align:left; white-space:nowrap; }
+  .igar-tbl td { padding:5px 8px; border-top:1px solid #f0e8d4; vertical-align:top; }
+  .igar-tbl .r { text-align:right; white-space:nowrap; }
+  .igar-up { color:#2e7d32; font-weight:700; }
+  .igar-down { color:#c62828; font-weight:700; }
+  .igar-flat, .igar-na { color:#888; }
+  .igar-note { color:#555; }
+  .igar-items { list-style:none; padding:0; margin:4px 0 0; }
+  .igar-items li { background:#fff; border:1px solid #f0e8d4; border-radius:6px; padding:6px 10px; margin-bottom:6px; }
+  .igar-fix { color:#444; margin-top:2px; }
+  .igar-tag { display:inline-block; background:#f6e3c8; color:#8a5a14; border-radius:10px; padding:0 8px; font-size:12px; }
+  .igar-more { margin-top:10px; }
+  .igar-more summary { cursor:pointer; color:#8a7a55; font-size:13px; }
 </style>

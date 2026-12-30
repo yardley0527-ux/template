@@ -182,4 +182,29 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "191 篇留言 0"
     end
   end
+
+  test "aespa 檢討分開送的觸及升降、優先 3 件事、每則怎麼改、互動加強分開顯示" do
+    travel_to Time.zone.parse("2026-12-31 12:00 +0800") do
+      acc = MuseAccount.create!(product_name: "公司 Chloe IG")
+      MuseRecord.ingest!(acc, { "type" => "工作紀錄", "id" => "rv2", "date" => "2026-12-31", "room" => "🔥Ｓ專區｜各產品 IG 貼文檢討",
+                                "title" => "12/30 檢討", "findings" => "完整長文",
+                                "top3" => ["薑黃第一張改成問句"],
+                                "trends" => [{ "account" => "chloechao0527", "name" => "Chloe IG", "metric" => "首張觸及", "last_week" => 2670, "this_week" => 1815, "change_pct" => -32 },
+                                             { "account" => "shengting.slim", "metric" => "首張觸及", "change_pct" => 12, "estimated" => true },
+                                             { "account" => "shengting.fish", "metric" => "首張觸及", "change_pct" => nil }],
+                                "improvements" => [{ "name" => "薑黃", "content" => "12/30 限動第 1 張", "fix" => "改成問句開場" }],
+                                "engagement" => [{ "problem" => "沒留言", "name" => "代謝錠", "fix" => "放二選一提問" }] })
+      get ig_insights_path(tab: "home", day: "2026-12-30")
+      body = response.body
+      assert_includes body, "今天最優先的 1 件事"
+      assert_includes body, "▼ -32%"
+      assert_includes body, "2,670"
+      assert_includes body, "▲ +12%"
+      assert_includes body, "只作參考"
+      assert_includes body, "未回傳"
+      assert_includes body, "改成問句開場"
+      assert_includes body, "放二選一提問"
+      assert_includes body, "aespa 查到的完整內容"
+    end
+  end
 end
