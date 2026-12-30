@@ -207,4 +207,19 @@ class IgInsightsControllerTest < ActionDispatch::IntegrationTest
       assert_includes body, "aespa 查到的完整內容"
     end
   end
+
+  test "aespa 檢討三塊送成一句一句的文字也顯示；有降的標紅" do
+    travel_to Time.zone.parse("2026-12-30 13:00 +0800") do
+      acc = MuseAccount.create!(product_name: "公司 Chloe IG")
+      MuseRecord.ingest!(acc, { "type" => "工作紀錄", "id" => "rv3", "date" => "2026-12-30", "room" => "🔥Ｓ專區｜各產品 IG 貼文檢討", "title" => "12/29 檢討",
+                                "top3" => ["先修 bio"], "trends" => ["代謝錠：首張平均觸及 69，上週 113，週對週 -39%，下滑"],
+                                "improvements" => ["薑黃：第一張改用前後對比"], "engagement" => ["點閱：連結貼紙不要只放最後一張"] })
+      get ig_insights_path(tab: "home", day: "2026-12-29")
+      body = response.body
+      assert_includes body, "週對週 -39%"
+      assert_includes body, "igar-tr-down"
+      assert_includes body, "薑黃：第一張改用前後對比"
+      assert_includes body, "<span class=\"igar-tag\">點閱</span>"
+    end
+  end
 end

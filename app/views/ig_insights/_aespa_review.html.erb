@@ -10,11 +10,17 @@
   <% if r %>
     <% p = r.payload %>
     <% rows = ->(k) { Array(p[k]).select { |x| x.is_a?(Hash) } } %>
+    <% texts = ->(k) { Array(p[k]).select { |x| x.is_a?(String) && x.present? } } %>
+    <%# 句子裡的升降：「週對週 -39%」「+12%」→ 標紅／綠 %>
+    <% trend_cls = ->(t) { m = t.match(/([+\-−])\s?\d+(?:\.\d+)?\s?%/); m ? (m[1] == "+" ? "up" : "down") : (t.match?(/未回傳|沒發/) ? "na" : "flat") } %>
     <% top3 = Array(p["top3"]).map(&:to_s).reject(&:blank?) %>
     <% trends = rows.("trends") %>
     <% fixes = rows.("improvements") %>
     <% eng = rows.("engagement") %>
-    <% structured = top3.any? || trends.any? || fixes.any? || eng.any? %>
+    <% trend_txt = texts.("trends") %>
+    <% fix_txt = texts.("improvements") %>
+    <% eng_txt = texts.("engagement") %>
+    <% structured = top3.any? || trends.any? || fixes.any? || eng.any? || trend_txt.any? || fix_txt.any? || eng_txt.any? %>
     <% who = ->(x) { x["name"].presence || (x["account"].present? ? "@#{x['account'].to_s.delete_prefix('@')}" : "") } %>
     <% num = ->(v) { v.is_a?(Numeric) ? number_with_delimiter(v.round) : v.to_s.presence || "—" } %>
     <p class="igar-title"><%= r.title %></p>
@@ -48,20 +54,32 @@
       </table>
     <% end %>
 
-    <% if fixes.any? %>
+    <% if trend_txt.any? %>
+      <% unless trends.any? %><div class="igar-lbl">觸及升降（跟上週比）</div><% end %>
+      <ul class="igar-items">
+        <% trend_txt.each do |t| %><li class="igar-tr igar-tr-<%= trend_cls.(t) %>"><%= t %></li><% end %>
+      </ul>
+    <% end %>
+
+    <% if fixes.any? || fix_txt.any? %>
       <div class="igar-lbl">昨天每則內容怎麼改</div>
       <ul class="igar-items">
         <% fixes.each do |f| %>
           <li><b><%= who.(f) %></b><%= "・#{f['content']}" if f["content"].present? %><div class="igar-fix">→ <%= f["fix"] %></div></li>
         <% end %>
+        <% fix_txt.each do |t| %><li><%= t %></li><% end %>
       </ul>
     <% end %>
 
-    <% if eng.any? %>
+    <% if eng.any? || eng_txt.any? %>
       <div class="igar-lbl">沒點閱、沒留言、沒轉發怎麼加強</div>
       <ul class="igar-items">
         <% eng.each do |e| %>
           <li><span class="igar-tag"><%= e["problem"] %></span> <b><%= who.(e) %></b><div class="igar-fix">→ <%= e["fix"] %></div></li>
+        <% end %>
+        <% eng_txt.each do |t| %>
+          <% tag, rest = t.split(/[：:]/, 2) %>
+          <li><% if rest && tag.length <= 6 %><span class="igar-tag"><%= tag %></span> <%= rest %><% else %><%= t %><% end %></li>
         <% end %>
       </ul>
     <% end %>
@@ -105,6 +123,9 @@
   .igar-items li { background:#fff; border:1px solid #f0e8d4; border-radius:6px; padding:6px 10px; margin-bottom:6px; }
   .igar-fix { color:#444; margin-top:2px; }
   .igar-tag { display:inline-block; background:#f6e3c8; color:#8a5a14; border-radius:10px; padding:0 8px; font-size:12px; }
+  .igar-tr { border-left:4px solid #ccc; }
+  .igar-tr-up { border-left-color:#2e7d32; }
+  .igar-tr-down { border-left-color:#c62828; }
   .igar-more { margin-top:10px; }
   .igar-more summary { cursor:pointer; color:#8a7a55; font-size:13px; }
 </style>
