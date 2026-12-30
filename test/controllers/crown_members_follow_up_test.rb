@@ -237,4 +237,29 @@ class CrownMembersFollowUpTest < ActionDispatch::IntegrationTest
     CrownFollowUp.create!(shopline_customer: @safe, user: @user, situation: "stocked", reply: "她回了", next_follow_up_on: @today + 30)
     assert_equal 1, CrownFollowUp.waiting_reply(@today)[:total], "回了就離開表"
   end
+
+  test "等客人回覆：IG 有她的新訊息就標「她回了」排最前面" do
+    f1 = CrownFollowUp.create!(shopline_customer: @urgent, user: @user, situation: "no_reply", reply: "官方傳的", next_follow_up_on: @today + 1, created_at: 2.hours.ago)
+    CrownFollowUp.create!(shopline_customer: @safe, user: @user, situation: "no_reply", reply: "私人IG傳的", next_follow_up_on: @today + 1, created_at: 1.day.ago)
+
+    conv = IgConversation.create!(account_key: "shengting_official", conversation_id: "c1", customer_igsid: "s1", customer_username: "urgent_ig")
+    IgMessage.create!(ig_conversation: conv, message_id: "old", from_customer: true, text: "舊訊息", sent_at: 3.hours.ago)
+    w = CrownFollowUp.waiting_reply(@today)
+    assert_equal 0, w[:replied], "傳私訊之前的訊息不算"
+
+    IgMessage.create!(ig_conversation: conv, message_id: "new", from_customer: true, text: "還有半瓶", sent_at: 1.hour.ago)
+    acc = MuseAccount.create!(product_name: "Chloe IG", muse_name: "aespa")
+    MuseRecord.create!(muse_account: acc, record_type: "IG私訊", external_id: "dm-safe", received_at: Time.current,
+                       payload: { "ig_account" => "safe_ig", "last_message_at" => @today.to_s, "last_message_from" => "customer", "note" => "問清纖粉" })
+
+    w = CrownFollowUp.waiting_reply(@today)
+    assert_equal 2, w[:replied]
+    assert_equal f1.id, w[:rows].first[:follow_up].id, "官方的時間較新排前面無所謂，兩位都在最前面"
+    assert_equal "官方 @shengting_official", w[:rows].find { |r| r[:follow_up].id == f1.id }[:replied].where
+
+    get crown_members_path(view: "today", wf: "replied")
+    assert_includes response.body, "💬 她回了"
+    assert_includes response.body, "還有半瓶"
+    assert_includes response.body, "問清纖粉"
+  end
 end

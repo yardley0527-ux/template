@@ -74,11 +74,15 @@ class CrownFollowUp < ApplicationRecord
                                 .includes(:user, :shopline_customer).order(:next_follow_up_on).to_a
     prev = where(shopline_customer_id: latest.map(&:shopline_customer_id))
            .where.not(id: latest.map(&:id)).recent_first.group_by(&:shopline_customer_id)
+    replies = CrownReplyDetector.call(latest)
     rows = latest.map do |f|
       before = prev[f.shopline_customer_id]&.first
-      { follow_up: f, second: before&.situation == "no_reply", due: f.next_follow_up_on.present? && f.next_follow_up_on <= today }
+      { follow_up: f, second: before&.situation == "no_reply", due: f.next_follow_up_on.present? && f.next_follow_up_on <= today,
+        replied: replies[f.shopline_customer_id] }
     end
-    { rows: rows, total: rows.size, due: rows.count { |r| r[:due] }, waiting: rows.count { |r| !r[:due] },
+    # 她回了的排最前面，再來今天要回看，其他照回看日
+    rows.sort_by! { |r| [r[:replied] ? 0 : 1, r[:due] ? 0 : 1, r[:follow_up].next_follow_up_on || today] }
+    { rows: rows, total: rows.size, replied: rows.count { |r| r[:replied] }, due: rows.count { |r| r[:due] }, waiting: rows.count { |r| !r[:due] },
       first: rows.count { |r| !r[:second] }, second: rows.count { |r| r[:second] } }
   end
 

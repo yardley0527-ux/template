@@ -6,17 +6,20 @@
   <% else %>
     <strong>💬 等客人回覆：還有 <%= waiting[:total] %> 位沒回</strong>
     <div class="crown-wait-stats">
+      <span class="<%= 'replied' if waiting[:replied].positive? %>"><b><%= waiting[:replied] %></b> 位 💬 她回了（IG 有新訊息）</span>
       <span><b><%= waiting[:due] %></b> 位今天要回看（已在下面清單）</span>
       <span><b><%= waiting[:waiting] %></b> 位還沒到回看日</span>
       <span><b><%= waiting[:first] %></b> 位第一次沒回</span>
       <span><b><%= waiting[:second] %></b> 位第二次沒回（已改照補貨週期）</span>
     </div>
+    <div class="crown-sub mb-1">「她回了」是系統比對 IG 私訊自動標的：公司官方 IG 即時看得到；Chloe 私人 IG 要等 aespa 送私訊紀錄進來才會標，沒標到不代表她沒回。</div>
     <div>⚠️ <strong>客人回了，不用等回看日</strong>：點下面她的名字，在她的卡片把狀況改掉、寫「客人怎麼回」，按儲存，她就會離開這張表。</div>
     <% wl = ->(f, pg = nil) { crown_members_path(view: "today", wf: f, wpage: pg, anchor: "crown-wait") } %>
     <details <%= "open" if opened %>>
-      <summary class="mt-1" style="cursor:pointer">看名單（預設只列要處理的：今天要回看＋第一次沒回）</summary>
+      <summary class="mt-1" style="cursor:pointer">看名單（預設只列要處理的：她回了、今天要回看、第一次沒回；她回了的排最前面）</summary>
       <div class="crown-wait-chips">
-        <% [["action", "要處理的", waiting[:rows].count { |r| r[:due] || !r[:second] }],
+        <% [["action", "要處理的", waiting[:rows].count { |r| r[:replied] || r[:due] || !r[:second] }],
+            ["replied", "💬 她回了", waiting[:replied]],
             ["due", "今天要回看", waiting[:due]],
             ["first", "第一次沒回", waiting[:first]],
             ["second", "第二次沒回（等補貨日）", waiting[:second]],
@@ -29,12 +32,20 @@
       <% else %>
       <div class="table-responsive">
         <table>
-          <thead><tr><th>客人</th><th>第幾次沒回</th><th>傳私訊</th><th>回看日</th><th>傳了什麼</th><th>誰記的</th></tr></thead>
+          <thead><tr><th>客人</th><th>她回了嗎</th><th>第幾次沒回</th><th>傳私訊</th><th>回看日</th><th>傳了什麼</th><th>誰記的</th></tr></thead>
           <tbody>
             <% rows.each do |r| %>
               <% f = r[:follow_up]; c = f.shopline_customer %>
               <tr>
                 <td><%= link_to (c&.full_name.presence || "(無名)"), crown_members_path(view: tiers[f.shopline_customer_id] || "diamond", cid: f.shopline_customer_id) %></td>
+                <td>
+                  <% if (rp = r[:replied]) %>
+                    <span class="crown-replied">💬 她回了 <%= rp.at.strftime(rp.where.start_with?("官方") ? "%-m/%-d %H:%M" : "%-m/%-d") %></span>
+                    <div class="crown-sub"><%= rp.where %><%= "：#{rp.text.to_s.truncate(30)}" if rp.text.present? %></div>
+                  <% else %>
+                    <span class="text-muted">還沒看到</span>
+                  <% end %>
+                </td>
                 <td><%= r[:second] ? "第二次" : "第一次" %></td>
                 <td><%= f.created_at.in_time_zone("Asia/Taipei").strftime("%-m/%-d %H:%M") %></td>
                 <td class="<%= 'due' if r[:due] %>"><%= f.next_follow_up_on ? f.next_follow_up_on.strftime("%-m/%-d") : "—" %><%= "（今天要回看）" if r[:due] %></td>
