@@ -70,7 +70,6 @@ class EatingSchedulePlan
   MIN_TIMES = { "metabolism" => 3 }.freeze
 
   # 產品 DM：public/eating_dm/<key>-1.jpg（DM 正面）、-2.jpg（DM 背面）、-3.jpg（吃法卡）；沒有的檔案就跳過
-  #   目前薑黃沒有吃法卡
   def self.dm_images(key)
     %w[1 2 3].filter_map { |n| "/eating_dm/#{key}-#{n}.jpg" if File.exist?(Rails.public_path.join("eating_dm", "#{key}-#{n}.jpg")) }
   end
