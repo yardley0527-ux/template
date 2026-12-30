@@ -12,8 +12,8 @@ class CrownFollowUp < ApplicationRecord
     "ordered"     => "已下單"
   }.freeze
 
-  # 「暫時沒回覆」最多追兩次：第一次 2 個上班日後再看，第二次（上一筆也是沒回覆）才照她自己的補貨週期，不天天追
-  FIRST_NO_REPLY_WORKDAYS = 2
+  # 「暫時沒回覆」最多追兩次：第一次隔 1 個上班日就回看，第二次（上一筆也是沒回覆）才照她自己的補貨週期，不天天追
+  FIRST_NO_REPLY_WORKDAYS = 1
 
   belongs_to :shopline_customer
   belongs_to :user, optional: true
@@ -41,7 +41,7 @@ class CrownFollowUp < ApplicationRecord
     if latest&.situation == "no_reply"
       [cycle_date, "（第二次沒回：補傳一則關心，之後照她的補貨週期再問，不用再追，可以改）"]
     else
-      [workdays_after(today, FIRST_NO_REPLY_WORKDAYS), "（第一次沒回：2 個上班日後再看一次，可以改）"]
+      [workdays_after(today, FIRST_NO_REPLY_WORKDAYS), "（第一次沒回：下一個上班日回看，她回了就回來改，可以改）"]
     end
   end
 
@@ -64,6 +64,22 @@ class CrownFollowUp < ApplicationRecord
       { situation: "stocked", products: [],
         text: "還有很多：每款都還要兩週以上才吃完，只關心吃的狀況，不推銷" }
     end
+  end
+
+  # 目前最新一筆是「暫時沒回覆」的皇冠會員（等客人回覆），回傳統計與名單用的 [CrownFollowUp]
+  #   second：上一筆也是沒回覆（第二次沒回，已改照補貨週期）
+  def self.waiting_reply(today)
+    latest = latest_per_customer.where(situation: "no_reply")
+                                .where(shopline_customer_id: CrownMember.current.select(:shopline_customer_id))
+                                .includes(:user, :shopline_customer).order(:next_follow_up_on).to_a
+    prev = where(shopline_customer_id: latest.map(&:shopline_customer_id))
+           .where.not(id: latest.map(&:id)).recent_first.group_by(&:shopline_customer_id)
+    rows = latest.map do |f|
+      before = prev[f.shopline_customer_id]&.first
+      { follow_up: f, second: before&.situation == "no_reply", due: f.next_follow_up_on.present? && f.next_follow_up_on <= today }
+    end
+    { rows: rows, total: rows.size, due: rows.count { |r| r[:due] }, waiting: rows.count { |r| !r[:due] },
+      first: rows.count { |r| !r[:second] }, second: rows.count { |r| r[:second] } }
   end
 
   def ordered? = situation == "ordered"

@@ -101,18 +101,18 @@ class CrownMembersFollowUpTest < ActionDispatch::IntegrationTest
     assert_equal @today + 97, prep[:suggest], "已經過了補貨日就 7 天後"
   end
 
-  test "暫時沒回覆：第一次帶 2 個上班日後，第二次才照補貨週期" do
+  test "暫時沒回覆：第一次帶下一個上班日，第二次才照補貨週期" do
     fri = Date.new(2026, 12, 25)
     assert_equal Date.new(2026, 12, 29), CrownFollowUp.workdays_after(fri, 2), "週五沒回 → 下週二"
     assert_equal Date.new(2026, 12, 30), CrownFollowUp.workdays_after(Date.new(2026, 12, 28), 2)
 
     cycle = @today + 50
     date, hint = CrownFollowUp.no_reply_suggestion(nil, cycle, @today)
-    assert_equal CrownFollowUp.workdays_after(@today, 2), date
+    assert_equal CrownFollowUp.workdays_after(@today, 1), date
     assert_match "第一次沒回", hint
 
     first = CrownFollowUp.create!(shopline_customer: @urgent, situation: "running_low", next_follow_up_on: @today)
-    assert_equal CrownFollowUp.workdays_after(@today, 2), CrownFollowUp.no_reply_suggestion(first, cycle, @today).first
+    assert_equal CrownFollowUp.workdays_after(@today, 1), CrownFollowUp.no_reply_suggestion(first, cycle, @today).first
 
     again = CrownFollowUp.create!(shopline_customer: @urgent, situation: "no_reply", next_follow_up_on: @today)
     date, hint = CrownFollowUp.no_reply_suggestion(again, cycle, @today)
@@ -208,5 +208,28 @@ class CrownMembersFollowUpTest < ActionDispatch::IntegrationTest
     get crown_follow_up_log_path(date: (@today - 3).iso8601)
     assert_includes response.body, "穩定客"
     assert_not_includes response.body, "快掉級客"
+  end
+
+  test "等客人回覆統計：今天要回看、還在等、第一次／第二次沒回，點名字只看這一位" do
+    CrownFollowUp.create!(shopline_customer: @urgent, user: @user, situation: "no_reply", reply: "傳了補貨關心", next_follow_up_on: @today - 3, created_at: 3.days.ago)
+    CrownFollowUp.create!(shopline_customer: @urgent, user: @user, situation: "no_reply", reply: "補傳一則", next_follow_up_on: @today)
+    CrownFollowUp.create!(shopline_customer: @safe, user: @user, situation: "no_reply", reply: "問吃法", next_follow_up_on: @today + 1)
+
+    w = CrownFollowUp.waiting_reply(@today)
+    assert_equal [2, 1, 1, 1, 1], w.values_at(:total, :due, :waiting, :first, :second)
+
+    get crown_members_path(view: "today")
+    assert_includes response.body, "等客人回覆：還有 2 位沒回"
+    assert_includes response.body, "今天要回看"
+    assert_includes response.body, "問吃法"
+    assert_includes response.body, "cid=#{@safe.id}"
+
+    get crown_members_path(view: "gold", cid: @safe.id)
+    assert_includes response.body, "只看這一位客人"
+    assert_includes response.body, "穩定客"
+    assert_not_includes response.body, "快掉級客"
+
+    CrownFollowUp.create!(shopline_customer: @safe, user: @user, situation: "stocked", reply: "她回了", next_follow_up_on: @today + 30)
+    assert_equal 1, CrownFollowUp.waiting_reply(@today)[:total], "回了就離開表"
   end
 end

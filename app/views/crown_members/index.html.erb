@@ -76,6 +76,14 @@
   .crown-form summary { cursor:pointer; color:#2f5d8a; font-weight:600; }
   .crown-form .form-control { font-size:16px; }
   .crown-form label { font-size:15px; color:#666; margin:6px 0 2px; }
+  .crown-wait { background:#fdf8ec; border:1px solid #e9d9a8; border-left:4px solid #b8963e; border-radius:6px; padding:10px 16px; margin-bottom:14px; font-size:16px; }
+  .crown-wait-stats { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; }
+  .crown-wait-stats span { background:#fff; border:1px solid #e9d9a8; border-radius:6px; padding:4px 10px; }
+  .crown-wait-stats b { font-size:20px; color:#5b4a1d; margin-right:2px; }
+  .crown-wait table { width:100%; font-size:15px; background:#fff; margin-top:8px; }
+  .crown-wait th, .crown-wait td { border-bottom:1px solid #eee; padding:6px 8px; vertical-align:top; }
+  .crown-wait th { color:#7a6a3a; font-weight:600; white-space:nowrap; }
+  .crown-wait .due { color:#a0522d; font-weight:600; }
   .crown-steps { background:#f3f7fb; border-left:4px solid #2f5d8a; padding:10px 16px; margin-bottom:14px; line-height:1.8; font-size:16px; }
   .crown-done { background:#eef6ee; color:#3f6b3f; padding:14px 16px; border-radius:8px; font-size:18px; }
 
@@ -141,14 +149,18 @@
       <strong>📋 每天訂單匯入後，一位一位處理：</strong><br>
       1. 先看每位客人下面的<strong>準備資料</strong>（上次買什麼、平常固定買什麼、大概什麼時候吃完、最近私訊）<br>
       2. 聯絡後選<strong>客人目前的狀況</strong><br>
-      3. 記下<strong>客人怎麼回、下一步、下次跟進日期</strong>（「暫時沒回覆」會自動帶入日期：第一次 2 個上班日後，第二次照她的補貨週期，不用天天追）<br>
+      3. 記下<strong>客人怎麼回、下一步、下次跟進日期</strong>（「暫時沒回覆」會自動帶入日期：第一次隔天（下一個上班日）回看，第二次照她的補貨週期，不用天天追）<br>
       <strong>下班前，這一頁要清空。</strong>
     </div>
+    <%= render "waiting_reply", waiting: @waiting, tiers: @waiting_tiers, today: @today %>
     <% if @total.zero? %>
       <div class="crown-done mb-3">🎉 今天要跟進的都處理完了</div>
     <% end %>
   <% end %>
 
+  <% if @cid.to_i.positive? %>
+    <div class="alert alert-light border mb-2">只看這一位客人（從「等客人回覆」點進來）。改完狀況按儲存。　<%= link_to "← 回今天要跟進", crown_members_path(view: "today") %></div>
+  <% end %>
   <div class="crown-levels">
     卡別：
     <% %w[黑卡 金卡 銀卡 白卡 一般會員].each do |lv| %>
@@ -347,10 +359,10 @@
                   <% end %>
                   <% if fus.size > 3 %><div class="crown-sub">還有 <%= fus.size - 3 %> 筆較早的紀錄</div><% end %>
 
-                  <details class="crown-form mt-2" <%= "open" if @view == "today" %>>
+                  <details class="crown-form mt-2" <%= "open" if @view == "today" || @cid.to_i.positive? %>>
                     <summary>＋ 記錄這次跟進</summary>
                     <% nr_date, nr_hint = CrownFollowUp.no_reply_suggestion(latest, pr[:suggest], @today) %>
-                    <%= form_with url: crown_member_follow_ups_path(m.shopline_customer_id, view: @view, level: @level.presence, page: (@page if @page > 1)), scope: :crown_follow_up, local: true, data: { turbolinks: false } do |f| %>
+                    <%= form_with url: crown_member_follow_ups_path(m.shopline_customer_id, view: (@cid.to_i.positive? ? "today" : @view), level: @level.presence, page: (@page if @page > 1)), scope: :crown_follow_up, local: true, data: { turbolinks: false } do |f| %>
                       <% judged = CrownFollowUp.judge(pr[:runout], @today) %>
                       <label>客人目前的狀況</label>
                       <% if judged %>
@@ -390,7 +402,7 @@
 </div>
 
 <script>
-  // 選「暫時沒回覆」自動帶入日期：第一次 2 個上班日後，第二次照她自己的補貨週期；「已下單」可以不填日期
+  // 選「暫時沒回覆」自動帶入日期：第一次下一個上班日，第二次照她自己的補貨週期；「已下單」可以不填日期
   document.querySelectorAll(".crown-situation").forEach(function (sel) {
     sel.addEventListener("change", function () {
       var form = sel.closest("form"), date = form.querySelector(".crown-next"), hint = form.querySelector(".crown-hint-sm");

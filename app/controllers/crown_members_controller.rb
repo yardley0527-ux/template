@@ -33,6 +33,14 @@ class CrownMembersController < ApplicationController
             when "lapsed"  then CrownMember.lapsed
             else CrownMember.where(tier: @view)
             end
+    # 從「等客人回覆」表點進來：只看這一位，方便她回了直接改狀況
+    @cid = params[:cid].to_i
+    scope = scope.where(shopline_customer_id: @cid) if @cid.positive?
+    if @view == "today"
+      @waiting = CrownFollowUp.waiting_reply(@today)
+      @waiting_tiers = CrownMember.current.where(shopline_customer_id: @waiting[:rows].map { |r| r[:follow_up].shopline_customer_id })
+                                  .pluck(:shopline_customer_id, :tier).to_h
+    end
     @levels = scope.joins(:shopline_customer).group("COALESCE(NULLIF(shopline_customers.membership_level, ''), '一般會員')").count
     if @level.present?
       scope = scope.joins(:shopline_customer)
