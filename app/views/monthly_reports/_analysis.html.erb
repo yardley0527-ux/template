@@ -1,0 +1,15 @@
+<%# 每月營運報表的分析區塊。locals: key（summary/history/new_old/actions）、title %>
+<% items = @mr_note&.items(key) %>
+<% if items.present? %>
+  <div class="mr-analysis mr-analysis-<%= key %>">
+    <div class="mr-analysis-hd"><%= title %>
+      <span>（<%= @mr_note.report_month.strftime("%Y/%-m") %> 寫，資料到 <%= @mr_note.data_through&.strftime("%-m/%-d") || "—" %>）</span></div>
+    <ol>
+      <% items.each do |it| %>
+        <li><b><%= it["title"] %></b>
+          <% if it["details"].present? %><ul><% it["details"].each do |d| %><li><%= d %></li><% end %></ul><% end %>
+        </li>
+      <% end %>
+    </ol>
+  </div>
+<% end %>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_29_170001) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_31_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -1629,6 +1629,15 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_170001) do
     t.index ["ig_username"], name: "index_mirae_kocs_on_ig_username", unique: true
   end
 
+  create_table "monthly_report_notes", force: :cascade do |t|
+    t.date "report_month", null: false
+    t.jsonb "sections", default: {}, null: false
+    t.date "data_through"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["report_month"], name: "index_monthly_report_notes_on_report_month", unique: true
+  end
+
   create_table "muse_accounts", force: :cascade do |t|
     t.string "product_name", null: false
     t.string "muse_name"
@@ -1645,6 +1654,22 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_170001) do
     t.boolean "referral_redeemed", default: false, null: false
     t.boolean "can_record_pr_gifts", default: false, null: false
     t.index ["webhook_token"], name: "index_muse_accounts_on_webhook_token", unique: true
+  end
+
+  create_table "muse_customer_notes", force: :cascade do |t|
+    t.bigint "muse_record_id", null: false
+    t.bigint "shopline_customer_id"
+    t.string "match_key", null: false
+    t.text "note", null: false
+    t.string "room"
+    t.date "noted_on", null: false
+    t.datetime "hidden_at"
+    t.string "hidden_by"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["muse_record_id", "match_key"], name: "index_muse_customer_notes_on_muse_record_id_and_match_key", unique: true
+    t.index ["muse_record_id"], name: "index_muse_customer_notes_on_muse_record_id"
+    t.index ["shopline_customer_id"], name: "index_muse_customer_notes_on_shopline_customer_id"
   end
 
   create_table "muse_member_queries", force: :cascade do |t|
@@ -1682,22 +1707,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_29_170001) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["active"], name: "index_muse_notices_on_active"
-  end
-
-  create_table "muse_customer_notes", force: :cascade do |t|
-    t.bigint "muse_record_id", null: false
-    t.bigint "shopline_customer_id"
-    t.string "match_key", null: false
-    t.text "note", null: false
-    t.string "room"
-    t.date "noted_on", null: false
-    t.datetime "hidden_at"
-    t.string "hidden_by"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["muse_record_id", "match_key"], name: "index_muse_customer_notes_on_muse_record_id_and_match_key", unique: true
-    t.index ["muse_record_id"], name: "index_muse_customer_notes_on_muse_record_id"
-    t.index ["shopline_customer_id"], name: "index_muse_customer_notes_on_shopline_customer_id"
   end
 
   create_table "muse_records", force: :cascade do |t|

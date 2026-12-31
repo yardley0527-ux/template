@@ -24,11 +24,29 @@
   .mr-best-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px 24px; font-size:14px; }
   .mr-best-list div { border-bottom:1px solid #eee; padding:4px 0; }
   .mr-best-list b { float:right; }
+  .mr-analysis { background:#f7f9fc; border:1px solid #dbe3ee; border-left:4px solid #4a55a2; border-radius:4px; padding:14px 18px; margin:14px 0 4px; font-size:16px; line-height:1.7; }
+  .mr-analysis-new_old { border-left-color:#2f6b4f; }
+  .mr-analysis-actions { border-left-color:#bf9a6e; background:#fbf7f1; border-color:#eadfcf; }
+  .mr-analysis-hd { font-size:18px; font-weight:700; margin-bottom:6px; }
+  .mr-analysis-hd span { font-size:13px; font-weight:400; color:#6c757d; }
+  .mr-analysis ol { margin:0; padding-left:1.4em; } .mr-analysis ol > li { margin:6px 0; }
+  .mr-analysis ul { margin:2px 0 0; padding-left:1.2em; color:#333; font-size:15px; }
 </style>
 
 <% if @by_year.values.all?(&:empty?) %>
   <div class="alert alert-secondary">還沒有資料。</div>
 <% else %>
+
+<%# ---- 分析總結 ---- %>
+<% if @mr_note %>
+<div class="panel">
+  <div class="panel-hdr"><h2>分析</h2></div>
+  <div class="panel-container show"><div class="panel-content">
+    <%= render "monthly_reports/analysis", key: "summary", title: "總結" %>
+    <%= render "monthly_reports/analysis", key: "actions", title: "建議做法" %>
+  </div></div>
+</div>
+<% end %>
 
 <%# ---- 三年同期 ---- %>
 <div class="panel">
@@ -105,6 +123,7 @@
         </tbody>
       </table>
     </div>
+    <%= render "monthly_reports/analysis", key: "history", title: "歷史紀錄分析" %>
   </div></div>
 </div>
 
@@ -142,6 +161,7 @@
         </tbody>
       </table>
     </div>
+    <%= render "monthly_reports/analysis", key: "new_old", title: "新舊客分析" %>
     <div class="mr-note">
       ・黃底＝該欄三年所有月份裡最高的一格；新舊比例 ≥ 1（新客比舊客多）黃底、&lt; 1 綠底，同原本的表。<br>
       ・只算已付款訂單，金額含稅；同 IG 的不同 email 算同一個人，所以客人數會比 Shopline 後台少一點。<br>

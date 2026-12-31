@@ -22,6 +22,7 @@ module MonthlyReportPage
     @ytd = @years.to_h { |y| [y, ytd(@by_year[y])] }
     @pay_months = pay_months
     @pay = PaymentMix.new(pay_month)
+    @mr_note = MonthlyReportNote.latest
   end
 
   # 付款方式排行：可選 2024/1～本月，預設上個月（月初做月報的習慣）
