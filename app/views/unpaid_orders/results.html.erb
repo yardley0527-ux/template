@@ -14,7 +14,8 @@
     </p>
   </div>
   <form method="get" class="form-inline">
-    <select name="month" class="form-control form-control-sm" onchange="this.form.submit()">
+    <input type="hidden" name="period" value="<%= @period %>">
+    <select name="month" class="form-control form-control-sm" id="unpaid-month-select">
       <option value="">全部月份</option>
       <% @months.each do |m| %><option value="<%= m %>" <%= 'selected' if m == @month %>><%= m %></option><% end %>
     </select>
@@ -42,6 +43,49 @@
     客服聯絡 <%= o[:contacted] %> 人，<%= o[:waiting] %> 人還在等結果。
   </p>
 
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span class="font-weight-bold"><%= @period == "week" ? "週報" : "月報" %>：每<%= @period == "week" ? "週" : "月" %>未付款、回來買的人數與金額</span>
+      <div class="btn-group btn-group-sm">
+        <%= link_to "月報", results_unpaid_orders_path(month: @month, period: "month"), class: "btn #{@period == 'month' ? 'btn-secondary' : 'btn-outline-secondary'}" %>
+        <%= link_to "週報", results_unpaid_orders_path(month: @month, period: "week"), class: "btn #{@period == 'week' ? 'btn-secondary' : 'btn-outline-secondary'}" %>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table mb-0">
+        <thead class="bg-light">
+          <tr>
+            <th><%= @period == "week" ? "週（週一開始）" : "月份" %></th>
+            <th class="text-right">未付款</th>
+            <th class="text-right">客服聯絡</th>
+            <th class="text-right">聯絡後回來買</th>
+            <th class="text-right">自己付掉</th>
+            <th class="text-right">合計回來</th>
+            <th class="text-right">還沒聯絡</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @periods.each do |start, s| %>
+            <tr>
+              <td class="font-weight-bold text-nowrap">
+                <%= @period == "week" ? "#{start.strftime('%-m/%-d')}–#{(start + 6).strftime('%-m/%-d')}" : start.strftime("%Y 年 %-m 月") %>
+              </td>
+              <td class="text-right"><%= s[:cases] %> 人<div class="small text-muted"><%= money.call(s[:amount]) %></div></td>
+              <td class="text-right"><%= s[:contacted] %> 人<% if s[:waiting].positive? %><div class="small text-muted"><%= s[:waiting] %> 人等結果</div><% end %></td>
+              <td class="text-right text-success font-weight-bold"><%= s[:recovered] %> 人<div class="small"><%= money.call(s[:recovered_amount]) %>・<%= pct.call(s[:rate]) %></div></td>
+              <td class="text-right"><%= s[:self_paid] %> 人<div class="small text-muted"><%= money.call(s[:self_paid_amount]) %></div></td>
+              <td class="text-right font-weight-bold"><%= s[:back] %> 人<div class="small"><%= money.call(s[:back_amount]) %></div></td>
+              <td class="text-right <%= 'text-danger' if s[:pending].positive? %>"><%= s[:pending] %> 人</td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer small text-muted">
+      依「未付款那天」歸到該週／該月。聯絡後回來買＝客服聯絡後 7 天內付款；自己付掉＝客服聯絡前就付了；合計回來＝所有之後有付款的人（含聯絡後超過 7 天才買）。金額是實際付款金額。
+    </div>
+  </div>
+
   <% [["依原因", @by_reason], ["依聯絡的人", @by_staff]].each do |title, rows| %>
     <% next if rows.empty? %>
     <div class="card mb-3">
@@ -65,4 +109,9 @@
       </div>
     </div>
   <% end %>
+<% end %>
+
+<%= javascript_tag nonce: true do %>
+  var sel = document.getElementById("unpaid-month-select");
+  if (sel) sel.addEventListener("change", function () { sel.form.submit(); });
 <% end %>

@@ -4,7 +4,10 @@
 <% q = ->(over = {}) { unpaid_orders_path({ tab: @tab[0], reason: @reason, page: nil }.merge(over).compact) } %>
 
 <div class="mb-3">
-  <h4 class="font-weight-bold mb-1">未付款訂單追蹤</h4>
+  <div class="d-flex justify-content-between align-items-start">
+    <h4 class="font-weight-bold mb-1">未付款訂單追蹤</h4>
+    <%= link_to "看週報／月報（回來買人數・金額）", results_unpaid_orders_path, class: "btn btn-sm btn-outline-primary" %>
+  </div>
   <p class="text-muted mb-0">
     匯入訂單檔時，「未付款／付款失敗」的訂單會自動放到這裡（不算進營收報表）。同一個人同一天連刷好幾次只算一筆。
     每次匯入後系統會比對：同一張單後來付了、或之後另外下了已付款的單，就自動移出待聯絡。

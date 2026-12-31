@@ -49,6 +49,12 @@ class UnpaidOrdersController < ApplicationController
     @overall = summarize(@all)
     @by_reason = UnpaidCase::REASONS.map { |r| [r, summarize(@all.select { |c| c.reason == r })] }
                                     .reject { |_, s| s[:cases].zero? }
+    # 週報／月報：依未付款那天分週（週一開始）或分月，不受上面月份篩選影響
+    @period = params[:period] == "week" ? "week" : "month"
+    every = UnpaidCase.where.not(status: "excluded").to_a
+    @periods = every.group_by { |c| @period == "week" ? c.case_date.beginning_of_week : c.case_date.beginning_of_month }
+                    .sort_by { |start, _| start }.reverse
+                    .map { |start, cs| [start, summarize(cs)] }
     @by_staff = @all.select(&:contacted_at).group_by { |c| c.contacted_by&.username || "（未記錄）" }
                     .map { |name, cs| [name, summarize(cs)] }.sort_by { |_, s| -s[:contacted] }
   end
@@ -133,7 +139,12 @@ class UnpaidOrdersController < ApplicationController
       control: control.size,
       control_back: control_back.size,
       control_rate: control.empty? ? nil : (control_back.size * 100.0 / control.size).round(1),
-      pending: cases.count { |c| c.status == "pending" }
+      pending: cases.count { |c| c.status == "pending" },
+      # 有回來付款的全部人（客服救回＋自己付掉＋聯絡後超過 7 天才買）
+      back: cases.count(&:paid_order_number),
+      back_amount: cases.select(&:paid_order_number).sum { |c| c.paid_amount.to_f },
+      self_paid: cases.count { |c| c.status == "self_paid" },
+      self_paid_amount: cases.select { |c| c.status == "self_paid" }.sum { |c| c.paid_amount.to_f }
     }
   end
 end

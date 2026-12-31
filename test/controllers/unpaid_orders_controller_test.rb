@@ -33,5 +33,10 @@ class UnpaidOrdersControllerTest < ActionDispatch::IntegrationTest
 
     get results_unpaid_orders_path
     assert_response :success
+    assert_includes response.body, "月報"
+
+    get results_unpaid_orders_path(period: "week")
+    assert_response :success
+    assert_includes response.body, "週（週一開始）"
   end
 end
