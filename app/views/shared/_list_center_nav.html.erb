@@ -7,7 +7,9 @@
     ["stickiness_follow_ups#index",  "黏著度分析",       stickiness_follow_ups_path],
     ["stickiness_results#index",     "黏著度成效",       stickiness_results_path],
     ["tracked_customers#index",      "營運追蹤名單",     tracked_customers_path],
-    ["malicious_returns#index",      "惡意退貨黑名單",   malicious_returns_path]
+    ["malicious_returns#index",      "惡意退貨黑名單",   malicious_returns_path],
+    ["unpaid_orders#index",          "未付款訂單追蹤",   unpaid_orders_path],
+    ["unpaid_orders#results",        "未付款追蹤成效",   results_unpaid_orders_path]
   ]
   allowed = current_user&.admin? ? nil : (current_user&.role&.page_permissions&.pluck(:controller_name) || [])
   here = "#{controller_name}##{action_name}"

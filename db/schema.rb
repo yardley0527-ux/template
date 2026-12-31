@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_31_140000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_31_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -2435,6 +2435,75 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_31_140000) do
     t.index ["post_id"], name: "index_threads_posts_on_post_id", unique: true
   end
 
+  create_table "unpaid_case_contacts", force: :cascade do |t|
+    t.bigint "unpaid_case_id", null: false
+    t.bigint "user_id"
+    t.string "channel"
+    t.string "result"
+    t.text "note"
+    t.datetime "contacted_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["unpaid_case_id"], name: "index_unpaid_case_contacts_on_unpaid_case_id"
+  end
+
+  create_table "unpaid_cases", force: :cascade do |t|
+    t.string "email", null: false
+    t.date "case_date", null: false
+    t.string "customer_name"
+    t.string "phone"
+    t.string "instagram_account"
+    t.string "membership_level"
+    t.bigint "shopline_customer_id"
+    t.datetime "first_ordered_at"
+    t.decimal "amount", precision: 10, scale: 2
+    t.string "items_summary"
+    t.string "payment_methods", default: [], array: true
+    t.string "payment_statuses", default: [], array: true
+    t.integer "attempts", default: 0, null: false
+    t.string "reason"
+    t.string "status", default: "pending", null: false
+    t.string "excluded_reason"
+    t.boolean "given_up", default: false, null: false
+    t.datetime "contacted_at"
+    t.bigint "contacted_by_id"
+    t.integer "contact_count", default: 0, null: false
+    t.string "last_contact_result"
+    t.string "paid_order_number"
+    t.datetime "paid_at"
+    t.boolean "paid_same_order", default: false, null: false
+    t.decimal "paid_amount", precision: 10, scale: 2
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["case_date"], name: "index_unpaid_cases_on_case_date"
+    t.index ["email", "case_date"], name: "index_unpaid_cases_on_email_and_case_date", unique: true
+    t.index ["status"], name: "index_unpaid_cases_on_status"
+  end
+
+  create_table "unpaid_orders", force: :cascade do |t|
+    t.string "order_number", null: false
+    t.datetime "ordered_at"
+    t.date "order_date"
+    t.string "email"
+    t.string "customer_name"
+    t.string "phone"
+    t.string "instagram_account"
+    t.string "membership_level"
+    t.string "city"
+    t.string "payment_status"
+    t.string "payment_method"
+    t.decimal "total_amount", precision: 10, scale: 2
+    t.jsonb "items", default: [], null: false
+    t.bigint "shopline_customer_id"
+    t.bigint "unpaid_case_id"
+    t.bigint "import_run_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["email"], name: "index_unpaid_orders_on_email"
+    t.index ["order_number"], name: "index_unpaid_orders_on_order_number", unique: true
+    t.index ["unpaid_case_id"], name: "index_unpaid_orders_on_unpaid_case_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "email", default: "", null: false
     t.string "encrypted_password", default: "", null: false
@@ -2567,6 +2636,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_31_140000) do
   add_foreign_key "shopline_customer_health_questionnaires", "shopline_customers"
   add_foreign_key "shopline_orders", "shopline_customers"
   add_foreign_key "tag_extraction_recipients", "tag_extraction_runs"
+  add_foreign_key "unpaid_case_contacts", "unpaid_cases"
+  add_foreign_key "unpaid_orders", "unpaid_cases"
   add_foreign_key "users", "roles"
   add_foreign_key "weekly_briefing_todos", "weekly_briefings"
 end

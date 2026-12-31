@@ -32,6 +32,7 @@ class SidebarEntry
             ]},
             { href: tracked_customers_path,   title: "營運追蹤名單",     icon: "fa-badge-check" },
             { href: malicious_returns_path,   title: "惡意退貨黑名單",   icon: "fa-user-slash" },
+            { href: unpaid_orders_path,       title: "未付款訂單追蹤",   icon: "fa-credit-card-blank" },
           ]
         },
         {

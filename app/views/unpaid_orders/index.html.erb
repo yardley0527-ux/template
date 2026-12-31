@@ -1,0 +1,151 @@
+<%# app/views/unpaid_orders/index.html.erb %>
+<% content_for :page_title, "未付款訂單追蹤" %>
+<%= render "shared/list_center_nav" %>
+<% q = ->(over = {}) { unpaid_orders_path({ tab: @tab[0], reason: @reason, page: nil }.merge(over).compact) } %>
+
+<div class="mb-3">
+  <h4 class="font-weight-bold mb-1">未付款訂單追蹤</h4>
+  <p class="text-muted mb-0">
+    匯入訂單檔時，「未付款／付款失敗」的訂單會自動放到這裡（不算進營收報表）。同一個人同一天連刷好幾次只算一筆。
+    每次匯入後系統會比對：同一張單後來付了、或之後另外下了已付款的單，就自動移出待聯絡。
+    <b>聯絡後 7 天內</b>有付款算「回來買」。
+    <% if @last_import %><span class="text-nowrap">最後一次匯入訂單：<%= @last_import.in_time_zone.strftime("%-m/%-d %H:%M") %></span><% end %>
+  </p>
+  <p class="text-danger small mb-0 mt-1">聯絡前請先到 Shopline 後台看一下這位客人是不是已經付了（匯入後才付的這裡還看不到）。</p>
+</div>
+
+<ul class="nav nav-tabs mb-3">
+  <% UnpaidOrdersController::TABS.each do |key, label, statuses| %>
+    <% n = statuses.sum { |s| @counts[s].to_i } %>
+    <li class="nav-item">
+      <%= link_to q.call(tab: key), class: "nav-link #{'active' if key == @tab[0]}" do %>
+        <%= label %> <span class="badge <%= key == 'pending' && n.positive? ? 'badge-danger' : 'badge-secondary' %>"><%= n %></span>
+      <% end %>
+    </li>
+  <% end %>
+</ul>
+
+<div class="mb-3">
+  <span class="text-muted small mr-2">原因：</span>
+  <%= link_to "全部", q.call(reason: nil), class: "btn btn-xs btn-sm #{@reason ? 'btn-outline-secondary' : 'btn-secondary'} mr-1" %>
+  <% UnpaidCase::REASONS.each do |r| %>
+    <%= link_to r, q.call(reason: r), class: "btn btn-sm #{@reason == r ? 'btn-secondary' : 'btn-outline-secondary'} mr-1" %>
+  <% end %>
+</div>
+
+<% if @cases.empty? %>
+  <div class="card"><div class="card-body text-center text-muted py-5">這一欄目前沒有客人。</div></div>
+<% else %>
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead class="bg-light">
+          <tr>
+            <th class="text-nowrap">下單時間</th>
+            <th>客人</th>
+            <th>商品・金額</th>
+            <th class="text-nowrap">原因</th>
+            <th>聯絡／結果</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @cases.each do |c| %>
+            <% h = @history[c.id] || {} %>
+            <tr>
+              <td class="text-nowrap">
+                <%= c.first_ordered_at&.in_time_zone&.strftime("%-m/%-d %H:%M") || c.case_date.strftime("%-m/%-d") %>
+                <% if c.status == "pending" && c.first_ordered_at %>
+                  <div class="small text-muted"><%= ((Time.current - c.first_ordered_at) / 3600).floor %> 小時前</div>
+                <% end %>
+              </td>
+              <td>
+                <% if c.shopline_customer_id %>
+                  <%= link_to c.customer_name.presence || c.email, customer_path(c.shopline_customer_id), class: "font-weight-bold", target: "_blank" %>
+                <% else %>
+                  <b><%= c.customer_name.presence || c.email %></b>
+                <% end %>
+                <% if c.membership_level.present? %><span class="badge badge-light border"><%= c.membership_level %></span><% end %>
+                <% if h[:orders].to_i.zero? %>
+                  <span class="badge badge-warning">新客（沒買過）</span>
+                <% else %>
+                  <span class="badge badge-info">舊客・買過 <%= h[:orders] %> 次</span>
+                <% end %>
+                <div class="small text-muted">
+                  <% if c.instagram_account.present? %>IG <%= c.instagram_account %>　<% end %>
+                  <% if c.phone.present? %>📞 <%= c.phone %>　<% end %>
+                  <%= c.email %>
+                </div>
+                <% if h[:last_paid] %><div class="small text-muted">最後一次已付款：<%= h[:last_paid].strftime("%Y/%-m/%-d") %></div><% end %>
+              </td>
+              <td>
+                <div class="small"><%= c.items_summary %></div>
+                <b>$<%= number_with_delimiter(c.amount.to_i) %></b>
+              </td>
+              <td class="small">
+                <div class="font-weight-bold"><%= c.reason %></div>
+                <div><%= c.payment_statuses.join("、") %><% if c.attempts > 1 %>・試了 <%= c.attempts %> 次<% end %></div>
+                <div class="text-muted"><%= c.payment_methods.join("、") %></div>
+              </td>
+              <td class="small">
+                <span class="badge <%= { 'recovered' => 'badge-success', 'pending' => 'badge-danger', 'contacted' => 'badge-primary' }[c.status] || 'badge-secondary' %>"><%= c.status_label %></span>
+                <% if c.excluded_reason %><div class="text-danger"><%= c.excluded_reason %></div><% end %>
+                <% c.contacts.each do |ct| %>
+                  <div class="mt-1">
+                    <%= ct.contacted_at.in_time_zone.strftime("%-m/%-d %H:%M") %> <%= ct.user&.username %>・<%= ct.channel %>：<b><%= ct.result %></b>
+                    <% if ct.note.present? %><div class="text-muted"><%= ct.note %></div><% end %>
+                  </div>
+                <% end %>
+                <% if c.paid_order_number %>
+                  <div class="mt-1 text-success">
+                    <%= c.paid_same_order ? "原訂單已付款" : "重新下單" %> <%= c.paid_order_number %>
+                    <% if c.paid_amount %>$<%= number_with_delimiter(c.paid_amount.to_i) %><% end %>
+                    <div class="text-muted">
+                      <% if c.paid_same_order %>（<%= c.paid_at&.in_time_zone&.strftime("%-m/%-d") %> 匯入時發現）<% else %>（<%= c.paid_at&.in_time_zone&.strftime("%-m/%-d %H:%M") %> 下單）<% end %>
+                    </div>
+                  </div>
+                <% end %>
+              </td>
+              <td class="text-nowrap">
+                <% if %w[pending contacted given_up expired not_recovered].include?(c.status) %>
+                  <button class="btn btn-sm btn-primary" type="button" data-contact-toggle="contact-<%= c.id %>">記錄聯絡</button>
+                <% end %>
+                <% if c.status == "pending" %>
+                  <%= button_to "不用聯絡", give_up_unpaid_order_path(c), method: :post, class: "btn btn-sm btn-outline-secondary mt-1",
+                        form: { class: "d-inline", data: { turbolinks: false } } %>
+                <% elsif c.status == "given_up" %>
+                  <%= button_to "移回待聯絡", reopen_unpaid_order_path(c), method: :post, class: "btn btn-sm btn-outline-secondary mt-1",
+                        form: { class: "d-inline", data: { turbolinks: false } } %>
+                <% end %>
+              </td>
+            </tr>
+            <tr class="d-none" id="contact-<%= c.id %>">
+              <td colspan="6" class="bg-light">
+                <%= form_with url: contact_unpaid_order_path(c), method: :post, local: true, class: "form-inline" do |f| %>
+                  <label class="mr-2">聯絡方式</label>
+                  <%= select_tag "contact[channel]", options_for_select(UnpaidCaseContact::CHANNELS, c.instagram_account.present? ? "IG" : "電話"), class: "form-control form-control-sm mr-3" %>
+                  <label class="mr-2">結果</label>
+                  <%= select_tag "contact[result]", options_for_select(UnpaidCaseContact::RESULTS), class: "form-control form-control-sm mr-3" %>
+                  <%= text_field_tag "contact[note]", nil, placeholder: "備註（例如：卡片額度不夠、改轉帳）", class: "form-control form-control-sm mr-3", style: "min-width: 320px" %>
+                  <%= submit_tag "存檔", class: "btn btn-sm btn-success" %>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="mt-3 d-flex justify-content-between align-items-center">
+    <span class="text-muted small">共 <%= @total %> 筆，每頁 <%= UnpaidOrdersController::PER_PAGE %> 筆</span>
+    <%= render "shared/simple_pager", page: @page, total_pages: @total_pages, path_for: ->(n) { q.call(page: n) } %>
+  </div>
+<% end %>
+
+<%= javascript_tag nonce: true do %>
+  document.querySelectorAll("[data-contact-toggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.getElementById(btn.dataset.contactToggle).classList.toggle("d-none");
+    });
+  });
+<% end %>

@@ -1,0 +1,68 @@
+<%# app/views/unpaid_orders/results.html.erb %>
+<% content_for :page_title, "未付款追蹤成效" %>
+<%= render "shared/list_center_nav" %>
+<% pct = ->(v) { v.nil? ? "—" : "#{v}%" } %>
+<% money = ->(v) { "$#{number_with_delimiter(v.to_i)}" } %>
+
+<div class="d-flex flex-wrap justify-content-between align-items-start mb-3">
+  <div>
+    <h4 class="font-weight-bold mb-1">未付款追蹤成效：客服聯絡後有沒有回來買</h4>
+    <p class="text-muted mb-0">
+      <b>聯絡後回來買</b>＝聯絡後 7 天內付了原訂單或重新下單。還在 7 天內等結果的不算進比例。<br>
+      <b>對照組</b>＝沒聯絡、而且下單當天沒有自己付掉的客人，7 天內自己回來的比例。兩個比例差多少，才是客服聯絡真正多救回來的。
+      黑名單客人不算。
+    </p>
+  </div>
+  <form method="get" class="form-inline">
+    <select name="month" class="form-control form-control-sm" onchange="this.form.submit()">
+      <option value="">全部月份</option>
+      <% @months.each do |m| %><option value="<%= m %>" <%= 'selected' if m == @month %>><%= m %></option><% end %>
+    </select>
+  </form>
+</div>
+
+<% o = @overall %>
+<% if o[:cases].zero? %>
+  <div class="card"><div class="card-body text-center text-muted py-5">還沒有未付款資料（2027 起匯入訂單檔後會開始累積）。</div></div>
+<% else %>
+  <div class="row mb-3">
+    <% [["聯絡後 7 天內回來買", pct.call(o[:rate]), "#{o[:recovered]} / #{o[:done]} 人", "text-success"],
+        ["救回金額", money.call(o[:recovered_amount]), "聯絡後回來買的付款金額", "text-success"],
+        ["沒聯絡・自己回來（對照組）", pct.call(o[:control_rate]), "#{o[:control_back]} / #{o[:control]} 人", ""],
+        ["還沒聯絡", o[:pending].to_s, "待聯絡人數", (o[:pending].positive? ? "text-danger" : "")]].each do |title, big, small, cls| %>
+      <div class="col-6 col-lg-3 mb-2"><div class="card h-100"><div class="card-body py-3">
+        <div class="text-muted"><%= title %></div>
+        <div class="h3 font-weight-bold mb-0 <%= cls %>"><%= big %></div>
+        <div class="small text-muted"><%= small %></div>
+      </div></div></div>
+    <% end %>
+  </div>
+  <p class="text-muted">
+    共 <%= o[:cases] %> 人未付款（<%= money.call(o[:amount]) %>），其中 <%= o[:same_day_self_paid] %> 人當天就自己付掉；
+    客服聯絡 <%= o[:contacted] %> 人，<%= o[:waiting] %> 人還在等結果。
+  </p>
+
+  <% [["依原因", @by_reason], ["依聯絡的人", @by_staff]].each do |title, rows| %>
+    <% next if rows.empty? %>
+    <div class="card mb-3">
+      <div class="card-header font-weight-bold"><%= title %></div>
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead class="bg-light"><tr><th></th><th class="text-right">未付款人數</th><th class="text-right">聯絡人數</th><th class="text-right">聯絡後回來買</th><th class="text-right">救回金額</th><th class="text-right">對照組自己回來</th></tr></thead>
+          <tbody>
+            <% rows.each do |name, s| %>
+              <tr>
+                <td class="font-weight-bold"><%= name %></td>
+                <td class="text-right"><%= s[:cases] %></td>
+                <td class="text-right"><%= s[:contacted] %></td>
+                <td class="text-right"><%= pct.call(s[:rate]) %> <span class="text-muted small">(<%= s[:recovered] %>/<%= s[:done] %>)</span></td>
+                <td class="text-right"><%= money.call(s[:recovered_amount]) %></td>
+                <td class="text-right"><%= pct.call(s[:control_rate]) %> <span class="text-muted small">(<%= s[:control_back] %>/<%= s[:control] %>)</span></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% end %>
+<% end %>

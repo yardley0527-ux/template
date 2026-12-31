@@ -96,6 +96,11 @@ Rails.application.routes.draw do
   get '/chloe_playbook', to: 'chloe_playbook#index', as: :chloe_playbook
   get  '/malicious_returns',      to: 'malicious_returns#index', as: :malicious_returns
   post '/malicious_returns/sync', to: 'malicious_returns#sync',  as: :sync_malicious_returns
+  get  '/unpaid_orders',               to: 'unpaid_orders#index',   as: :unpaid_orders
+  get  '/unpaid_orders/results',       to: 'unpaid_orders#results', as: :results_unpaid_orders
+  post '/unpaid_orders/:id/contact',   to: 'unpaid_orders#contact', as: :contact_unpaid_order
+  post '/unpaid_orders/:id/give_up',   to: 'unpaid_orders#give_up', as: :give_up_unpaid_order
+  post '/unpaid_orders/:id/reopen',    to: 'unpaid_orders#reopen',  as: :reopen_unpaid_order
 
   get  '/weekly_briefings',                          to: 'weekly_briefings#index',      as: :weekly_briefings
   get  '/weekly_briefings/in_progress',               to: 'weekly_briefings#in_progress', as: :in_progress_weekly_briefing

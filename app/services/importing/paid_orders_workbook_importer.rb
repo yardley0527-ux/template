@@ -93,6 +93,7 @@ module Importing
       streak = 0
       reappeared = false
       touched_months = Set.new
+      unpaid_rows = []
 
       book.sheets.each do |sheet_name|
         month = sheet_name.to_i
@@ -128,6 +129,15 @@ module Importing
 
           if @only_payment_status && raw[:payment_status].to_s.strip != @only_payment_status
             prev_signature = nil
+            skipped += 1
+            progress(run, processed, upserted, skipped, error_rows, sheet_name) if (processed % PROGRESS_EVERY).zero?
+            next
+          end
+
+          # 未付款／付款失敗不進 shopline_orders（很多報表沒篩付款狀態，會灌營收），交給 UnpaidOrders::Ingest
+          if UnpaidOrder::STATUSES.include?(raw[:payment_status].to_s.strip)
+            prev_signature = nil
+            unpaid_rows << raw.merge(order_number: order_number)
             skipped += 1
             progress(run, processed, upserted, skipped, error_rows, sheet_name) if (processed % PROGRESS_EVERY).zero?
             next
@@ -183,6 +193,17 @@ module Importing
         log "[import] sheet=#{sheet_name} month=#{month} end"
       end
 
+      unpaid_result = nil
+      if unpaid_rows.any?
+        begin
+          unpaid_result = UnpaidOrders::Ingest.call(unpaid_rows, import_run_id: run.id)
+          log "[import] unpaid orders: #{unpaid_result[:orders]} order(s) / #{unpaid_result[:cases]} case(s) → unpaid_orders"
+        rescue => e
+          error_rows += 1
+          run.add_error("unpaid orders: #{e.class} - #{e.message}")
+        end
+      end
+
       canceled_candidates = touched_months.sort.flat_map do |month|
         Importing::CanceledOrderCandidates.call(year: @source_year, month: month).to_a
       end
@@ -211,6 +232,8 @@ module Importing
         error_messages: run.error_messages,
         meta: run.meta.merge(
           "duplicate_rows_skipped" => duplicate_rows,
+          "unpaid_rows" => unpaid_rows.size,
+          "unpaid_orders" => unpaid_result&.dig(:orders),
           "canceled_candidates" => canceled_candidates.map { |o|
             {
               order_number: o.order_number,

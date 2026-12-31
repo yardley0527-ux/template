@@ -65,6 +65,14 @@ class ImportPaidOrdersJob < ApplicationJob
       Rails.logger.warn "[ImportPaidOrdersJob] mark purchased failed: #{e.class} - #{e.message}"
     end
 
+    # 未付款客人：看有沒有自己付掉／聯絡後回來買（/unpaid_orders）。失敗只記 log。
+    begin
+      unpaid = UnpaidOrders::Resolve.call
+      Rails.logger.info "[ImportPaidOrdersJob] unpaid cases resolved: #{unpaid[:resolved]}"
+    rescue => e
+      Rails.logger.warn "[ImportPaidOrdersJob] unpaid resolve failed: #{e.class} - #{e.message}"
+    end
+
     # perform_now（非 perform_later）：匯入已完全成功並落地之後才呼叫，刷新
     # 失敗只記 log、不 raise，不影響已成功寫入的訂單匯入結果（同
     # lib/tasks/import_paid_orders.rake 與 ImportCustomersJob 的作法）。
