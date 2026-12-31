@@ -353,6 +353,7 @@
   <% blocks = [] %>
   <% blocks << [:text, OrderBrief::Highlights.to_text(@report.label, @highlights)] if @highlights %>
   <% blocks << [:text, OrderBrief::Highlights.to_text(@report.label, @actions, heading: "👉", suffix: "下一步行動")] if @actions %>
+  <% blocks << [:text, @auto_checks] if @auto_checks %>
   <% blocks.concat(@parts) %>
   <% blocks.each_with_index do |(kind, *args), i| %>
     <div class="panel">

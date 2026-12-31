@@ -85,6 +85,13 @@ class OrderBriefsController < ApplicationController
       # 有手寫重點（AI 暫停時本機寫好存的）就直接用，不打 API
       @highlights = OrderBrief::Highlights.stored(@report) || (OrderBrief::Highlights.call(@report) if params[:ai] == "1")
       @actions = OrderBrief::Highlights.stored_actions(@report)
+      # 匯入後各 sync 自動做的事（重複匯入／新貼負向標籤／名單標已買／未付款）整理成一段，不用再人工另外查
+      @auto_checks = begin
+        OrderBrief::AutoChecks.new(days).to_text
+      rescue => e
+        Rails.logger.warn "[OrderBriefs] auto checks failed: #{e.class} - #{e.message}"
+        nil
+      end
       @parts = OrderBrief::Sections.new(@report).parts
     end
   end
