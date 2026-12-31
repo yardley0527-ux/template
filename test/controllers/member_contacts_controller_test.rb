@@ -61,4 +61,21 @@ class MemberContactsControllerTest < ActionDispatch::IntegrationTest
     refute_includes body, "<a target=\"_blank\" rel=\"noopener\" href=\"/customers/#{bad.id}\">"
     assert_includes body, "黑名單／負向標籤 1 人（黑名單客）"
   end
+
+  test "新客第二單名單：第 20–40 天還沒回購的新客＋建議產品" do
+    today = Date.current
+    ShoplineCustomer.create!(shopline_id: "S8", email: "new@x.com", full_name: "全能新客", membership_level: "一般會員")
+    CustomerPurchaseSummary.create!(email: "new@x.com", identity_key: "k-new", first_series: "全能", first_product: "全能12送1",
+                                    first_bottles: 13, first_amount: 19_800, first_date: (today - 30).to_time, purchase_count: 1)
+    CustomerPurchaseSummary.create!(email: "old1@x.com", identity_key: "k-old1", first_series: "全能", first_product: "全能6送1",
+                                    first_date: (today - 100).to_time, second_date: (today - 80).to_time, second_series: "代謝錠", purchase_count: 2)
+    CustomerPurchaseSummary.create!(email: "early@x.com", identity_key: "k-early", first_series: "全能", first_product: "全能1",
+                                    first_date: (today - 5).to_time, purchase_count: 1)
+    get member_contacts_second_order_path
+    assert_response :success
+    assert_includes response.body, "全能新客"
+    assert_includes response.body, "第 30 天"
+    assert_includes response.body, "代謝錠 100%"
+    refute_includes response.body, "early@x.com"
+  end
 end

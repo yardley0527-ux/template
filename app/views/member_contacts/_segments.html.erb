@@ -41,6 +41,11 @@
   「流失池」和「從沒買過」另外列，不算進經營中會員。
 </p>
 
+<div class="d-flex flex-wrap mb-4" style="gap:8px;">
+  <%= link_to "⏰ 卡別到期預警名單", member_contacts_expiring_path, class: "btn btn-sm btn-outline-danger" %>
+  <%= link_to "🛍️ 新客第二單名單（首購後第 20–40 天）", member_contacts_second_order_path, class: "btn btn-sm btn-outline-primary" %>
+</div>
+
 <%# 卡別 × 五段 %>
 <div class="border-start border-3 border-secondary ps-3 mb-3">
   <h5 class="fw-bold mb-0 text-secondary">📊 卡別 × 最後購買日</h5>

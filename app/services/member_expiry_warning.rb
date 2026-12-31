@@ -12,7 +12,6 @@
 #     排除的人數和姓名列在頁面上
 class MemberExpiryWarning
   RENEWAL = MemberSegments::RENEWAL
-  CARNITINE_COMBO = "肉鹼1代謝錠1薑黃1清纖粉1"
 
   Row = Struct.new(:customer_id, :shopline_id, :name, :ig, :level, :expiry, :days_left, :spent, :gap, :last_order, :products, keyword_init: true) do
     def reached? = gap <= 0
@@ -45,23 +44,7 @@ class MemberExpiryWarning
                             .order(updated_at: :desc)
                             .pluck(:id, Arel.sql("LOWER(TRIM(email))"), :full_name, :instagram_account, :membership_level, :membership_expiry_date, :shopline_id)
                             .uniq { |r| r[1] }
-    ems = cands.map { |r| r[1] }
-
-    blocked = MessageListBuilder.blacklisted_emails
-    churned = MessageListBuilder.churned_emails(nil).select { |_, label| label.to_s.end_with?("：全部") } # 只排整個客人流失
-    combo   = ShoplineOrder.where(payment_status: "已付款").where("product_name ILIKE ?", "%#{CARNITINE_COMBO}%")
-                           .where("LOWER(TRIM(email)) IN (?)", ems.presence || [""])
-                           .distinct.pluck(Arel.sql("LOWER(TRIM(email))")).to_set
-
-    @excluded = { "黑名單／負向標籤" => [], "已流失" => [], "買過肉鹼組合" => [] }
-    keep = cands.select do |(_, em, name)|
-      reason = if blocked.key?(em) then "黑名單／負向標籤"
-               elsif churned.key?(em) then "已流失"
-               elsif combo.include?(em) then "買過肉鹼組合"
-               end
-      @excluded[reason] << (name.presence || em) if reason
-      reason.nil?
-    end
+    keep, @excluded = ContactExclusions.split(cands, em_of: ->(r) { r[1] }, name_of: ->(r) { r[2] })
 
     orders = order_stats(keep.map { |r| r[1] })
     @rows = keep.map do |(id, em, name, ig, lv, exp, sid)|

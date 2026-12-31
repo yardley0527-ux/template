@@ -71,6 +71,22 @@ class MemberContactsController < ApplicationController
     @rows  = list.slice((@page - 1) * PER_PAGE, PER_PAGE) || []
   end
 
+  # 新客第二單名單（首購後第 20–40 天、還沒有第二單，照首購產品分）
+  def second_order
+    list = SecondOrderList.new
+    all = list.rows
+    @excluded = list.excluded
+    @today = list.today
+    @stats = Rails.cache.fetch(["second_order_stats_v1", Date.current, CustomerPurchaseSummary.maximum(:updated_at)&.to_i], expires_in: 6.hours) { list.stats }
+    @series_counts = all.group_by(&:series).transform_values(&:size).sort_by { |_, n| -n }
+    @series = params[:series].presence_in(@series_counts.map(&:first))
+    rows = @series ? all.select { |r| r.series == @series } : all
+    @count = rows.size
+    @pages = [(@count / PER_PAGE.to_f).ceil, 1].max
+    @page  = params[:page].to_i.clamp(1, @pages)
+    @rows  = rows.slice((@page - 1) * PER_PAGE, PER_PAGE) || []
+  end
+
   def export
     level = params[:level].presence_in(LEVELS)
     band  = params[:band].presence_in(MemberSegments::BANDS.map { |b| b[:key] })

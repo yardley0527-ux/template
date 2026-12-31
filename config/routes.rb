@@ -145,6 +145,7 @@ Rails.application.routes.draw do
   get  '/member_contacts',                to: 'member_contacts#index',          as: :member_contacts
   get  '/member_contacts/export',        to: 'member_contacts#export',         as: :member_contacts_export
   get  '/member_contacts/expiring',      to: 'member_contacts#expiring',       as: :member_contacts_expiring
+  get  '/member_contacts/second_order',  to: 'member_contacts#second_order',   as: :member_contacts_second_order
   post '/member_contacts/refresh_line',  to: 'member_contacts#refresh_line',   as: :member_contacts_refresh_line
   post '/member_contacts/update_sl',     to: 'member_contacts#update_sl',      as: :member_contacts_update_sl
   get  '/ig_dashboard',             to: 'ig_dashboard#index',         as: :ig_dashboard

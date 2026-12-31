@@ -1,0 +1,115 @@
+<% content_for :page_title, "新客第二單名單" %>
+<%
+  money = ->(v) { "$#{number_with_delimiter(v.to_i)}" }
+  pct = ->(r, n) { n.to_i >= 10 ? "#{(r.to_i * 100.0 / n).round}%" : "—" }
+  nxt = ->(series) { (@stats[series] || {})[:next].to_a.map { |s, p| "#{s} #{p}%" }.join("、").presence || "資料不足" }
+%>
+
+<div class="mb-3">
+  <%= link_to "← 會員分群", member_contacts_path, class: "small" %>
+  <h4 class="fw-bold mb-0 mt-1">🛍️ 新客第二單名單</h4>
+  <p class="text-muted small mb-0">
+    首購後第 <%= SecondOrderList::FROM_DAY %>–<%= SecondOrderList::TO_DAY %> 天、還沒有第二單的新客（今天 <%= @today.strftime("%Y/%m/%d") %>）。
+    近一年新客回來買第二單的間隔，各產品中位數大多在 20–35 天，所以這段時間最好接（中位數見下表）。
+  </p>
+</div>
+
+<%# 各首購產品：現在等第二單的人數、歷史回購率、第二單通常買什麼 %>
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body p-0 table-responsive">
+    <table class="table align-middle mb-0 text-center" style="font-size:0.9rem;">
+      <thead class="table-light">
+        <tr>
+          <th class="text-start ps-3">首購產品</th>
+          <th>現在等第二單</th>
+          <th>30 天內回購<div class="small text-muted">近一年新客</div></th>
+          <th>60 天內</th>
+          <th>90 天內</th>
+          <th>第二單間隔<div class="small text-muted">中位數</div></th>
+          <th class="text-start">第二單通常買什麼<div class="small text-muted">有回來的人，第二單的產品</div></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @series_counts.each do |series, n| st = @stats[series] || {} %>
+          <tr>
+            <td class="text-start ps-3 fw-bold"><%= link_to series, member_contacts_second_order_path(series: series) %></td>
+            <td class="fw-bold text-primary"><%= n %></td>
+            <td><%= pct.(st[:r30], st[:n30]) %></td>
+            <td><%= pct.(st[:r60], st[:n60]) %></td>
+            <td><%= pct.(st[:r90], st[:n90]) %></td>
+            <td><%= st[:gap_median] ? "#{st[:gap_median]} 天" : "—" %></td>
+            <td class="text-start"><%= nxt.(series) %></td>
+          </tr>
+        <% end %>
+        <% if @series_counts.empty? %><tr><td colspan="7" class="text-muted py-3">目前沒有在第 20–40 天的新客</td></tr><% end %>
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer bg-white small text-muted">
+    回購率的分母＝近一年首購這個產品、而且已滿 30／60／90 天的新客；不到 10 人顯示「—」。第二單通常買什麼＝這些新客回來買時，第二單的產品（一張單只算第一個產品）。
+  </div>
+</div>
+
+<%# 篩選 %>
+<div class="d-flex flex-wrap align-items-center mb-2" style="gap:6px;">
+  <%= link_to "全部", member_contacts_second_order_path, class: "btn btn-sm #{@series.nil? ? 'btn-primary' : 'btn-outline-primary'}" %>
+  <% @series_counts.each do |series, n| %>
+    <%= link_to "#{series}（#{n}）", member_contacts_second_order_path(series: series), class: "btn btn-sm #{@series == series ? 'btn-primary' : 'btn-outline-primary'}" %>
+  <% end %>
+  <span class="text-muted small" style="margin-left:auto;">共 <%= @count %> 人，第 <%= @page %> / <%= @pages %> 頁</span>
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body p-0 table-responsive">
+    <table class="table align-middle mb-0" style="font-size:0.9rem;">
+      <thead class="table-light">
+        <tr>
+          <th class="ps-3">#</th>
+          <th>會員</th>
+          <th>卡別</th>
+          <th>首購產品</th>
+          <th class="text-end">首單金額</th>
+          <th class="text-end">首購日</th>
+          <th class="text-end">第幾天</th>
+          <th>建議第二單（照數據）</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if @rows.empty? %><tr><td colspan="8" class="text-center text-muted py-4">沒有符合的新客</td></tr><% end %>
+        <% @rows.each_with_index do |r, i| %>
+          <tr>
+            <td class="ps-3 text-muted"><%= (@page - 1) * MemberContactsController::PER_PAGE + i + 1 %></td>
+            <td>
+              <% if r.customer_id %><%= link_to r.name, customer_path(r.customer_id), target: "_blank", rel: "noopener" %><% else %><%= r.name %><% end %>
+              <% if r.ig %><div class="small text-muted">IG：<%= r.ig %></div><% end %>
+            </td>
+            <td><%= r.level %></td>
+            <td><%= r.product %><%= ' <span class="badge badge-secondary">預購</span>'.html_safe if r.preorder %></td>
+            <td class="text-end"><%= money.(r.amount) %></td>
+            <td class="text-end"><%= r.first_date.strftime("%Y/%m/%d") %></td>
+            <td class="text-end <%= 'text-danger fw-bold' if r.days >= 35 %>">第 <%= r.days %> 天</td>
+            <td><%= nxt.(r.series) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<% if @pages > 1 %>
+  <nav class="mb-4"><ul class="pagination pagination-sm flex-wrap">
+    <% (1..@pages).each do |p| %>
+      <li class="page-item <%= 'active' if p == @page %>"><%= link_to p, member_contacts_second_order_path(series: @series, page: p), class: "page-link" %></li>
+    <% end %>
+  </ul></nav>
+<% end %>
+
+<div class="card border-0 bg-light mb-4">
+  <div class="card-body py-2 px-3 text-muted small">
+    <div><strong>算法：</strong>新客、首購、第二單用系統的首購統計（每天匯入訂單後重算，同一人跨 email 已合併）。排序：天數越多越前面（快超過 40 天的先聯絡）。</div>
+    <div class="mt-1"><strong>已排除：</strong>
+      <% @excluded.each do |reason, names| %><%= reason %> <%= names.size %> 人<%= "（#{names.join('、')}）" if names.any? %>；<% end %>
+    </div>
+    <div class="mt-1">提醒：建議產品是「同首購產品的新客，第二單最常買什麼」，不是每個人都適合；聯絡前先看對話紀錄和客人頁。PDRN 目前缺貨，建議裡有 PDRN 的先改推第二名。</div>
+  </div>
+</div>
