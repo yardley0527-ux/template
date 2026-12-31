@@ -308,6 +308,11 @@ Rails.application.routes.draw do
   get '/metabolism_qingxian_customers/export', to: 'metabolism_qingxian_customers#export', as: :export_metabolism_qingxian_customers
   get '/message_lists',            to: 'message_lists#index',  as: :message_lists
   get '/message_lists/daily',      to: 'message_lists#daily',  as: :daily_message_lists
+  get '/message_lists/builder',    to: 'message_lists#builder', as: :builder_message_lists
+  post '/message_lists/builder',   to: 'message_lists#builder_request', as: :builder_request_message_lists
+  post '/message_lists/builder/:id/create',    to: 'message_lists#builder_create',    as: :builder_create_message_list
+  post '/message_lists/builder/:id/send_back', to: 'message_lists#builder_send_back', as: :builder_send_back_message_list
+  post '/message_lists/builder/:id/cancel',    to: 'message_lists#builder_cancel',    as: :builder_cancel_message_list
   get '/message_lists/:id',        to: 'message_lists#show',   as: :message_list
   patch '/message_lists/:id',      to: 'message_lists#update'
   get '/message_lists/:id/export', to: 'message_lists#export', as: :export_message_list

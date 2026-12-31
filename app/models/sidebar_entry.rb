@@ -24,6 +24,7 @@ class SidebarEntry
           group_title: "名單中心",
           group_icon: "fa-envelope-open",
           children: [
+            { href: builder_message_lists_path, title: "建名單",         icon: "fa-list-ul" },
             { href: message_lists_path,       title: "已傳名單",         icon: "fa-envelope-open" },
             { href: daily_message_lists_path, title: "每日名單回購成效", icon: "fa-comments" },
             { href: upgraded_members_path,    title: "升級名單",         icon: "fa-arrow-up" },

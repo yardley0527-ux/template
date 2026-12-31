@@ -1,0 +1,124 @@
+<% content_for :page_title, "建名單" %>
+<%= render "shared/list_center_nav" %>
+
+<div class="mb-3">
+  <h4 class="fw-bold mb-0">建名單</h4>
+  <p class="text-muted mb-0" style="font-size:1rem;">
+    用一段話寫你想要的名單，Claude 會先分析、撈出草稿（大約 30 分鐘內）。你看過草稿沒問題再按「建立名單」，名單就會出現在
+    <%= link_to "已傳名單", message_lists_path %>。不對就寫哪裡要改，退回重撈。
+  </p>
+</div>
+
+<% if flash[:alert] %><div class="alert alert-warning"><%= flash[:alert] %></div><% end %>
+<% if flash[:notice] %><div class="alert alert-success"><%= flash[:notice] %></div><% end %>
+
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body">
+    <%= form_with url: builder_request_message_lists_path, method: :post, local: true do %>
+      <div class="mb-2">
+        <label class="form-label fw-bold">想要什麼名單？</label>
+        <textarea name="description" rows="3" class="form-control" style="font-size:1rem;"
+                  placeholder="例如：買過全能 5 瓶以上、超過半年沒回來的黑卡和金卡；或：12 月第一次買代謝錠的新客，還沒買第二次的"></textarea>
+      </div>
+      <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label fw-bold">傳送日</label>
+          <input type="date" name="sent_on" class="form-control" value="<%= (Date.current + 1).iso8601 %>">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-bold">推什麼產品</label>
+          <input type="text" name="target_product" class="form-control" placeholder="例如：全能（多個用、分開）">
+        </div>
+        <div class="col-md-3"><button type="submit" class="btn btn-primary w-100">送出給 Claude</button></div>
+      </div>
+    <% end %>
+    <p class="text-muted small mt-3 mb-0">
+      不管怎麼描述，都會自動排除：黑名單、負向標籤（例如購物金高依賴）、這個產品已流失、買過瘦身組合（肉鹼1代謝錠1薑黃1清纖粉1）、
+      傳送日前 30 天內買過推的產品、前後 14 天已經在其他同產品名單上。Claude 會在草稿上寫清楚排除了誰。
+    </p>
+  </div>
+</div>
+
+<% if @request&.status == "ready" %>
+  <div class="card border-success shadow-sm mb-3">
+    <div class="card-body" style="font-size:1rem;">
+      <h5 class="fw-bold mb-1">草稿 #<%= @request.id %>：<%= @request.people.size %> 人</h5>
+      <p class="text-muted mb-2">「<%= @request.description %>」｜<%= @request.sent_on.strftime("%-m/%-d") %> 傳｜推 <%= @request.target_product %></p>
+      <div class="mb-3" style="white-space: pre-wrap; background:#f7f9f7; padding:12px; border-radius:6px;"><%= @request.summary %></div>
+
+      <% if @request.people.any? %>
+        <%= form_with url: builder_create_message_list_path(@request), method: :post, local: true, class: "row g-2 align-items-end mb-3" do %>
+          <div class="col-md-6">
+            <label class="form-label fw-bold">名單名稱</label>
+            <input type="text" name="name" class="form-control" value="<%= @request.default_name %>">
+          </div>
+          <div class="col-md-3"><button type="submit" class="btn btn-success w-100">建立名單（<%= @request.people.size %> 人）</button></div>
+        <% end %>
+      <% end %>
+
+      <%= form_with url: builder_send_back_message_list_path(@request), method: :post, local: true, class: "row g-2 align-items-end" do %>
+        <div class="col-md-6">
+          <label class="form-label fw-bold">不對？寫哪裡要改</label>
+          <input type="text" name="feedback" class="form-control" placeholder="例如：一般會員不要、只要 2026 年有買過的">
+        </div>
+        <div class="col-md-3"><button type="submit" class="btn btn-outline-secondary w-100">退回重撈</button></div>
+      <% end %>
+    </div>
+  </div>
+
+  <% if @rows.present? %>
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-body p-0 table-responsive">
+        <table class="table table-sm align-middle mb-0" style="font-size:0.95rem;">
+          <thead class="thead-light"><tr><th>姓名</th><th>IG</th><th>卡別</th><th>分類／備註</th></tr></thead>
+          <tbody>
+            <% @rows.each do |r| %>
+              <tr>
+                <td><%= r[:name].presence || r[:email] %></td>
+                <td><% if r[:ig].present? %><%= link_to r[:ig], "https://www.instagram.com/#{r[:ig].delete_prefix('@')}/", target: "_blank", rel: "noopener" %><% end %></td>
+                <td><%= r[:level].presence || "一般會員" %></td>
+                <td><%= r[:segment] %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <%= render "shared/simple_pager", page: @page, total_pages: @total_pages,
+               path_for: ->(n) { builder_message_lists_path(request_id: @request.id, page: n) } %>
+  <% end %>
+<% end %>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white fw-bold">最近的需求</div>
+  <div class="card-body p-0 table-responsive">
+    <table class="table table-sm align-middle mb-0" style="font-size:0.95rem;">
+      <thead class="thead-light"><tr><th>#</th><th>想要的名單</th><th>傳送日</th><th>推</th><th>誰送的</th><th>狀態</th><th></th></tr></thead>
+      <tbody>
+        <% if @requests.empty? %>
+          <tr><td colspan="7" class="text-muted p-3">還沒有需求</td></tr>
+        <% end %>
+        <% @requests.each do |r| %>
+          <tr class="<%= 'table-success' if r == @request %>">
+            <td><%= r.id %></td>
+            <td style="max-width:420px;"><%= r.description %><% if r.feedback.present? %><div class="small text-muted" style="white-space:pre-wrap;">退回意見：<%= r.feedback %></div><% end %>
+              <% if r.status == "failed" && r.error.present? %><div class="small text-danger"><%= r.error %></div><% end %></td>
+            <td><%= r.sent_on.strftime("%-m/%-d") %></td>
+            <td><%= r.target_product %></td>
+            <td><%= r.user&.username %></td>
+            <td>
+              <%= r.status_label %><% if r.status == "ready" %>（<%= r.people.size %> 人）<% end %>
+              <% if r.message_list %><br><%= link_to "看名單", message_list_path(r.message_list) %><% end %>
+            </td>
+            <td class="text-nowrap">
+              <% if r.status == "ready" %><%= link_to "看草稿", builder_message_lists_path(request_id: r.id), class: "btn btn-xs btn-outline-success" %><% end %>
+              <% if ListRequest::OPEN.include?(r.status) %>
+                <%= button_to "取消", builder_cancel_message_list_path(r), method: :post, class: "btn btn-xs btn-outline-secondary", form_class: "d-inline" %>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</div>

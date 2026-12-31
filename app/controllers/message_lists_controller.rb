@@ -20,6 +20,61 @@ class MessageListsController < ApplicationController
     @stats = @lists.to_h { |list| [list.id, build_stats(list, repurchases_for(list))] }
   end
 
+  BUILDER_PER_PAGE = 50
+
+  # 建名單：團隊打字描述想要的名單（ListRequest），Mac 排程上的 Claude 每 30 分鐘撈一次草稿，
+  # 團隊在這頁看草稿、按「建立名單」才灌進訊息名單；不對就寫意見退回重撈。
+  def builder
+    @requests = ListRequest.includes(:user, :message_list).open_first.limit(30)
+    @request = ListRequest.find_by(id: params[:request_id]) || @requests.find { |r| r.status == "ready" }
+    return unless @request&.status == "ready"
+
+    people = @request.people
+    @total_pages = [(people.size / BUILDER_PER_PAGE.to_f).ceil, 1].max
+    @page = params[:page].to_i.clamp(1, @total_pages)
+    emails = people.slice((@page - 1) * BUILDER_PER_PAGE, BUILDER_PER_PAGE) || []
+    snaps = MessageListBuilder.send(:customer_snapshots, emails)
+    igs = emails.any? ? MessageListBuilder.send(:latest_ig_by_email, emails) : {}
+    @rows = emails.map { |e| { email: e, name: snaps.dig(e, "full_name"), level: snaps.dig(e, "membership_level"), ig: igs[e], segment: @request.segments[e] } }
+  end
+
+  def builder_request
+    req = ListRequest.new(user: current_user, description: params[:description].to_s.strip, sent_on: parse_builder_date(params[:sent_on]),
+                          target_product: params[:target_product].to_s.strip)
+    if req.save
+      redirect_to builder_message_lists_path(request_id: req.id), notice: "已送出，Claude 大約 30 分鐘內會撈好草稿"
+    else
+      redirect_to builder_message_lists_path, alert: "描述、傳送日、推什麼產品都要填"
+    end
+  end
+
+  def builder_create
+    req = ListRequest.find(params[:id])
+    return redirect_to(builder_message_lists_path(request_id: req.id), alert: "這份草稿不能建立（#{req.status_label}）") unless req.status == "ready" && req.people.any?
+
+    list = MessageListBuilder.create!(name: params[:name].to_s.strip.presence || req.default_name, sent_on: req.sent_on,
+                                      target_product: req.target_product, emails: req.people, segments: req.segments,
+                                      source_note: ["建名單需求 ##{req.id}：#{req.description}", req.summary].compact.join("\n"))
+    return redirect_to(builder_message_lists_path(request_id: req.id), alert: "排除後沒有人，沒有建立名單") unless list
+
+    req.update!(status: "created", message_list: list)
+    redirect_to message_list_path(list), notice: "已建立名單「#{list.name}」#{list.recipients.count} 人"
+  end
+
+  def builder_send_back
+    req = ListRequest.find(params[:id])
+    note = params[:feedback].to_s.strip
+    return redirect_to(builder_message_lists_path(request_id: req.id), alert: "請寫哪裡要改") if note.blank?
+
+    req.send_back!(note)
+    redirect_to builder_message_lists_path(request_id: req.id), notice: "已退回，Claude 會照意見重撈"
+  end
+
+  def builder_cancel
+    ListRequest.find(params[:id]).update!(status: "cancelled")
+    redirect_to builder_message_lists_path, notice: "已取消"
+  end
+
   # 每天早上 ops:notifications 自動依「今日待處理」記錄的名單快照，
   # 上面加一個依產品彙總的本週回購成效，跟人工名單（#index）分開顯示。
   def daily
@@ -255,6 +310,12 @@ class MessageListsController < ApplicationController
       avg_days: days.any? ? (days.sum.to_f / days.size).round(1) : nil,
       revenue: repurchases.values.sum { |r| r["order_total"].to_i }
     }
+  end
+
+  def parse_builder_date(str)
+    Date.parse(str.to_s)
+  rescue Date::Error
+    nil
   end
 
   def connection

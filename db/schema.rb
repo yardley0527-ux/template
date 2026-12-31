@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_31_170000) do
+ActiveRecord::Schema[7.1].define(version: 2027_01_01_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -1235,6 +1235,26 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_31_170000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["topic", "report_date"], name: "index_line_digest_deliveries_on_topic_and_report_date", unique: true
+  end
+
+  create_table "list_requests", force: :cascade do |t|
+    t.bigint "user_id"
+    t.text "description", null: false
+    t.date "sent_on", null: false
+    t.string "target_product", null: false
+    t.string "status", default: "pending", null: false
+    t.text "feedback"
+    t.text "summary"
+    t.jsonb "emails", default: [], null: false
+    t.jsonb "segments", default: {}, null: false
+    t.text "error"
+    t.bigint "message_list_id"
+    t.datetime "processed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["message_list_id"], name: "index_list_requests_on_message_list_id"
+    t.index ["status"], name: "index_list_requests_on_status"
+    t.index ["user_id"], name: "index_list_requests_on_user_id"
   end
 
   create_table "live_ad_tests", force: :cascade do |t|
@@ -2600,6 +2620,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_31_170000) do
   add_foreign_key "kol_buzz_checks", "kol_candidates"
   add_foreign_key "kol_metric_snapshots", "kol_candidates"
   add_foreign_key "kol_quote_items", "kol_candidates"
+  add_foreign_key "list_requests", "message_lists"
+  add_foreign_key "list_requests", "users"
   add_foreign_key "livestream_gifts", "livestreams"
   add_foreign_key "livestream_images", "livestreams"
   add_foreign_key "livestream_products", "livestreams"
