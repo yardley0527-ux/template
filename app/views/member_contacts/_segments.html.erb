@@ -200,7 +200,7 @@
         </table>
       </div>
       <div class="card-footer bg-white small text-muted">
-        卡別到期日在今天到 <%= (seg[:today] + MemberSegments::EXPIRY_WINDOW).strftime("%m/%d") %> 之間的會員。已達門檻＝到期日前 365 天到今天的已付款消費 ≥ 續卡門檻（官網會員回饋制度：白卡 5 萬、銀卡 10 萬、金卡 20 萬、黑卡 30 萬，會員期限自升等日起 365 天）。到期預警名單（姓名、還差多少）是下一步。
+        卡別到期日在今天到 <%= (seg[:today] + MemberSegments::EXPIRY_WINDOW).strftime("%m/%d") %> 之間的會員。已達門檻＝到期日前 365 天到今天的已付款消費 ≥ 續卡門檻（官網會員回饋制度：白卡 5 萬、銀卡 10 萬、金卡 20 萬、黑卡 30 萬，會員期限自升等日起 365 天）。<%= link_to "看到期預警名單（姓名、還差多少）→", member_contacts_expiring_path %>
       </div>
     </div>
   </div>

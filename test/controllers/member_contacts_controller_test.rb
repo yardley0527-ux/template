@@ -43,4 +43,22 @@ class MemberContactsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "警戒（91–180 天）"
     refute_includes response.body, "active@x.com"
   end
+
+  test "到期預警名單依還差多少排序並排除黑名單" do
+    today = Date.current
+    ShoplineCustomer.create!(shopline_id: "S6", email: "silver@x.com", full_name: "銀卡快到", membership_level: "銀卡", membership_expiry_date: today + 10)
+    ShoplineOrder.create!(order_number: "#6", email: "silver@x.com", product_name: "預購-全能6送1", quantity: 7, total_amount: 95_000,
+                          checkout_amount: 95_000, payment_status: "已付款", order_date: (today - 40).to_time.change(hour: 12))
+    bad = ShoplineCustomer.create!(shopline_id: "S7", email: "bad@x.com", full_name: "黑名單客", membership_level: "金卡", membership_expiry_date: today + 5)
+    CustomerProfile.create!(shopline_customer: bad, blacklisted: true)
+    get member_contacts_expiring_path(status: "all")
+    assert_response :success
+    body = response.body
+    assert_includes body, "銀卡快到"
+    assert_includes body, "$5,000"
+    assert_includes body, "全能"
+    assert_includes body, "已達門檻"
+    refute_includes body, "<a target=\"_blank\" rel=\"noopener\" href=\"/customers/#{bad.id}\">"
+    assert_includes body, "黑名單／負向標籤 1 人（黑名單客）"
+  end
 end

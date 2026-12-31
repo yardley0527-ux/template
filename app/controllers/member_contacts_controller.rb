@@ -46,6 +46,31 @@ class MemberContactsController < ApplicationController
     end
   end
 
+  PER_PAGE = 50
+
+  # 卡別到期預警名單（60 天內到期，依還差多少由少到多）
+  def expiring
+    w = MemberExpiryWarning.new
+    all = w.rows
+    @excluded = w.excluded
+    @today = w.today
+    @window = w.window
+    @summary = MemberExpiryWarning::RENEWAL.keys.map do |lv|
+      mine = all.select { |r| r.level == lv }
+      { level: lv, n: mine.size, reached: mine.count(&:reached?), threshold: MemberExpiryWarning::RENEWAL[lv] }
+    end
+    @level  = params[:level].presence_in(MemberExpiryWarning::RENEWAL.keys)
+    @status = params[:status].presence_in(%w[short reached all]) || "short"
+    list = all
+    list = list.select { |r| r.level == @level } if @level
+    list = list.reject(&:reached?) if @status == "short"
+    list = list.select(&:reached?) if @status == "reached"
+    @count = list.size
+    @pages = [(@count / PER_PAGE.to_f).ceil, 1].max
+    @page  = params[:page].to_i.clamp(1, @pages)
+    @rows  = list.slice((@page - 1) * PER_PAGE, PER_PAGE) || []
+  end
+
   def export
     level = params[:level].presence_in(LEVELS)
     band  = params[:band].presence_in(MemberSegments::BANDS.map { |b| b[:key] })
