@@ -1,0 +1,207 @@
+<%
+  seg    = @seg
+  cells  = seg[:cells]
+  bands  = MemberSegments::BANDS
+  levels = MemberSegments::LEVELS
+  pick = lambda do |level: nil, band: nil, pc: nil|
+    cells.each_with_object({ n: 0, amt: 0 }) do |((lv, b, p), v), acc|
+      next if level && Array(level).exclude?(lv)
+      next if band && Array(band).exclude?(b)
+      next if pc && Array(pc).exclude?(p)
+      acc[:n] += v[:n]; acc[:amt] += v[:amt]
+    end
+  end
+  wan = ->(v) { v.to_i.zero? ? "—" : "$#{number_with_delimiter((v / 10_000.0).round)} 萬" }
+  band_color = { "active" => "#198754", "warn" => "#d97706", "silent" => "#6c757d", "lost" => "#b91c1c", "pool" => "#7f1d1d", "never" => "#9ca3af" }
+  working = pick.(band: %w[active warn silent lost])
+%>
+
+<%# 總覽：五段＋從沒買過 %>
+<div class="row g-3 mb-2">
+  <div class="col-12 col-xl">
+    <div class="card border-0 shadow-sm text-center py-3 h-100">
+      <div class="text-muted small">經營中會員（548 天內有買）</div>
+      <div class="fw-bold text-primary" style="font-size:1.8rem;line-height:1.2;"><%= number_with_delimiter(working[:n]) %></div>
+      <div class="small text-muted">累積消費 <%= wan.(working[:amt]) %></div>
+    </div>
+  </div>
+  <% bands.each do |b| t = pick.(band: b[:key]) %>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card border-0 shadow-sm text-center py-3 h-100" style="border-top:4px solid <%= band_color[b[:key]] %> !important;">
+        <div class="fw-semibold" style="color:<%= band_color[b[:key]] %>;"><%= b[:label] %> <span class="small text-muted"><%= b[:range] %></span></div>
+        <div class="fw-bold" style="font-size:1.6rem;line-height:1.2;color:<%= band_color[b[:key]] %>;"><%= number_with_delimiter(t[:n]) %></div>
+        <div class="small text-muted">累積消費 <%= wan.(t[:amt]) %></div>
+        <div class="small text-muted mt-1"><%= b[:note] %></div>
+      </div>
+    </div>
+  <% end %>
+</div>
+<p class="text-muted small mb-4">
+  天數＝今天（<%= seg[:today].strftime("%Y/%m/%d") %>）減最後一次已付款訂單日。累積消費＝這群人歷來已付款訂單合計。
+  「流失池」和「從沒買過」另外列，不算進經營中會員。
+</p>
+
+<%# 卡別 × 五段 %>
+<div class="border-start border-3 border-secondary ps-3 mb-3">
+  <h5 class="fw-bold mb-0 text-secondary">📊 卡別 × 最後購買日</h5>
+  <p class="text-muted small mb-0">每格：人數／累積消費；點 ⬇ 匯出該格名單</p>
+</div>
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body p-0 table-responsive">
+    <table class="table align-middle mb-0 text-center" style="font-size:0.9rem;">
+      <thead style="background-color:#4a4a4a;color:white;">
+        <tr>
+          <th class="text-start ps-3">卡別</th>
+          <% bands.each do |b| %><th><%= b[:label] %><div class="small opacity-75"><%= b[:range] %></div></th><% end %>
+          <th>合計</th><th>有 Email</th><th>有 Line ID</th><th>匯出</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% levels.each do |lv| st = @stats.find { |x| x[:level] == lv } || {} %>
+          <tr>
+            <td class="fw-bold text-start ps-3"><%= lv %></td>
+            <% bands.each do |b| c = pick.(level: lv, band: b[:key]) %>
+              <td class="<%= 'table-warning' if b[:key] == 'warn' %>">
+                <div class="fw-semibold"><%= number_with_delimiter(c[:n]) %>
+                  <% if c[:n] > 0 %><%= link_to "⬇", member_contacts_export_path(level: lv, band: b[:key]), class: "text-decoration-none small ms-1", title: "匯出 #{lv}・#{b[:label]}" %><% end %></div>
+                <div class="small text-muted"><%= wan.(c[:amt]) %></div>
+              </td>
+            <% end %>
+            <% t = pick.(level: lv) %>
+            <td><div class="fw-bold"><%= number_with_delimiter(t[:n]) %></div><div class="small text-muted"><%= wan.(t[:amt]) %></div></td>
+            <td class="text-muted"><%= number_with_delimiter(st[:has_email].to_i) %></td>
+            <td class="text-muted"><%= number_with_delimiter(st[:has_line].to_i) %></td>
+            <td><%= link_to "⬇ 全部", member_contacts_export_path(level: lv), class: "btn btn-xs btn-outline-secondary py-0 px-2", style: "font-size:0.78rem;" %></td>
+          </tr>
+        <% end %>
+      </tbody>
+      <tfoot style="background-color:#f8f9fa;font-weight:700;">
+        <tr>
+          <td class="text-start ps-3">合計</td>
+          <% bands.each do |b| c = pick.(band: b[:key]) %>
+            <td><div><%= number_with_delimiter(c[:n]) %></div><div class="small text-muted"><%= wan.(c[:amt]) %></div></td>
+          <% end %>
+          <% t = pick.() %>
+          <td><div><%= number_with_delimiter(t[:n]) %></div><div class="small text-muted"><%= wan.(t[:amt]) %></div></td>
+          <td class="text-muted"><%= number_with_delimiter(@total_email) %></td>
+          <td class="text-muted"><%= number_with_delimiter(@total_line) %></td>
+          <td><%= link_to "⬇ 全部", member_contacts_export_path, class: "btn btn-xs btn-secondary py-0 px-2", style: "font-size:0.78rem;" %></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+
+<%# 一般會員拆購買次數 %>
+<div class="border-start border-3 border-warning ps-3 mb-3">
+  <h5 class="fw-bold mb-0" style="color:#b45309;">🧭 一般會員：照購買次數分</h5>
+  <p class="text-muted small mb-0">買過 2 次以上＝值得一對一找；只買 1 次＝用限動、直播、LINE 推播這類便宜的方式叫；從沒買過＝只註冊</p>
+</div>
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body p-0 table-responsive">
+    <table class="table align-middle mb-0 text-center" style="font-size:0.9rem;">
+      <thead class="table-light">
+        <tr>
+          <th class="text-start ps-3">一般會員</th>
+          <% bands.each do |b| %><th><%= b[:label] %><div class="small text-muted"><%= b[:range] %></div></th><% end %>
+          <th>合計</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% [["2+", "買過 2 次以上"], ["1", "只買 1 次"], ["0", "從沒買過"]].each do |pc, label| %>
+          <tr>
+            <td class="fw-bold text-start ps-3"><%= label %></td>
+            <% bands.each do |b| c = pick.(level: "一般會員", band: b[:key], pc: pc) %>
+              <td class="<%= 'table-warning' if b[:key] == 'warn' && pc == '2+' %>">
+                <% if c[:n] > 0 %>
+                  <div class="fw-semibold"><%= number_with_delimiter(c[:n]) %>
+                    <%= link_to "⬇", member_contacts_export_path(level: "一般會員", band: b[:key], pc: pc), class: "text-decoration-none small ms-1", title: "匯出" %></div>
+                  <div class="small text-muted"><%= wan.(c[:amt]) %></div>
+                <% else %><span class="text-muted">—</span><% end %>
+              </td>
+            <% end %>
+            <% t = pick.(level: "一般會員", pc: pc) %>
+            <td><div class="fw-bold"><%= number_with_delimiter(t[:n]) %></div><div class="small text-muted"><%= wan.(t[:amt]) %></div></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%# 每月四個指標 %>
+<div class="border-start border-3 border-primary ps-3 mb-3">
+  <h5 class="fw-bold mb-0 text-primary">📌 每月看四個數字</h5>
+  <p class="text-muted small mb-0">548 天不活躍只適合年底看一次流失池總量，平常看這四個</p>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-12 col-xl-7">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body p-0 table-responsive">
+        <table class="table align-middle mb-0 text-center" style="font-size:0.9rem;">
+          <thead class="table-light">
+            <tr>
+              <th class="text-start ps-3">月份</th>
+              <th>① 月初警戒人數<div class="small text-muted">91–180 天沒買</div></th>
+              <th>② 當月救回人數<div class="small text-muted">月初警戒、當月有買</div></th>
+              <th>② 救回金額</th>
+              <th>④ 升級人數</th>
+              <th>④ 降級人數</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% prev = nil %>
+            <% seg[:monthly].each do |m| %>
+              <tr>
+                <td class="text-start ps-3 fw-semibold"><%= m[:month].strftime("%Y/%m") %><%= "（到今天）" if m[:partial] %></td>
+                <td>
+                  <%= number_with_delimiter(m[:warn_n]) %>
+                  <% if prev %><% d = m[:warn_n] - prev %><span style="margin-left:6px;" class="small <%= d <= 0 ? 'text-success' : 'text-danger' %>"><%= d.positive? ? "+#{d}" : d %></span><% end %>
+                </td>
+                <td><%= number_with_delimiter(m[:back_n]) %><span class="small text-muted" style="margin-left:6px;"><%= m[:warn_n] > 0 ? "#{(m[:back_n] * 100.0 / m[:warn_n]).round(1)}%" : "" %></span></td>
+                <td><%= wan.(m[:back_amt]) %></td>
+                <td class="text-success"><%= m[:up] %></td>
+                <td class="<%= m[:down] > m[:up] ? 'text-danger fw-bold' : '' %>"><%= m[:down] %></td>
+              </tr>
+              <% prev = m[:warn_n] %>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer bg-white small text-muted">
+        ① 變少（綠色）＝好。④ 降級多於升級會標紅。卡別變化從 2026/6/15 才開始記錄，6 月的數字含以前累積的部分；6/26 一天降級 684 人，疑似 Shopline 批次重算，待確認。
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-xl-5">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body p-0 table-responsive">
+        <table class="table align-middle mb-0 text-center" style="font-size:0.9rem;">
+          <thead class="table-light">
+            <tr>
+              <th class="text-start ps-3">③ <%= MemberSegments::EXPIRY_WINDOW %> 天內到期</th>
+              <th>續卡門檻<div class="small text-muted">一年內累積消費</div></th>
+              <th>到期人數</th>
+              <th>已達門檻</th>
+              <th>守住比例</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% seg[:expiring].each do |e| %>
+              <tr>
+                <td class="text-start ps-3 fw-bold"><%= e[:level] %></td>
+                <td>$<%= number_with_delimiter(e[:threshold]) %></td>
+                <td><%= e[:n] %></td>
+                <td class="text-success"><%= e[:kept] %></td>
+                <td><%= e[:n] > 0 ? "#{(e[:kept] * 100.0 / e[:n]).round}%" : "—" %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer bg-white small text-muted">
+        卡別到期日在今天到 <%= (seg[:today] + MemberSegments::EXPIRY_WINDOW).strftime("%m/%d") %> 之間的會員。已達門檻＝到期日前 365 天到今天的已付款消費 ≥ 續卡門檻（官網會員回饋制度：白卡 5 萬、銀卡 10 萬、金卡 20 萬、黑卡 30 萬，會員期限自升等日起 365 天）。到期預警名單（姓名、還差多少）是下一步。
+      </div>
+    </div>
+  </div>
+</div>
