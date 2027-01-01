@@ -30,7 +30,7 @@
     <%= hidden_field_tag :period, @period %>
     <%= hidden_field_tag :type, @type %>
     <%= date_field_tag :date, @date.iso8601, min: PeriodSpendingRankingsController::FIRST_DATE.iso8601, max: @latest.iso8601, class: "form-control form-control-sm" %>
-    <%= submit_tag "跳到這天", class: "btn btn-sm btn-primary ml-2", name: nil %>
+    <button type="submit" class="btn btn-sm btn-primary ml-2">跳到這天</button>
   <% end %>
 </div>
 
