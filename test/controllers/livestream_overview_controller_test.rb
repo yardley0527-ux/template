@@ -18,11 +18,11 @@ class LivestreamOverviewControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, (Date.current + 5).strftime("%Y/%m/%d")
   end
 
-  test "top tab bar links the 4 livestream pages with this one active (2026-12-04 整合)" do
+  test "top tab bar links the livestream pages with this one active (2026-12-04 整合)" do
     get livestream_overview_path
     assert_response :success
     assert_select "ul.nav-pills a.nav-link", text: "直播場次"
-    assert_select "ul.nav-pills a.nav-link", text: "產品直播分析"
+    assert_select "ul.nav-pills a.nav-link", text: "產品直播分析", count: 0 # 2027-01-01 拿掉
     assert_select "ul.nav-pills a.nav-link", text: "直播策略"
     assert_select "ul.nav-pills a.nav-link.active", text: "直播成效總覽"
   end

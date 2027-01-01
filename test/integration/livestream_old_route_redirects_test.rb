@@ -14,15 +14,10 @@ class LivestreamOldRouteRedirectsTest < ActionDispatch::IntegrationTest
   end
 
   REDIRECTS = {
-    "/omnipotent_analysis"   => "/livestream_product_analysis?product=omnipotent",
-    "/probiotic_analysis"    => "/livestream_product_analysis?product=probiotic",
-    "/turmeric_analysis"     => "/livestream_product_analysis?product=turmeric",
-    "/metabolism_analysis"   => "/livestream_product_analysis?product=metabolism",
-    "/glutathione_analysis"  => "/livestream_product_analysis?product=glutathione",
     "/livestream_analysis"   => "/livestream_strategy/attendance"
   }.freeze
 
-  test "all 6 old index routes issue a 302 redirect to the expected new path" do
+  test "old index routes issue a 302 redirect to the expected new path" do
     REDIRECTS.each do |old_path, new_path|
       get old_path
       assert_response 302, "#{old_path} 應該回 302"

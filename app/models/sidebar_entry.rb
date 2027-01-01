@@ -28,9 +28,7 @@ class SidebarEntry
             { href: message_lists_path,       title: "已傳名單",         icon: "fa-envelope-open" },
             { href: daily_message_lists_path, title: "每日名單回購成效", icon: "fa-comments" },
             { href: upgraded_members_path,    title: "升級名單",         icon: "fa-arrow-up" },
-            { href: stickiness_follow_ups_path,       title: "黏著度分析",     icon: "fa-magnet", children: [
-              { href: stickiness_results_path, title: "黏著度成效", icon: "fa-chart-line" },
-            ]},
+            { href: stickiness_follow_ups_path,       title: "黏著度分析",     icon: "fa-magnet" },
             { href: tracked_customers_path,   title: "營運追蹤名單",     icon: "fa-badge-check" },
             { href: malicious_returns_path,   title: "惡意退貨黑名單",   icon: "fa-user-slash" },
             { href: unpaid_orders_path,       title: "未付款訂單追蹤",   icon: "fa-credit-card-blank" },
@@ -46,7 +44,6 @@ class SidebarEntry
             { href: stats_customers_path,    title: "會員卡別統計",   icon: "fa-chart-bar" },
             { href: shopping_credits_path,   title: "購物金分析",     icon: "fa-credit-card" },
             { href: ig_email_lookup_path,    title: "IG 查 Email",    icon: "fa-at" },
-            # { href: duplicate_customers_path, title: "重複客戶偵測",  icon: "fa-user-friends" }
           ]
         },
         {
@@ -60,14 +57,9 @@ class SidebarEntry
             { href: crown_members_path,               title: "👑 皇冠會員",    icon: "fa-crown" },
             { href: high_value_orders_path,           title: "破8000訂單速覽", icon: "fa-fire", children: [
               { href: high_value_order_custom_messages_path, title: "客製化訊息", icon: "fa-comment-alt" },
-              { href: high_value_follow_ups_path,            title: "待追蹤名單", icon: "fa-clock" },
-              { href: high_value_follow_up_results_path,     title: "追蹤成效",   icon: "fa-clipboard-check" },
             ]},
             # 2026-12-04 整合：全期／月排行同一組，上方共用分頁列（shared/_rankings_nav）
-            { href: spending_rankings_path, title: "消費排行榜", icon: "fa-trophy-alt", children: [
-              { href: spending_rankings_path,         title: "全期排行", icon: "fa-trophy-alt" },
-              { href: monthly_spending_rankings_path, title: "月排行",   icon: "fa-calendar-alt" },
-            ]},
+            { href: spending_rankings_path, title: "消費排行榜", icon: "fa-trophy-alt" },
             # 2026-12-04 整合：產品忠實客＋產品高破萬次數客人，上方共用分頁列（shared/_loyal_nav）
             { href: loyal_customers_path, title: "回購常客", icon: "fa-heart", children: [
               { href: loyal_customers_path,              title: "產品忠實客",         icon: "fa-heart" },
@@ -84,7 +76,6 @@ class SidebarEntry
             { href: livestreams_path, title: "直播管理", icon: "fa-video", children: [
               { href: livestreams_path,                  title: "直播場次",     icon: "fa-film" },
               { href: livestream_overview_path,          title: "直播成效總覽", icon: "fa-signal" },
-              { href: livestream_product_analysis_path,  title: "產品直播分析", icon: "fa-video" },
               { href: livestream_strategy_path,          title: "直播策略",     icon: "fa-chart-line" },
               { href: livestream_scripts_path,           title: "直播訊息模板", icon: "fa-comment-dots" },
             ]},
@@ -131,8 +122,6 @@ class SidebarEntry
           group_title: "社群 & 廣告",
           group_icon: "fa-bullhorn",
           children: [
-            { href: live_ad_tests_path,       title: "直播廣告測試",   icon: "fa-bullhorn" },
-            { href: ig_audience_path,         title: "IG 受眾重疊分析", icon: "fa-users" },
             { href: ig_followers_path,        title: "IG 粉絲成長追蹤", icon: "fa-chart-line" },
             { href: koc_search_path, title: "業配名單", icon: "fa-star", children: [
                 { href: kocs_path,             title: "Hiff 業配名單",     icon: "fa-star" },
@@ -142,8 +131,6 @@ class SidebarEntry
                 { href: dianbopopo_kocs_path,  title: "Dianbopopo 業配名單", icon: "fa-star" },
                 { href: akimia_kocs_path,      title: "微電流面膜業配名單", icon: "fa-star" },
                 { href: mirae_kocs_path,       title: "未來美業配名單",     icon: "fa-star" },
-                { href: decopop_kocs_path,     title: "大可波波業配名單",   icon: "fa-star" },
-                { href: podcast_contacts_path, title: "Podcast 聯絡名單",  icon: "fa-star" },
                 { href: kol_contacts_path,     title: "KOL、藝人聯絡名單", icon: "fa-star" },
               ]
             },

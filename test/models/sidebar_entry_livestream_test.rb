@@ -21,7 +21,6 @@ class SidebarEntryLivestreamTest < ActiveSupport::TestCase
     titles_and_hrefs = livestream_pages.map { |c| [c[:title], c[:href]] }
     assert_includes titles_and_hrefs, ["直播成效總覽", Rails.application.routes.url_helpers.livestream_overview_path]
     assert_includes titles_and_hrefs, ["直播場次", Rails.application.routes.url_helpers.livestreams_path]
-    assert_includes titles_and_hrefs, ["產品直播分析", Rails.application.routes.url_helpers.livestream_product_analysis_path]
     assert_includes titles_and_hrefs, ["直播策略", Rails.application.routes.url_helpers.livestream_strategy_path]
   end
 
@@ -73,20 +72,6 @@ class SidebarEntryLivestreamTest < ActiveSupport::TestCase
     assert_equal 4, livestream_pages(group).size
   end
 
-  test "role with only livestream_product_analysis permission sees only that one entry" do
-    role = Role.create!(key: "sidebar-lpa-#{SecureRandom.hex(4)}", name: "LpaRole")
-    PagePermission.create!(role: role, controller_name: "livestream_product_analysis")
-    user = User.create!(email: "sidebar-lpa@test.com", username: "sidebar_lpa", password: "password123", role: role)
-
-    group = SidebarEntry.visible_for(user).find { |g| g[:group_title] == "直播管理" }
-    assert group, "應該看得到直播管理群組"
-    titles = livestream_pages(group).map { |c| c[:title] }
-    assert_includes titles, "產品直播分析"
-    assert_not_includes titles, "直播成效總覽"
-    assert_not_includes titles, "直播場次"
-    assert_not_includes titles, "直播策略"
-  end
-
   test "role with no livestream-related permission does not see the group at all" do
     role = Role.create!(key: "sidebar-none-#{SecureRandom.hex(4)}", name: "NoneRole")
     user = User.create!(email: "sidebar-none@test.com", username: "sidebar_none", password: "password123", role: role)
@@ -95,10 +80,10 @@ class SidebarEntryLivestreamTest < ActiveSupport::TestCase
     assert_nil group
   end
 
-  test "rankings and loyal pages are grouped under one entry each (2026-12-04)" do
+  test "rankings and loyal pages are grouped under one entry each (2026-12-04; 月排行 2027-01-01 拿掉)" do
     group = SidebarEntry.all.find { |g| g[:group_title] == "高消費分析" }
     rankings = group[:children].find { |c| c[:title] == "消費排行榜" }
-    assert_equal %w[全期排行 月排行], rankings[:children].map { |c| c[:title] }
+    assert rankings, "消費排行榜還在（2027-01-01 月排行拿掉後只剩全期排行，不再有子選單）"
     loyal = group[:children].find { |c| c[:title] == "回購常客" }
     assert_equal %w[產品忠實客 產品高破萬次數客人], loyal[:children].map { |c| c[:title] }
     top = group[:children].map { |c| c[:title] }

@@ -21,16 +21,13 @@ class RepliedContactsControllerTest < ActionDispatch::IntegrationTest
     Koc.create!(ig_username: "replied_hiff", status: "已回覆", source: "手動新增")
     Koc.create!(ig_username: "not_replied_hiff", status: "待接洽", source: "手動新增")
     ReloveKoc.create!(ig_username: "replied_relove", status: "已回覆", source: "手動新增")
-    PodcastContact.create!(ig_username: "replied_podcast", status: "已回覆", source: "手動新增")
 
     get replied_contacts_path
     assert_response :success
     assert_includes response.body, "replied_hiff"
     assert_includes response.body, "replied_relove"
-    assert_includes response.body, "replied_podcast"
     assert_not_includes response.body, "not_replied_hiff"
     assert_includes response.body, kocs_path(status: "已回覆")
     assert_includes response.body, relove_kocs_path(status: "已回覆")
-    assert_includes response.body, podcast_contacts_path(status: "已回覆")
   end
 end

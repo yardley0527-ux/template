@@ -14,7 +14,6 @@ class KocSearchController < ApplicationController
     { model: DianbopopoKoc,   label: "Dianbopopo", path_helper: :dianbopopo_kocs_path },
     { model: AkimiaKoc,       label: "微電流面膜", path_helper: :akimia_kocs_path },
     { model: MiraeKoc,        label: "未來美",     path_helper: :mirae_kocs_path },
-    { model: DecopopKoc,      label: "大可波波",   path_helper: :decopop_kocs_path }
   ].freeze
 
   def index

@@ -35,7 +35,6 @@ Rails.application.routes.draw do
                                        constraints: { department: /[^\/]+/ }
   delete "/board_sections/:id", to: "bulletin_notes#destroy_section", as: :board_section
 
-  resources :live_ad_tests, only: [:index, :new, :create, :edit, :update, :destroy]
   resources :marketing_opportunities, only: [:index] do
     collection do
       get :segment
@@ -114,10 +113,6 @@ Rails.application.routes.draw do
   patch '/weekly_briefing_todos/:id/toggle',          to: 'weekly_briefing_todos#toggle',      as: :toggle_weekly_briefing_todo
   post  '/weekly_briefing_todos/:id/create_task',     to: 'weekly_briefing_todos#create_task', as: :create_task_weekly_briefing_todo
   get '/new_customer_reports', to: 'new_customer_reports#index', as: :new_customer_reports
-  get '/livestream_product_analysis',               to: 'livestream_product_analysis#index',         as: :livestream_product_analysis
-  get '/livestream_product_analysis/export_missing', to: 'livestream_product_analysis#export_missing', as: :export_missing_livestream_product_analysis
-  get '/livestream_product_analysis/export_event',   to: 'livestream_product_analysis#export_event',   as: :export_event_livestream_product_analysis
-  get '/livestream_product_analysis/export_action',  to: 'livestream_product_analysis#export_action',  as: :export_action_livestream_product_analysis
   get '/monitoring',          to: 'monitoring#index',           as: :monitoring
   resources :users, only: [:index, :new, :create, :update]
   resources :imports, only: [:index, :create] do
@@ -125,10 +120,7 @@ Rails.application.routes.draw do
   end
   get  '/high_value_orders',        to: 'high_value_orders#index',    as: :high_value_orders
   get  '/high_value_orders/custom_messages', to: 'high_value_order_custom_messages#index', as: :high_value_order_custom_messages
-  get  '/high_value_orders/follow_ups', to: 'high_value_follow_ups#index', as: :high_value_follow_ups
-  get  '/high_value_orders/follow_up_results', to: 'high_value_follow_up_results#index', as: :high_value_follow_up_results
   get  '/stickiness',             to: 'stickiness_follow_ups#index',       as: :stickiness_follow_ups
-  get  '/stickiness/results',     to: 'stickiness_results#index',          as: :stickiness_results
   post '/stickiness/upsert_note', to: 'stickiness_follow_ups#upsert_note', as: :upsert_stickiness_note
   post '/stickiness/toggle_maintained', to: 'stickiness_follow_ups#toggle_maintained', as: :toggle_stickiness_maintained
   get  '/black_gold_customers',             to: 'black_gold_customers#index',       as: :black_gold_customers
@@ -183,10 +175,6 @@ Rails.application.routes.draw do
     patch :toggle_hidden, on: :member
   end
   resources :mirae_kocs, only: [:index, :create, :update, :destroy], concerns: :gift_shippable do
-    patch :message_template, on: :collection, action: :update_message_template
-    patch :toggle_hidden, on: :member
-  end
-  resources :decopop_kocs, only: [:index, :create, :update, :destroy], concerns: :gift_shippable do
     patch :message_template, on: :collection, action: :update_message_template
     patch :toggle_hidden, on: :member
   end
@@ -251,9 +239,6 @@ Rails.application.routes.draw do
   post '/manychat/events', to: 'manychat_webhook#event'
   get  '/koc_search', to: 'koc_search#index', as: :koc_search
   get  '/replied_contacts', to: 'replied_contacts#index', as: :replied_contacts
-  resources :podcast_contacts, only: [:index, :create, :update, :destroy] do
-    patch :message_template, on: :collection, action: :update_message_template
-  end
   resources :kol_contacts, only: [:index, :create, :update, :destroy] do
     patch :message_template, on: :collection, action: :update_message_template
   end
@@ -262,32 +247,21 @@ Rails.application.routes.draw do
     resources :kol_metric_snapshots, only: [:create, :destroy]
     resources :kol_buzz_checks, only: [:create, :destroy]
   end
-  get  '/ig_audience',              to: 'ig_audience#index',          as: :ig_audience
-  get  '/ig_audience/detail',       to: 'ig_audience#detail',         as: :ig_audience_detail
-  get  '/ig_audience/export',       to: 'ig_audience#export',         as: :ig_audience_export
-  get  '/ig_audience/export_no_line', to: 'ig_audience#export_no_line', as: :ig_audience_export_no_line
-  get  '/ig_audience/export_with_line', to: 'ig_audience#export_with_line', as: :ig_audience_export_with_line
-  get  '/ig_audience/export_high_value_silent', to: 'ig_audience#export_high_value_silent', as: :ig_audience_export_high_value_silent
   post '/ig_dashboard/refresh',     to: 'ig_dashboard#refresh',       as: :ig_dashboard_refresh
   get "/api/birthday_customers", to: "welcome#birthday_customers"
   # 方案 B PR4：舊直播分析頁併入共用產品分析頁／策略頁「出席與回流」頁籤。
   # 302（非 301）轉址，保留舊網址相容性；舊 controller/view 原封不動保留，
   # 只有這個 index route 被取代（export_* 子路由仍指向舊 controller，未轉址）。
   get '/livestream_analysis', to: redirect(path: "/livestream_strategy/attendance", status: 302), as: :livestream_analysis
-  get '/turmeric_analysis',   to: redirect(path: "/livestream_product_analysis?product=turmeric", status: 302), as: :turmeric_analysis
   get '/turmeric_analysis/export_missing', to: 'turmeric_analysis#export_missing',  as: :turmeric_export_missing
   get '/turmeric_analysis/export_event',   to: 'turmeric_analysis#export_event',    as: :turmeric_export_event
-  get '/metabolism_analysis', to: redirect(path: "/livestream_product_analysis?product=metabolism", status: 302), as: :metabolism_analysis
   get '/metabolism_analysis/export_missing', to: 'metabolism_analysis#export_missing', as: :metabolism_export_missing
   get '/metabolism_analysis/export_event',   to: 'metabolism_analysis#export_event',   as: :metabolism_export_event
-  get '/glutathione_analysis', to: redirect(path: "/livestream_product_analysis?product=glutathione", status: 302), as: :glutathione_analysis
   get '/glutathione_analysis/export_missing', to: 'glutathione_analysis#export_missing',  as: :glutathione_export_missing
   get '/glutathione_analysis/export_event',   to: 'glutathione_analysis#export_event',    as: :glutathione_export_event
-  get '/probiotic_analysis', to: redirect(path: "/livestream_product_analysis?product=probiotic", status: 302), as: :probiotic_analysis
   get '/probiotic_analysis/export_missing', to: 'probiotic_analysis#export_missing',  as: :probiotic_export_missing
   get '/probiotic_analysis/export_event',   to: 'probiotic_analysis#export_event',    as: :probiotic_export_event
   get '/probiotic_analysis/export_action',  to: 'probiotic_analysis#export_action',   as: :probiotic_export_action
-  get '/omnipotent_analysis', to: redirect(path: "/livestream_product_analysis?product=omnipotent", status: 302), as: :omnipotent_analysis
   get '/omnipotent_analysis/export_missing',    to: 'omnipotent_analysis#export_missing',    as: :omnipotent_export_missing
   get '/omnipotent_analysis/export_event',     to: 'omnipotent_analysis#export_event',      as: :omnipotent_export_event
   get '/omnipotent_analysis/export_whitening', to: 'omnipotent_analysis#export_whitening',  as: :omnipotent_export_whitening
@@ -303,7 +277,6 @@ Rails.application.routes.draw do
   get '/loyal_customers',            to: 'loyal_customers#index',      as: :loyal_customers
   get '/product_high_value_customers', to: 'product_high_value_customers#index', as: :product_high_value_customers
   get '/spending_rankings', to: 'spending_rankings#index', as: :spending_rankings
-  get '/monthly_spending_rankings', to: 'monthly_spending_rankings#index', as: :monthly_spending_rankings
   get '/metabolism_qingxian_customers',        to: 'metabolism_qingxian_customers#index',  as: :metabolism_qingxian_customers
   get '/metabolism_qingxian_customers/export', to: 'metabolism_qingxian_customers#export', as: :export_metabolism_qingxian_customers
   get '/message_lists',            to: 'message_lists#index',  as: :message_lists
@@ -318,8 +291,6 @@ Rails.application.routes.draw do
   get '/message_lists/:id/export', to: 'message_lists#export', as: :export_message_list
   post '/message_list_recipients/update_field', to: 'message_lists#update_recipient_field', as: :update_message_list_recipient_field
   get '/upgraded_members',           to: 'upgraded_members#index',     as: :upgraded_members
-  get  '/duplicate_customers',         to: 'duplicate_customers#index', as: :duplicate_customers
-  post '/duplicate_customers/merge',   to: 'duplicate_customers#merge', as: :merge_duplicate_customers
   get '/product_strategy',      to: 'product_strategy#index',      as: :product_strategy
   get '/product_strategy/source/:source', to: 'product_strategy#show', as: :product_strategy_source
   post '/product_strategy/refresh_cohorts', to: 'product_strategy#refresh_cohorts', as: :refresh_product_strategy_cohorts
