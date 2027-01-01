@@ -110,18 +110,25 @@ class UpgradedMembersController < ApplicationController
   def maintenance_rows_with_repurchase
     content_columns = MessageListRecipient::MAINTENANCE_CONTENT_FIELDS.keys.join(", ")
 
+    # 「回購」＝維護日當天或之後有已付款訂單 ⇔ 這個人最後一筆已付款訂單 ≥ 維護日。
+    # 先把這些人的最後下單日一次算好再比（原本每一列各自 EXISTS 掃一次訂單表，正式站要 37 秒）。
     sql = <<~SQL
-      SELECT r.email, r.maintenance_date, #{content_columns},
-             EXISTS (
-               SELECT 1 FROM shopline_orders o
-               WHERE LOWER(TRIM(o.email)) = r.email
-                 AND o.payment_status = '已付款'
-                 AND o.order_date >= r.maintenance_date
-             ) AS repurchased
-      FROM message_list_recipients r
-      JOIN message_lists ml ON ml.id = r.message_list_id
-      WHERE ml.source = 'daily_snapshot' AND ml.name LIKE '%升級%名單'
-        AND r.maintenance_date IS NOT NULL
+      WITH rec AS (
+        SELECT r.email, r.maintenance_date, #{content_columns}
+        FROM message_list_recipients r
+        JOIN message_lists ml ON ml.id = r.message_list_id
+        WHERE ml.source = 'daily_snapshot' AND ml.name LIKE '%升級%名單'
+          AND r.maintenance_date IS NOT NULL
+      ),
+      last_paid AS (
+        SELECT LOWER(TRIM(o.email)) AS email, MAX(o.order_date) AS last_at
+        FROM shopline_orders o
+        WHERE o.payment_status = '已付款' AND o.email IS NOT NULL
+          AND LOWER(TRIM(o.email)) IN (SELECT DISTINCT email FROM rec)
+        GROUP BY 1
+      )
+      SELECT rec.*, COALESCE(lp.last_at >= rec.maintenance_date, false) AS repurchased
+      FROM rec LEFT JOIN last_paid lp ON lp.email = rec.email
     SQL
 
     ActiveRecord::Base.connection.select_all(sql).to_a

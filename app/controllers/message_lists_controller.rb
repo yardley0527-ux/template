@@ -17,7 +17,8 @@ class MessageListsController < ApplicationController
   def index
     @lists = MessageList.manual.order(sent_on: :desc, id: :desc).to_a
     @recipient_counts = MessageListRecipient.group(:message_list_id).count
-    @stats = @lists.to_h { |list| [list.id, build_stats(list, repurchases_for(list))] }
+    reps = repurchases_for_lists(@lists)
+    @stats = @lists.to_h { |list| [list.id, build_stats(list, reps[list.id] || {})] }
   end
 
   BUILDER_PER_PAGE = 50
@@ -89,7 +90,9 @@ class MessageListsController < ApplicationController
 
     @recipient_counts = MessageListRecipient.group(:message_list_id).count
     # 本週彙總可能跨月，所以只算「目前月份＋本週」的名單，不用整個歷史都算
-    @stats = (@lists | week_lists).to_h { |list| [list.id, build_stats(list, repurchases_for(list))] }
+    all_lists = @lists | week_lists
+    reps = repurchases_for_lists(all_lists)
+    @stats = all_lists.to_h { |list| [list.id, build_stats(list, reps[list.id] || {})] }
     @weekly_summary = weekly_summary(week_lists, @week_range)
   end
 
@@ -205,30 +208,45 @@ class MessageListsController < ApplicationController
   # 目標商品可用「、」或「,」分隔多個關鍵字，符合任一個即算。
   # 金額為整張訂單總額（同破8000追蹤成效的口徑：MAX total_amount，缺失才 SUM checkout_amount）。
   def repurchases_for(list)
-    product_match = list.target_product.split(/[、,]/).filter_map { |k| k.strip.presence }
-                        .map { |k| "o.product_name ILIKE #{connection.quote("%#{k}%")}" }
-                        .join(" OR ")
+    repurchases_for_lists([list])[list.id] || {}
+  end
+
+  # 很多份名單一次查完（已傳名單、每日名單頁原本每份名單各查一次，87 份就 87 次）。
+  # 口徑同上：每份名單、每個人，傳送日（含）之後第一張含目標商品的已付款訂單。
+  # 回傳 { list_id => { email => row } }
+  def repurchases_for_lists(lists)
+    keywords = lists.flat_map do |list|
+      list.target_product.to_s.split(/[、,]/).filter_map { |k| k.strip.presence }
+          .map { |k| "(#{list.id.to_i}, #{connection.quote(list.sent_on)}::date, #{connection.quote("%#{k}%")})" }
+    end
+    return {} if keywords.empty?
 
     sql = <<~SQL
-      WITH hits AS (
-        SELECT r.email AS email_key,
-               o.order_number,
-               MIN(o.order_date) AS order_date,
-               STRING_AGG(DISTINCT o.product_name, ' / ') AS product_names
+      WITH kw(list_id, sent_on, pattern) AS (VALUES #{keywords.join(", ")}),
+      orders AS (
+        SELECT LOWER(TRIM(o.email)) AS email_key, o.order_number, o.order_date, o.product_name
         FROM shopline_orders o
-        JOIN message_list_recipients r
-          ON r.message_list_id = #{list.id.to_i}
-         AND LOWER(TRIM(o.email)) = r.email
         WHERE o.payment_status = '已付款'
           AND o.order_number IS NOT NULL AND o.order_number <> ''
-          AND o.order_date >= #{connection.quote(list.sent_on)}
-          AND (#{product_match})
-        GROUP BY r.email, o.order_number
+          AND o.email IS NOT NULL
+          AND o.order_date >= (SELECT MIN(sent_on) FROM kw)
+      ),
+      hits AS (
+        SELECT r.message_list_id AS list_id, r.email AS email_key, o.order_number,
+               MIN(o.order_date) AS order_date,
+               STRING_AGG(DISTINCT o.product_name, ' / ') AS product_names
+        FROM message_list_recipients r
+        JOIN orders o ON o.email_key = r.email
+        JOIN kw ON kw.list_id = r.message_list_id
+               AND o.order_date >= kw.sent_on
+               AND o.product_name ILIKE kw.pattern
+        WHERE r.message_list_id IN (SELECT DISTINCT list_id FROM kw)
+        GROUP BY r.message_list_id, r.email, o.order_number
       ),
       first_hit AS (
-        SELECT DISTINCT ON (email_key) email_key, order_number, order_date, product_names
+        SELECT DISTINCT ON (list_id, email_key) list_id, email_key, order_number, order_date, product_names
         FROM hits
-        ORDER BY email_key, order_date ASC
+        ORDER BY list_id, email_key, order_date ASC
       ),
       totals AS (
         SELECT order_number, #{ShoplineOrder::TOTAL_SQL} AS order_total
@@ -237,12 +255,14 @@ class MessageListsController < ApplicationController
           AND order_number IN (SELECT order_number FROM first_hit)
         GROUP BY order_number
       )
-      SELECT f.email_key, f.order_number, f.order_date, f.product_names, t.order_total
+      SELECT f.list_id, f.email_key, f.order_number, f.order_date, f.product_names, t.order_total
       FROM first_hit f
       JOIN totals t ON t.order_number = f.order_number
     SQL
 
-    connection.select_all(sql).to_a.index_by { |r| r["email_key"] }
+    connection.select_all(sql).to_a
+              .group_by { |r| r["list_id"].to_i }
+              .transform_values { |rows| rows.index_by { |r| r["email_key"] } }
   end
 
   # 各分類的人數／回購數／回購率／帶回營業額；沒設定分類的歸「未分類」。

@@ -30,6 +30,13 @@ class ImportCustomersJob < ApplicationJob
     rescue => e
       Rails.logger.warn "[ImportCustomersJob] livestream stats refresh failed (secondary trigger): #{e.class} - #{e.message}"
     end
+
+    # 會員分群（五段）先算好存起來。失敗只記 log。
+    begin
+      MemberSegments.cached
+    rescue => e
+      Rails.logger.warn "[ImportCustomersJob] member segments warm failed: #{e.class} - #{e.message}"
+    end
   rescue => e
     Rails.logger.error "[ImportCustomersJob] FAILED #{e.class} - #{e.message}"
     Rails.logger.error e.backtrace.first(10).join("\n")

@@ -10,11 +10,7 @@ class MemberContactsController < ApplicationController
     @total_line     = @stats.sum { |s| s[:has_line] }
 
     last_run        = ImportRun.where(kind: "customers_report").order(started_at: :desc).first
-    last_orders     = ShoplineOrder.maximum(:updated_at)
-    @seg = Rails.cache.fetch(["member_segments_v1", Date.current, last_run&.id, last_orders&.to_i], expires_in: 6.hours) do
-      s = MemberSegments.new
-      { cells: s.cells, monthly: s.monthly, expiring: s.expiring, today: s.today }
-    end
+    @seg = MemberSegments.cached
     @last_import_at = last_run&.started_at
     @level_changes  = last_run ? MembershipLevelChange.where(import_run: last_run)
                                                        .where("from_level IN (?) OR to_level IN (?)", %w[黑卡 金卡], %w[黑卡 金卡])

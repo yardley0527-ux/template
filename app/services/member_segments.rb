@@ -24,6 +24,16 @@ class MemberSegments
   RENEWAL = { "白卡" => 50_000, "銀卡" => 100_000, "金卡" => 200_000, "黑卡" => 300_000 }.freeze
   EXPIRY_WINDOW = 60
 
+  # 五段分群頁用的結果，一天＋每次匯入只算一次（存 report_caches）。訂單／顧客名單匯入完也會先算好。
+  def self.cached
+    stamp = [Date.current, ImportRun.where(kind: "customers_report").maximum(:id),
+             ImportRun.where(kind: "paid_orders_workbook").maximum(:id)].join("|")
+    ReportCache.fetch("member_segments_v1", stamp) do
+      s = new
+      { cells: s.cells, monthly: s.monthly, expiring: s.expiring, today: s.today }
+    end
+  end
+
   def initialize(today: Date.current)
     @today = today
   end

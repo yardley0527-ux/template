@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2027_01_01_100000) do
+ActiveRecord::Schema[7.1].define(version: 2027_01_01_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -2062,6 +2062,16 @@ ActiveRecord::Schema[7.1].define(version: 2027_01_01_100000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["status"], name: "index_reply_knowledge_items_on_status"
+  end
+
+  create_table "report_caches", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "stamp", null: false
+    t.binary "payload", null: false
+    t.datetime "computed_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_report_caches_on_name", unique: true
   end
 
   create_table "roles", force: :cascade do |t|
