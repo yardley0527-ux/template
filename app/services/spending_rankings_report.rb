@@ -150,7 +150,11 @@ class SpendingRankingsReport
   # rows 為前 limit 名（已標 :rank），tie-breaker 同年度榜：金額 DESC → 該月最近消費日 DESC → customer id ASC → email。
   def monthly_ranking(month_start, limit: 100)
     from = Time.zone.local(month_start.year, month_start.month, 1)
-    to   = from.next_month
+    period_ranking(from, from.next_month, limit: limit)
+  end
+
+  # 任意區間 [from, to) 的消費排行（日／週／月排行共用）。新客＝第一筆已付款訂單落在區間內。
+  def period_ranking(from, to, limit: 100)
     sql = ActiveRecord::Base.sanitize_sql_array([<<~SQL, { from: from, to: to }])
       #{order_totals_cte},
       firsts AS (
@@ -180,6 +184,19 @@ class SpendingRankingsReport
       total_amount: ranked.sum { |t| t[:amount] },
       top_amount: top.sum { |t| t[:amount] }
     }
+  end
+
+  # 區間內每位客人買了什麼：{ email_key => [[品名, 數量], ...] }（數量多的在前）
+  def products_in_period(emails, from, to)
+    return {} if emails.empty?
+
+    ShoplineOrder.valid_paid
+      .where("LOWER(TRIM(email)) IN (?)", emails)
+      .where(order_date: from...to)
+      .group(Arel.sql("LOWER(TRIM(email))"), :product_name)
+      .sum(:quantity)
+      .each_with_object(Hash.new { |h, k| h[k] = [] }) { |((email, name), qty), h| h[email] << [name, qty.to_i] }
+      .transform_values { |list| list.sort_by { |_, q| -q } }
   end
 
   # ── 名單客戶快照（姓名/IG/卡別）───────────────────────────────

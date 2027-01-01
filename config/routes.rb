@@ -262,6 +262,7 @@ Rails.application.routes.draw do
   get '/loyal_customers',            to: 'loyal_customers#index',      as: :loyal_customers
   get '/product_high_value_customers', to: 'product_high_value_customers#index', as: :product_high_value_customers
   get '/spending_rankings', to: 'spending_rankings#index', as: :spending_rankings
+  get '/spending_rankings/periods', to: 'period_spending_rankings#index', as: :period_spending_rankings
   get '/message_lists',            to: 'message_lists#index',  as: :message_lists
   get '/message_lists/daily',      to: 'message_lists#daily',  as: :daily_message_lists
   get '/message_lists/builder',    to: 'message_lists#builder', as: :builder_message_lists

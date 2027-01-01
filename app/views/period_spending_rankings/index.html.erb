@@ -1,0 +1,119 @@
+<% content_for :page_title, "日／週／月消費排行" %>
+<%= render "shared/rankings_nav" %>
+
+<div class="mb-3">
+  <h4 class="fw-bold mb-0">日／週／月消費排行</h4>
+  <p class="text-muted small mb-0">
+    只算「已付款」訂單，同一個 email 合併，取前 <%= PeriodSpendingRankingsController::LIMIT %> 名。週排行是週一到週日。
+    新客＝第一筆已付款訂單就在這段期間；舊客＝之前就買過。訂單資料只到 <%= @latest.strftime("%Y/%m/%d") %>（每天早上匯入前一天）。
+  </p>
+</div>
+
+<ul class="nav nav-tabs mb-3">
+  <% PeriodSpendingRankingsController::PERIODS.each do |key, label| %>
+    <li class="nav-item">
+      <%= link_to label, period_spending_rankings_path(period: key, date: @date.iso8601, type: @type),
+            class: "nav-link #{@period == key ? 'active fw-bold' : 'text-muted'}" %>
+    </li>
+  <% end %>
+</ul>
+
+<div class="d-flex align-items-center flex-wrap mb-3" style="gap:8px;">
+  <% if @prev_date %>
+    <%= link_to "‹ 上一#{ {'day'=>'天','week'=>'週','month'=>'個月'}[@period] }", period_spending_rankings_path(period: @period, date: @prev_date.iso8601, type: @type), class: "btn btn-sm btn-outline-secondary" %>
+  <% end %>
+  <span class="fw-bold mx-2" style="font-size:1.1rem;"><%= @label %></span>
+  <% if @next_date %>
+    <%= link_to "下一#{ {'day'=>'天','week'=>'週','month'=>'個月'}[@period] } ›", period_spending_rankings_path(period: @period, date: @next_date.iso8601, type: @type), class: "btn btn-sm btn-outline-secondary" %>
+  <% end %>
+  <%= form_with url: period_spending_rankings_path, method: :get, local: true, class: "form-inline ml-3 mb-0" do %>
+    <%= hidden_field_tag :period, @period %>
+    <%= hidden_field_tag :type, @type %>
+    <%= date_field_tag :date, @date.iso8601, min: PeriodSpendingRankingsController::FIRST_DATE.iso8601, max: @latest.iso8601, class: "form-control form-control-sm" %>
+    <%= submit_tag "跳到這天", class: "btn btn-sm btn-primary ml-2", name: nil %>
+  <% end %>
+</div>
+
+<div class="row mb-3">
+  <div class="col-md-4 mb-2">
+    <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #1a5da6 !important;">
+      <div class="card-body py-3">
+        <div class="text-muted small mb-1">總消費</div>
+        <div class="fw-bold" style="font-size:1.5rem; color:#1a5da6;"><%= nt(@summary[:total_amount]) %></div>
+        <div class="text-muted small"><%= @summary[:buyer_count] %> 人・<%= @summary[:order_count] %> 張訂單</div>
+      </div>
+    </div>
+  </div>
+  <% [["新客", @summary[:new_count], @summary[:new_amount], "#1e7e34"], ["舊客", @summary[:old_count], @summary[:old_amount], "#6e4a2e"]].each do |label, count, amount, color| %>
+    <div class="col-md-4 mb-2">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid <%= color %> !important;">
+        <div class="card-body py-3">
+          <div class="text-muted small mb-1"><%= label %></div>
+          <div class="fw-bold" style="font-size:1.5rem; color:<%= color %>;"><%= nt(amount) %></div>
+          <div class="text-muted small"><%= count %> 人・占 <%= @summary[:total_amount].positive? ? (amount * 100.0 / @summary[:total_amount]).round(1) : 0 %>%</div>
+        </div>
+      </div>
+    </div>
+  <% end %>
+</div>
+
+<ul class="nav nav-pills mb-2">
+  <% PeriodSpendingRankingsController::TYPES.each do |key, label| %>
+    <li class="nav-item">
+      <%= link_to "#{label}前 #{PeriodSpendingRankingsController::LIMIT} 名", period_spending_rankings_path(period: @period, date: @date.iso8601, type: key),
+            class: "nav-link py-1 #{@type == key ? 'active' : ''}" %>
+    </li>
+  <% end %>
+</ul>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0 table-responsive">
+    <table class="table align-middle mb-0" style="font-size:0.95rem; min-width:900px;">
+      <thead style="background-color:#4a4a4a; color:white;">
+        <tr>
+          <th class="pl-3" style="width:60px;">名次</th>
+          <th style="width:22%;">姓名</th>
+          <th style="width:80px;">卡別</th>
+          <th style="width:70px;">客別</th>
+          <th class="text-right" style="width:120px;">消費金額</th>
+          <th class="text-right" style="width:70px;">訂單數</th>
+          <th>買了什麼</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @rows.each do |r| %>
+          <% c = r[:snapshot] %>
+          <tr>
+            <td class="pl-3 fw-bold"><%= r[:rank] %></td>
+            <td>
+              <% if c["id"] %>
+                <%= link_to (c["full_name"].presence || r[:email]), customer_path(c["id"]), target: "_blank" %>
+              <% else %>
+                <%= c["full_name"].presence || r[:email] %>
+              <% end %>
+              <% if c["instagram_account"].present? %><div class="text-muted small">@<%= c["instagram_account"].to_s.delete_prefix("@") %></div><% end %>
+            </td>
+            <td><%= c["membership_level"].presence || "—" %></td>
+            <td>
+              <% if r[:new_customer] %>
+                <span class="badge" style="background:#e6f4ea; color:#1e7e34;">新客</span>
+              <% else %>
+                <span class="badge" style="background:#f0e8e0; color:#6e4a2e;">舊客</span>
+              <% end %>
+            </td>
+            <td class="text-right fw-bold"><%= nt(r[:amount]) %></td>
+            <td class="text-right"><%= r[:orders] %></td>
+            <td class="small">
+              <% shown = r[:products].first(4) %>
+              <%= shown.map { |name, qty| "#{name} ×#{qty}" }.join("、") %>
+              <% if r[:products].size > 4 %><span class="text-muted">…等 <%= r[:products].size %> 項</span><% end %>
+            </td>
+          </tr>
+        <% end %>
+        <% if @rows.empty? %>
+          <tr><td colspan="7" class="text-center text-muted py-4">這段期間沒有符合的消費紀錄</td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</div>
