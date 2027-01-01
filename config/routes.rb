@@ -140,7 +140,6 @@ Rails.application.routes.draw do
   get  '/member_contacts/second_order',  to: 'member_contacts#second_order',   as: :member_contacts_second_order
   post '/member_contacts/refresh_line',  to: 'member_contacts#refresh_line',   as: :member_contacts_refresh_line
   post '/member_contacts/update_sl',     to: 'member_contacts#update_sl',      as: :member_contacts_update_sl
-  get  '/ig_dashboard',             to: 'ig_dashboard#index',         as: :ig_dashboard
   get  '/ig_followers',             to: 'ig_followers#index',         as: :ig_followers
   post '/ig_followers/update_now',  to: 'ig_followers#update_now',     as: :update_now_ig_followers
   # KOC 名單（/kocs 與各品牌）共用的公關品寄送紀錄，見 KocGiftShipmentActions
@@ -247,24 +246,10 @@ Rails.application.routes.draw do
     resources :kol_metric_snapshots, only: [:create, :destroy]
     resources :kol_buzz_checks, only: [:create, :destroy]
   end
-  post '/ig_dashboard/refresh',     to: 'ig_dashboard#refresh',       as: :ig_dashboard_refresh
   get "/api/birthday_customers", to: "welcome#birthday_customers"
   # 方案 B PR4：舊直播分析頁併入共用產品分析頁／策略頁「出席與回流」頁籤。
   # 302（非 301）轉址，保留舊網址相容性；舊 controller/view 原封不動保留，
   # 只有這個 index route 被取代（export_* 子路由仍指向舊 controller，未轉址）。
-  get '/livestream_analysis', to: redirect(path: "/livestream_strategy/attendance", status: 302), as: :livestream_analysis
-  get '/turmeric_analysis/export_missing', to: 'turmeric_analysis#export_missing',  as: :turmeric_export_missing
-  get '/turmeric_analysis/export_event',   to: 'turmeric_analysis#export_event',    as: :turmeric_export_event
-  get '/metabolism_analysis/export_missing', to: 'metabolism_analysis#export_missing', as: :metabolism_export_missing
-  get '/metabolism_analysis/export_event',   to: 'metabolism_analysis#export_event',   as: :metabolism_export_event
-  get '/glutathione_analysis/export_missing', to: 'glutathione_analysis#export_missing',  as: :glutathione_export_missing
-  get '/glutathione_analysis/export_event',   to: 'glutathione_analysis#export_event',    as: :glutathione_export_event
-  get '/probiotic_analysis/export_missing', to: 'probiotic_analysis#export_missing',  as: :probiotic_export_missing
-  get '/probiotic_analysis/export_event',   to: 'probiotic_analysis#export_event',    as: :probiotic_export_event
-  get '/probiotic_analysis/export_action',  to: 'probiotic_analysis#export_action',   as: :probiotic_export_action
-  get '/omnipotent_analysis/export_missing',    to: 'omnipotent_analysis#export_missing',    as: :omnipotent_export_missing
-  get '/omnipotent_analysis/export_event',     to: 'omnipotent_analysis#export_event',      as: :omnipotent_export_event
-  get '/omnipotent_analysis/export_whitening', to: 'omnipotent_analysis#export_whitening',  as: :omnipotent_export_whitening
   # CRM 效益分析三頁（ROI／Journey 預測驗證／客服操作分析）2026-12-04 刪除（10/23 起 0 次瀏覽）
   # 直播來源分析已併入直播策略報表的「來源分析」頁籤，舊網址保留轉跳
   get   '/crm/analytics/broadcasts',   to: redirect { |_params, req|
@@ -277,8 +262,6 @@ Rails.application.routes.draw do
   get '/loyal_customers',            to: 'loyal_customers#index',      as: :loyal_customers
   get '/product_high_value_customers', to: 'product_high_value_customers#index', as: :product_high_value_customers
   get '/spending_rankings', to: 'spending_rankings#index', as: :spending_rankings
-  get '/metabolism_qingxian_customers',        to: 'metabolism_qingxian_customers#index',  as: :metabolism_qingxian_customers
-  get '/metabolism_qingxian_customers/export', to: 'metabolism_qingxian_customers#export', as: :export_metabolism_qingxian_customers
   get '/message_lists',            to: 'message_lists#index',  as: :message_lists
   get '/message_lists/daily',      to: 'message_lists#daily',  as: :daily_message_lists
   get '/message_lists/builder',    to: 'message_lists#builder', as: :builder_message_lists
@@ -296,7 +279,6 @@ Rails.application.routes.draw do
   post '/product_strategy/refresh_cohorts', to: 'product_strategy#refresh_cohorts', as: :refresh_product_strategy_cohorts
   get '/product_inventory',     to: 'product_inventory#index',     as: :product_inventory
   get '/product_reports',       to: 'product_reports#index',       as: :product_reports
-  get '/subscription_strategy', to: 'subscription_strategy#index', as: :subscription_strategy
   get   '/high_spender_first_purchase',             to: 'high_spender_first_purchase#index',       as: :high_spender_first_purchase
   post  '/high_spender_first_purchase/snapshot',    to: 'high_spender_first_purchase#snapshot',    as: :high_spender_first_purchase_snapshot
   patch '/high_spender_first_purchase/update_field', to: 'high_spender_first_purchase#update_field', as: :high_spender_first_purchase_update_field
