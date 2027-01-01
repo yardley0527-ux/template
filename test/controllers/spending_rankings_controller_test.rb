@@ -152,4 +152,16 @@ class SpendingRankingsControllerTest < ActionDispatch::IntegrationTest
     get spending_rankings_path(tab: "total")
     assert_match "NEW", response.body   # 林新客 2025 無排名
   end
+
+  test "榜單存進 report_caches：匯入後 warm! 先算好三個榜，第二次打開不用重算" do
+    SpendingRankingsController.warm!
+    assert_equal 3, ReportCache.where("name LIKE 'spending_rankings:%'").count
+    sign_in @admin
+    calls = 0
+    ActiveSupport::Notifications.subscribed(->(*, p) { calls += 1 if p[:sql].include?("order_totals AS") }, "sql.active_record") do
+      get spending_rankings_path
+    end
+    assert_response :success
+    assert_equal 0, calls, "已經算好的榜不應該再跑全訂單計算"
+  end
 end

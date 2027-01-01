@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2027_01_01_150000) do
+ActiveRecord::Schema[7.1].define(version: 2027_01_01_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -557,6 +557,7 @@ ActiveRecord::Schema[7.1].define(version: 2027_01_01_150000) do
     t.string "follow_up_product"
     t.integer "first_bottles"
     t.index ["email"], name: "index_customer_purchase_summaries_on_email"
+    t.index "lower(TRIM(BOTH FROM email))", name: "index_cps_on_lower_trim_email"
     t.index ["first_amount", "first_date"], name: "index_cps_on_first_amount_and_first_date"
     t.index ["first_amount"], name: "index_cps_on_first_amount"
     t.index ["first_date"], name: "index_customer_purchase_summaries_on_first_date"
@@ -2265,6 +2266,7 @@ ActiveRecord::Schema[7.1].define(version: 2027_01_01_150000) do
     t.index ["email", "order_date"], name: "index_shopline_orders_on_email_and_order_date"
     t.index ["email", "order_number"], name: "index_shopline_orders_on_email_and_order_number"
     t.index ["email"], name: "index_shopline_orders_on_email"
+    t.index "lower(TRIM(BOTH FROM email))", name: "index_shopline_orders_on_lower_trim_email"
     t.index ["import_run_id"], name: "index_shopline_orders_on_import_run_id"
     t.index ["order_date"], name: "index_shopline_orders_on_order_date"
     t.index ["order_number"], name: "index_shopline_orders_on_order_number"

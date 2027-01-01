@@ -197,14 +197,24 @@ class CustomersController < ApplicationController
       scope = scope.where("cps.first_amount >= ?", BIG_FIRST_AMOUNT) if @big_first_filter == "1"
     end
 
-    scope = scope
-      .joins("LEFT JOIN (
-        SELECT email, MAX(order_date) AS last_order_date
-        FROM shopline_orders
-        WHERE product_name IS NOT NULL AND product_name != ''
-        GROUP BY email
-      ) lo ON lo.email = shopline_customers.email")
-      .select("shopline_customers.*, lo.last_order_date")
+    # 最後下單日：只有「依最後消費排序」或「近 3 個月有買」才需要先替全部客人算好（很慢）；
+    # 其他情況只替這一頁的 50 人各查一次（email＋order_date 有索引，很快）。
+    if @recent_purchase == "1" || order_sql(@sort).include?("lo.last_order_date")
+      scope = scope
+        .joins("LEFT JOIN (
+          SELECT email, MAX(order_date) AS last_order_date
+          FROM shopline_orders
+          WHERE product_name IS NOT NULL AND product_name != ''
+          GROUP BY email
+        ) lo ON lo.email = shopline_customers.email")
+        .select("shopline_customers.*, lo.last_order_date")
+    else
+      scope = scope.select(<<~SQL.squish)
+        shopline_customers.*,
+        (SELECT MAX(o.order_date) FROM shopline_orders o
+          WHERE o.email = shopline_customers.email AND o.product_name IS NOT NULL AND o.product_name <> '') AS last_order_date
+      SQL
+    end
 
     scope = scope.where("lo.last_order_date >= ?", 3.months.ago) if @recent_purchase == "1"
 
@@ -290,7 +300,7 @@ class CustomersController < ApplicationController
       [email, s.first_date] if s && s.first_amount.to_f >= BIG_FIRST_AMOUNT
     end.to_h
 
-    @credits_expiring_count = Rails.cache.fetch("credits_expiring_count:#{Date.today}", expires_in: 12.hours) do
+    @credits_expiring_count = ReportCache.fetch("credits_expiring_count", Date.current.iso8601) do
       ShoplineOrder
         .where.not(product_name: [nil, ""])
         .group(:email)

@@ -56,6 +56,11 @@ class SpendingRankingsReport
   # { email => { email:, customer_id:, amount_2025:, amount_2026:, amount_2025_ytd:,
   #              amount_total:, orders_2025:, orders_2026:, first_paid_order_at:,
   #              last_paid_order_at:, last_2025_at:, last_2026_at: } }
+  # 已經算好（快取）的累計數字直接塞進來，management_details 就不會再跑一次全訂單的 totals_sql
+  def preload_totals!(hash)
+    @totals = hash
+  end
+
   def totals
     @totals ||= ActiveRecord::Base.connection.select_all(totals_sql).to_a.each_with_object({}) do |r, h|
       a2025 = r["amount_2025"].to_f.round

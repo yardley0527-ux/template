@@ -39,13 +39,12 @@ class SpendingRankingsController < ApplicationController
     @trends = Array(params[:trends]).select { |t| TREND_OPTIONS.key?(t) }
 
     report = SpendingRankingsReport.new
-    @summary = report.summary
-    @same_period_end = report.same_period_end_date
-
-    base = base_list(report)
-
-    snapshots = report.customer_snapshots(base.map { |t| t[:email] })
-    all_rows = base.map { |t| build_row(t, snapshots[t[:email]], report) }
+    cached = cached_ranking(report)
+    # 下面每頁 50 人的明細只需要這些人的累計數字，不用再把全部訂單重算一次
+    report.preload_totals!(cached[:totals])
+    @summary = cached[:summary]
+    @same_period_end = cached[:same_period_end]
+    all_rows = cached[:rows]
 
     filtered = apply_search(apply_filters(all_rows))
 
@@ -60,7 +59,33 @@ class SpendingRankingsController < ApplicationController
     @details = report.management_details(@rows.map { |r| r[:email] }, period: period, customer_ids_by_email: ids_by_email)
   end
 
+  def self.cache_stamp
+    [Date.current, ImportRun.where(kind: "paid_orders_workbook").maximum(:id)].join("|")
+  end
+
+  # 訂單匯入完先把三個榜算好（ImportPaidOrdersJob 呼叫），第一個打開的人就不用等
+  def self.warm!
+    report = SpendingRankingsReport.new
+    TABS.each_key do |tab|
+      c = new
+      c.instance_variable_set(:@tab, tab)
+      c.instance_variable_set(:@focus, nil)
+      c.send(:cached_ranking, report)
+    end
+  end
+
   private
+
+  # 榜單要把全部訂單重算一遍（正式站約 10 秒），存進 report_caches：同一天＋同一次訂單匯入只算一次
+  def cached_ranking(report)
+    ReportCache.fetch("spending_rankings:#{@tab}:#{@focus}", self.class.cache_stamp) do
+      base = base_list(report)
+      snapshots = report.customer_snapshots(base.map { |t| t[:email] })
+      { summary: report.summary, same_period_end: report.same_period_end_date,
+        rows: base.map { |t| build_row(t, snapshots[t[:email]], report) },
+        totals: base.to_h { |t| [t[:email], t] } }
+    end
+  end
 
   # 榜單本體（已含全量計得的 :rank；focus 名單沿用來源榜名次）
   def base_list(report)

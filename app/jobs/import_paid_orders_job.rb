@@ -80,6 +80,13 @@ class ImportPaidOrdersJob < ApplicationJob
       Rails.logger.warn "[ImportPaidOrdersJob] member segments warm failed: #{e.class} - #{e.message}"
     end
 
+    # 全期消費排行三個榜也先算好。失敗只記 log。
+    begin
+      SpendingRankingsController.warm!
+    rescue => e
+      Rails.logger.warn "[ImportPaidOrdersJob] spending rankings warm failed: #{e.class} - #{e.message}"
+    end
+
     # perform_now（非 perform_later）：匯入已完全成功並落地之後才呼叫，刷新
     # 失敗只記 log、不 raise，不影響已成功寫入的訂單匯入結果（同
     # lib/tasks/import_paid_orders.rake 與 ImportCustomersJob 的作法）。
